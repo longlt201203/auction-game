@@ -1,0 +1,120 @@
+// Gameplay state as each player sees it: sent by the server over Socket.IO ("game:state") after every change.
+// Views are personalized: a player only ever receives the clue answers they know, and sealed bids stay hidden
+// until the reveal. Rules: docs/auction-game-core-concept.md (section 7 records the gameplay decisions).
+import type { GeneratedBox } from "./boxes";
+import type { ClueKind, ClueMark, ClueValues } from "./clues";
+import type { Localized } from "./i18n";
+import type { EstimatePrior } from "./estimate";
+import type { RarityValueRanges } from "./rarity-value-ranges";
+
+export interface PlayerSummary {
+  id: string;
+  name: string;
+  isHost: boolean;
+  connected: boolean;
+  /** Number of clues this player knows. */
+  clueCount: number;
+  /** Finished the current phase: clicked done, submitted a sealed bid, or dropped out of a live auction. */
+  acted: boolean;
+}
+
+export type ClueSource = "purchase" | "shared" | "auction";
+
+/** A clue the viewing player knows, answer included. */
+export interface KnownClue {
+  clueId: string;
+  round: number;
+  source: ClueSource;
+  /** Clue titles and answers come in every language; each client shows its player's. */
+  title: Localized;
+  text: Localized;
+  pricePaid: number;
+  /** Structured answer, for the box view and the facts panel. */
+  kind: ClueKind;
+  variant: string;
+  values: ClueValues;
+  marks: ClueMark[];
+}
+
+export interface ClueOffer {
+  clueId: string;
+  title: Localized;
+  price: number;
+  bought: boolean;
+}
+
+export type AuctionLot = { kind: "clue"; round: number; title: Localized } | { kind: "box" };
+
+export type AuctionStep = "sealed" | "reveal" | "live" | "result";
+
+export interface AuctionView {
+  type: "auction";
+  lot: AuctionLot;
+  step: AuctionStep;
+  /** The viewing player's sealed bid (0 = pass), or null if not submitted yet. */
+  mySealedBid: number | null;
+  /** Everyone's sealed bids, from the reveal on (0 = passed or didn't bid). Null while bidding is sealed. */
+  sealedBids: { playerId: string; amount: number }[] | null;
+  /** Current price in the live auction (the highest bid so far; 0 when nobody has bid). */
+  price: number;
+  leaderId: string | null;
+  /** Smallest raise the viewing player may make right now. */
+  minNextBid: number;
+  /** Players who dropped out of the live auction. */
+  passedIds: string[];
+  result: { winnerId: string | null; amount: number } | null;
+}
+
+export interface Standing {
+  playerId: string;
+  name: string;
+  balance: number;
+  spentOnClues: number;
+  clueCount: number;
+}
+
+export interface BoxResult {
+  winnerId: string | null;
+  amount: number;
+  /** When the winner lost money on the box: what each other player received from that loss (BOX_LOSS_SHARE_BP). */
+  lossShare: { each: number; total: number } | null;
+}
+
+export type StageView =
+  | { type: "lobby" }
+  | { type: "personal_purchase"; round: number; offers: ClueOffer[] }
+  | { type: "shared_reveal"; round: number; clue: { title: Localized; text: Localized } }
+  | AuctionView
+  | {
+      type: "finished";
+      box: GeneratedBox;
+      boxResult: BoxResult;
+      /** Sorted by final balance, richest first. */
+      standings: Standing[];
+      winnerIds: string[];
+    }
+  | { type: "abandoned" };
+
+export interface GameView {
+  code: string;
+  you: { id: string; balance: number };
+  hostId: string | null;
+  players: PlayerSummary[];
+  /** 0 in the lobby, then 1–4. */
+  round: number;
+  stage: StageView;
+  /** Time left in the current step when this view was sent, or null when untimed. */
+  remainingMs: number | null;
+  knownClues: KnownClue[];
+  /** Public settings for the value estimate; null before the game starts. */
+  valueModel: BoxValueModel | null;
+}
+
+/**
+ * What a player's value estimate (src/shared/estimate.ts) works from besides their clues: the value range per
+ * rarity the box was generated with, and typical-box ranges simulated from the same settings.
+ */
+export interface BoxValueModel {
+  valueRanges: RarityValueRanges;
+  prior: EstimatePrior;
+}

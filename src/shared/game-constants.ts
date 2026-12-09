@@ -1,0 +1,135 @@
+// Fixed rules from docs/auction-game-core-concept.md. Safe to import from client and server.
+
+export const BOX_WIDTH = 12;
+export const BOX_HEIGHT = 12;
+
+export const ITEM_SIZE_MIN = 1;
+export const ITEM_SIZE_MAX = 4;
+
+/** Lowest to highest. */
+export const ITEM_RARITIES = ["C", "B", "A", "S", "Z"] as const;
+export type ItemRarity = (typeof ITEM_RARITIES)[number];
+
+/** Cash ratio bounds in basis points (1% = 100 bp). A ratio of 0 means the box holds no cash. */
+export const MIN_CASH_RATIO_BP = 100;
+export const MAX_CASH_RATIO_BP = 4000;
+
+export const CLUE_ROUNDS = 4;
+
+/** The three phases of every clue round, in order. */
+export const CLUE_PHASES = ["personal_purchase", "shared_reveal", "clue_auction"] as const;
+export type CluePhase = (typeof CLUE_PHASES)[number];
+
+export const GAME_PHASES = [...CLUE_PHASES, "final_auction", "reveal"] as const;
+export type GamePhase = (typeof GAME_PHASES)[number];
+
+export const GAME_STATUSES = ["lobby", "in_progress", "finished", "abandoned"] as const;
+export type GameStatus = (typeof GAME_STATUSES)[number];
+
+export const AUCTION_TYPES = ["clue", "box"] as const;
+export type AuctionType = (typeof AUCTION_TYPES)[number];
+
+export const AUCTION_STATUSES = ["pending", "open", "closed", "cancelled"] as const;
+export type AuctionStatus = (typeof AUCTION_STATUSES)[number];
+
+export const TRANSACTION_REASONS = [
+  "initial_balance",
+  "clue_purchase",
+  "clue_auction",
+  "box_auction",
+  "box_payout",
+  "box_loss_share",
+  "adjustment",
+] as const;
+export type TransactionReason = (typeof TRANSACTION_REASONS)[number];
+
+/** CashValue = round(TotalItemValue × CashRatio). */
+export function computeCashValue(totalItemValue: number, cashRatioBp: number): number {
+  return Math.round((totalItemValue * cashRatioBp) / 10_000);
+}
+
+/** Total of all rarity rates, in basis points (100%). */
+export const RATE_TOTAL_BP = 10_000;
+
+/** Default rarity rates (basis points, sum = RATE_TOTAL_BP), used until an admin saves custom rates. */
+export const DEFAULT_RARITY_RATES_BP: Record<ItemRarity, number> = {
+  C: 5_000,
+  B: 2_800,
+  A: 1_500,
+  S: 550,
+  Z: 150,
+};
+
+/** Default value range per rarity, used until an admin saves custom ranges. A placed item's value is uniform in [min, max]. */
+export const DEFAULT_RARITY_VALUE_RANGES: Record<ItemRarity, { min: number; max: number }> = {
+  C: { min: 10, max: 200 },
+  B: { min: 200, max: 800 },
+  A: { min: 800, max: 3_000 },
+  S: { min: 3_000, max: 12_000 },
+  Z: { min: 12_000, max: 50_000 },
+};
+
+/** Upper bound for configured item values. */
+export const MAX_ITEM_VALUE = 1_000_000_000;
+
+/**
+ * Box generation tuning. Placeholder values: the concept doc does not define fill level or cash odds.
+ * - Each placed item gets a uniformly random size: width and height each in [ITEM_SIZE_MIN, ITEM_SIZE_MAX].
+ * - Each box picks a random target fill between minFill and maxFill (fraction of the 144 cells).
+ * - Generation also stops after maxConsecutiveFailures draws whose size fits nowhere.
+ * - cashChance is the probability that a box contains cash; the ratio is then uniform in [1%, 40%].
+ */
+export const BOX_GENERATION = {
+  minFill: 0.55,
+  maxFill: 0.9,
+  maxConsecutiveFailures: 30,
+  cashChance: 0.5,
+} as const;
+
+/**
+ * How many clues are drawn per phase of each round. Placeholder values: the concept doc does not define them.
+ * personal_purchase: clues offered to each player (every player gets their own draw); shared_reveal: revealed
+ * to everyone; clue_auction: lots auctioned.
+ */
+export const CLUE_DRAW_COUNTS: Record<CluePhase, number> = {
+  personal_purchase: 3,
+  shared_reveal: 1,
+  clue_auction: 1,
+};
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 16;
+/** Money each player starts a game with. */
+export const STARTING_BALANCE = 100_000;
+
+/**
+ * Phase time limits in milliseconds. Each phase also ends early once every connected player has finished
+ * (or, in a live auction, once nobody but the leader can still bid). Placeholder values.
+ */
+export const GAME_TIMINGS = {
+  personalPurchaseMs: 45_000,
+  sharedRevealMs: 12_000,
+  /** Sealed opening bids, clue auction / box auction. */
+  clueSealedBidMs: 25_000,
+  boxSealedBidMs: 45_000,
+  /** All sealed bids are shown before the live auction starts. */
+  bidRevealMs: 6_000,
+  /** Live auction countdown, reset by every raise. */
+  clueLiveCountdownMs: 10_000,
+  boxLiveCountdownMs: 15_000,
+  /** Winner announcement before the game moves on. */
+  auctionResultMs: 6_000,
+} as const;
+
+/** Smallest raise over the current price in a live auction. */
+export const MIN_RAISE = { clue: 100, box: 1_000 } as const;
+
+/** Clues a player may buy in each personal purchase phase (out of their CLUE_DRAW_COUNTS.personal_purchase offers). */
+export const PERSONAL_CLUE_PURCHASE_LIMIT = 1;
+
+/**
+ * When the box winner paid more than the box is worth, this share of their loss (basis points) is split
+ * equally among the other players, rounded down per player; the rest stays with the bank. The winner's own
+ * loss is unchanged: the shared money comes out of what they paid, not on top of it.
+ */
+export const BOX_LOSS_SHARE_BP = 7_500;

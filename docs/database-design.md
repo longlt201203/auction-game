@@ -1,0 +1,73 @@
+# Database Design
+
+SQLite database for the Mystery Box Auction game. Implements the core concepts in [auction-game-core-concept.md](auction-game-core-concept.md).
+
+- **Engine:** SQLite, through `better-sqlite3` and Drizzle ORM. The driver works under both Bun (`server.ts`) and Node (`next build`).
+- **Schema source of truth:** `src/server/db/schema.ts`.
+- **Migrations:** SQL files generated into `drizzle/`.
+- **Database file:** `data/auction-game.db`, overridable with `DATABASE_PATH`.
+
+## Entity relationships
+
+```mermaid
+erDiagram
+    players ||--o{ game_players : "joins as"
+    games ||--o{ game_players : has
+    games ||--|| mystery_boxes : has
+    mystery_boxes ||--o{ box_items : contains
+    item_definitions ||--o{ box_items : "instance of"
+    games ||--o{ clues : has
+    clues ||--o{ clue_grants : "known via"
+    game_players ||--o{ clue_grants : knows
+    games ||--o{ auctions : runs
+    clues ||--o| auctions : "sold in"
+    auctions ||--o{ bids : receives
+    game_players ||--o{ bids : places
+    game_players ||--o{ transactions : "balance changes"
+```
+
+## Tables
+
+| Table | Purpose | Key rules enforced in the database |
+| --- | --- | --- |
+| `players` | A person, identified by a generated id; there is no auth yet. | none |
+| `games` | One game session, with its lifecycle status and current round and phase. | Unique `room_code`; round between 0 and 4; status and phase restricted to known values. |
+| `game_players` | A player's seat in a game, with their current `balance`. | One seat per player per game. |
+| `item_categories` | Admin-managed categories: `name` and an optional `icon_url` (an uploaded file or an external URL). | Name unique ignoring case (unique index on `lower(name)`). |
+| `item_definitions` | The item catalog. It holds only what an item is: name, `category_id` and an optional `image_url` (an uploaded file or an external URL; when it's empty, the category icon is shown). | `category_id` references `item_categories` with `ON DELETE RESTRICT`, so a category that has items can't be deleted. |
+| `rarity_rates` | The drop rate for each rarity (basis points) used by box generation; categories share each rarity's rate equally. A rarity with no row uses the default rate. | Rarity is one of the known values; rate is between 0 and 10000. The API checks that the rates add up to 10000. |
+| `rarity_value_ranges` | The minimum and maximum value for each rarity. A placed item's value is a random whole number in that range. A rarity with no row uses the default range. | Rarity is one of the known values; `min_value` ≥ 0 and `max_value` ≥ `min_value`. |
+| `mystery_boxes` | A game's box, which is 12×12 by default, plus its cash snapshot. | One box per game; `cash_ratio_bp` is 0 or between 100 and 4000. |
+| `box_items` | An item placed on the box grid, with the rarity, size and value generated for that placement. | Rarity is one of the known values; the footprint lies inside the 12×12 grid; each side is between 1 and 4; value ≥ 0. |
+| `clues` | A clue offered in a given round (1–4) and phase. | Phase is one of the 3 clue phases. |
+| `clue_grants` | Which game player knows which clue, and what they paid for it. | Primary key is (clue, game player); price ≥ 0. |
+| `auctions` | A clue auction (one per round) or the final box auction (one per game). | A clue auction must name a clue and a round; a box auction must name neither. Uniqueness is enforced per game and round. |
+| `bids` | Every bid placed in an auction. | Amount > 0. |
+| `transactions` | An append-only ledger of every balance change. | Reason is one of the known values. |
+
+## Design decisions
+
+- **Money is stored as integers in whole currency units.** The cash ratio is stored in basis points (`cash_ratio_bp`, where 2000 means 20%) to avoid floating-point errors. `computeCashValue()` in `src/shared/game-constants.ts` applies `CashValue = round(TotalItemValue × CashRatio)`.
+- **Generated attributes live on the placement.** The catalog item only says what an item is. Rarity, size and value are generated for each placement and stored in `box_items`. `mystery_boxes.total_item_value` and `cash_value` are computed when the box is generated. A box is immutable once created, so later changes to the catalog, rates or value ranges don't affect past games.
+- **Item placement:** `(x, y)` is the item's top-left cell, counted from 0. `width` and `height` are the generated footprint. Overlap between items can't be expressed as a SQLite CHECK, so the generator must validate it.
+- **Who knows a clue:** for any clue, `clue_grants` records which players know it:
+  - a personal purchase creates a grant for the buyer, with the price paid;
+  - a shared reveal creates a grant for every player in the game, with price 0;
+  - a clue auction creates a grant for the winner.
+- **Balance and ledger:** `game_players.balance` is a cached sum of that player's rows in `transactions`. Every change must insert a transaction and update the balance in the same database transaction.
+- **IDs are UUID strings** generated in the app. Timestamps are stored as integer milliseconds, which Drizzle exposes as `Date`.
+- **Connection pragmas:** `journal_mode=WAL`, `foreign_keys=ON` (SQLite turns foreign-key checks off by default) and `busy_timeout=5000`.
+- **Shared enums:** status, phase and rarity values live in `src/shared/game-constants.ts`. Both the CHECK constraints and the TypeScript types are generated from them, so the database and the code can't drift apart.
+
+## Deliberately left open (not yet designed)
+
+These are undecided in the concept doc. The schema has room for each of them without committing to an answer:
+
+- **Clue content:** `clues.content` holds a `ClueContent` (`src/shared/clues.ts`): the definition id, kind, price, title, rendered text and raw values. Clue definitions live in `src/config/clues.json`, not in the database.
+- **Gameplay** (decided; see section 7 of the concept doc):
+  - **Bids:** both sealed opening bids (written when they're revealed; passes are not stored) and live raises go to `bids`.
+  - **Transactions:** the box winner gets a `box_auction` transaction (minus their bid) and a `box_payout` transaction (plus the box's total value). When the box sold at a loss, every other player gets a `box_loss_share` transaction (their share of 75% of the loss).
+  - **Final balances:** they are the score; `game_players.balance` holds each player's final money.
+  - **Live games:** games run in server memory. On startup, games left in `lobby` or `in_progress` are marked `abandoned`.
+- **Starting balance and other balancing parameters:** the starting balance (100,000) is written as an `initial_balance` transaction when the game starts. Clue prices are set per clue in `src/config/clues.json`.
+- **Balancing.** `bun run db:seed` loads 28 sample catalog items. The default rarity rates, value ranges and size distribution are placeholders, not balanced numbers.

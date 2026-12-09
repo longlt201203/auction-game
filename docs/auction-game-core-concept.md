@@ -52,11 +52,18 @@ Each mystery box is represented by a two-dimensional grid.
 
 ## 4. Item System
 
-Each item has a size, rarity, category, and monetary value.
+The item catalog defines only what an item is: its name, category and picture. Its size, rarity and monetary value are not fixed. They are generated each time the item is placed in a mystery box, so the same catalog item can appear with a different size, rarity and value in different boxes.
+
+| Attribute | Source |
+| --- | --- |
+| Name, category, picture | Item catalog |
+| Rarity | Generated per placement, using the configured rarity rates |
+| Size | Generated per placement |
+| Value | Generated per placement, within the configured value range for its rarity |
 
 ### 4.1. Item Size
 
-Each item has a rectangular size of `n × m`, where both dimensions are integers between 1 and 4, inclusive.
+Each placed item has a rectangular size of `n × m`, where both dimensions are integers between 1 and 4, inclusive.
 
 - Minimum size: `1 × 1` (1 cell).
 - Maximum size: `4 × 4` (16 cells).
@@ -64,7 +71,7 @@ Each item has a rectangular size of `n × m`, where both dimensions are integers
 
 ### 4.2. Item Rarity
 
-There are five rarity tiers, listed from lowest to highest:
+There are five rarity tiers, listed from lowest to highest. Each tier has a configurable rate: the chance that a placed item gets that rarity.
 
 | Tier | Rarity |
 | --- | --- |
@@ -76,7 +83,9 @@ There are five rarity tiers, listed from lowest to highest:
 
 ### 4.3. Item Categories
 
-Items can belong to one of the following categories:
+Each catalog item belongs to one category. Categories are managed by admins: each has a name and an optional icon, which is also shown for its items that have no picture. When an item is drawn for a box, every category that has at least one item has an equal chance of being chosen.
+
+The starting categories (from the sample seed) are:
 
 - Food
 - Jewelry
@@ -85,7 +94,41 @@ Items can belong to one of the following categories:
 
 ### 4.4. Item Value
 
-Each item has a monetary value that contributes to the total value of the mystery box.
+Each placed item has a monetary value that contributes to the total value of the mystery box. The value is drawn from a configurable value range (minimum and maximum) for the item's rarity.
+
+### 4.5. Clues
+
+Clues are facts about a specific mystery box, worked out from its contents when they are drawn.
+
+- **Where clues are defined:** in a configuration file (`src/config/clues.json`), not in the admin UI.
+  - Each clue's title and answer wording are written in English and Vietnamese. Every player sees clues in their own language, even within one game.
+  - Each clue says what it asks (its title), how its answer is worded, its price and how likely it is to be drawn.
+  - Clues carry no strength or quality rating: judging how useful a clue is, is part of the game for the player.
+  - Any clue can appear in any phase of any round.
+  - The price is what a player pays to buy the clue in the personal purchase phase.
+- **Clue kinds:** each clue uses a kind, which is game code. The kinds:
+
+  | Kind | What it tells |
+  | --- | --- |
+  | Counts | Items in total, per rarity, at or above a rarity, per category, large items, or items above a value |
+  | Space | How many cells are filled |
+  | Cash | Whether there is cash, a band for its ratio, or a range for its amount |
+  | Total value | A range around the items' or the whole box's value |
+  | Rarity and category value | The total value of one rarity or one category |
+  | Averages and shares | The average item value, or the share of the value held by the top items |
+  | Item reveal | Chosen attributes of one item (random, most or least valuable, largest, smallest) |
+  | Categories | The category with the most items or value, how many categories are present, or which of two categories has more |
+  | Region | The items in a random area of the grid, or the quarter of the grid holding the most value |
+  | Box mapping | Several items at once with their positions: the most valuable, largest, smallest or least valuable, random ones, or those of a rarity or category |
+  | Area scan | Every item touching a random area, with its full outline and optionally its name, rarity or value |
+  | Line scan | Which cells of a random row or column are occupied |
+
+- **Clues on the box:** any answer that gives a position is drawn on the player's own view of the box. An item appears as its outline, with whatever the clue revealed about it. A scanned area appears as its outline, and a scanned line as occupied and empty cells (see 7.5).
+- **Drawing clues:** clues are drawn at random, weighted by each clue's weight. Every clue can be offered for every box, so being offered a clue reveals nothing by itself. When a clue finds nothing, it says so: for example, "reveal a Z-rarity item" in a box without one answers "There is no Z-rarity item in the box." The one exception: a clue about a named category that no longer exists in the catalog is not offered.
+  - **Personal purchase:** each player gets their own offers. A player is never offered the same clue twice, but two players can be offered the same clue.
+  - **Shared reveal and clue auction:** the same for everyone. Each of these clues is drawn at most once per game, and once public it is no longer offered for purchase.
+- **Clues per phase:** 3 offered to each player for personal purchase, 1 shared reveal and 1 auctioned. These are placeholders.
+- **Still undecided:** whether the clue price is used in auctions (for example as the opening bid), the number of players, and the starting balance.
 
 ## 5. Cash System
 
@@ -128,4 +171,59 @@ The project is centered on the following gameplay systems:
 - Competitive clue auctions.
 - Final mystery box auction and content reveal.
 
-This document defines the core game concept only. Detailed mechanics, balancing parameters, auction rules, scoring rules, technical architecture, and additional features are intentionally left unspecified for future design decisions.
+This document defines the core game concept. Section 7 records the gameplay rules decided since; balancing parameters are still placeholders.
+
+## 7. Gameplay Rules
+
+These rules were decided with the project owner and are implemented in `src/server/game/room.ts`.
+
+### 7.1. Players and Money
+
+- A game has 2 to 16 players. Players create a game, then share its 5-character room code or invite link.
+- Every player starts with 100,000.
+- The host (the player who created the room) starts the game.
+
+### 7.2. Phases and Timing
+
+Every phase has a time limit, and ends early once every connected player has finished it.
+
+| Phase | Time limit | Ends early when |
+| --- | --- | --- |
+| Personal clue purchase | 45 s | Every player clicked "done" |
+| Shared clue reveal | 12 s | Every player clicked "continue" |
+| Clue auction, sealed bids | 25 s | Every player bid or passed |
+| Box auction, sealed bids | 45 s | Every player bid or passed |
+| Bid reveal | 6 s | Never |
+| Live auction countdown (clue / box) | 10 s / 15 s, reset by every bid | Nobody but the leader can still bid |
+| Auction result | 6 s | Never |
+
+Personal purchase: every player gets their own 3 offers and can buy one of them per round, if they can afford it (`PERSONAL_CLUE_PURCHASE_LIMIT`). Buying it finishes the phase for that player, as if they had clicked "done".
+
+### 7.3. Auctions
+
+The clue auction in each round and the final mystery box auction work the same way:
+
+1. **Sealed bids:** every player secretly submits an opening bid, or passes (bids 0). A bid can be changed until the step ends.
+2. **Reveal:** all sealed bids are shown to everyone.
+3. **Live auction:** it opens at the highest sealed bid, with that player leading. Ties go to whoever bid first. Players raise by at least 100 (clue) or 1,000 (box), and every raise resets the countdown. A player can drop out, and can't bid again after dropping out.
+4. **Result:** when the countdown ends, the leader wins and pays their last bid. If nobody bid, the lot goes unsold.
+
+Nobody can bid more than the money they have.
+
+### 7.4. Winning
+
+The box winner pays their bid and receives the box's total value (items plus cash).
+
+If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE_BP`) is split equally among the other players, rounded down per player. The rest stays with the bank. The winner's own loss doesn't change: the shared money comes out of what they paid. Example: 4 players, Alice pays 60,000 for a box worth 40,000. She loses 20,000, and Bob, Carol and Dan each get 5,000. At the end, the player with the most money wins. Clue spending counts against you, and players with the same amount tie.
+
+### 7.5. Information
+
+- Each player sees only the answers to clues they know: ones they bought, shared ones, and ones they won at auction.
+- Everyone can see how many clues each player knows, but not which clues they are.
+- Balances are private.
+- During play, each player sees their own view of the box. The 12×12 grid starts empty, so its layout, item count and sizes are never given away for free. Clues that name a place are drawn on it: a revealed item (its full footprint when the size is known, otherwise a pin on its top-left cell), a scanned region with its item count, and the most valuable quarter. Next to the grid, a fact sheet groups every other answer (value, cash, items, rarity, categories, layout). Value ranges for the same total are intersected.
+- Each player also sees an **estimated box value**, "min – max", computed from their own clues.
+  - **Likely range (the only one shown):** the clue facts, narrowed by what boxes generated with the game's settings usually hold (item count, rarity mix, item value). The server simulates these typical ranges at game start from public settings, not from the game's box. The real value falls inside it about 93% of the time with the default settings.
+  - **Guaranteed range (not shown):** uses only clue facts and the rules, so the real value is always inside it. It is very wide early in the game, so players don't see it; it serves as the hard limits behind the likely range and is checked by `clues:check`.
+  - **Where it appears:** on the box view, and on the final box auction panel.
+- After the reveal, everyone sees the full box, every player's final money and what they spent on clues.

@@ -1,0 +1,80 @@
+"use client";
+
+// "How to play": a collapsible rules explanation, worded in the player's language from the rule constants,
+// so it stays true when they change.
+import { useState } from "react";
+import { BookOpenIcon, ChevronDownIcon } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useI18n } from "@/i18n";
+import { cn } from "@/lib/utils";
+import {
+  BOX_HEIGHT,
+  BOX_LOSS_SHARE_BP,
+  BOX_WIDTH,
+  CLUE_DRAW_COUNTS,
+  CLUE_ROUNDS,
+  GAME_TIMINGS,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  MIN_RAISE,
+  PERSONAL_CLUE_PURCHASE_LIMIT,
+  STARTING_BALANCE,
+} from "@/shared/game-constants";
+
+export function RulesCard({ defaultOpen = false, className }: { defaultOpen?: boolean; className?: string }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const { t, n } = useI18n();
+  const sec = (ms: number) => Math.round(ms / 1000);
+  const sections = t.rules.sections({
+    minPlayers: MIN_PLAYERS,
+    maxPlayers: MAX_PLAYERS,
+    start: n(STARTING_BALANCE),
+    rounds: CLUE_ROUNDS,
+    offers: CLUE_DRAW_COUNTS.personal_purchase,
+    purchaseLimit: PERSONAL_CLUE_PURCHASE_LIMIT,
+    boxWidth: BOX_WIDTH,
+    boxHeight: BOX_HEIGHT,
+    minRaiseClue: n(MIN_RAISE.clue),
+    minRaiseBox: n(MIN_RAISE.box),
+    lossShare: `${BOX_LOSS_SHARE_BP / 100}%`,
+    purchaseSec: sec(GAME_TIMINGS.personalPurchaseMs),
+    clueSealedSec: sec(GAME_TIMINGS.clueSealedBidMs),
+    boxSealedSec: sec(GAME_TIMINGS.boxSealedBidMs),
+    clueLiveSec: sec(GAME_TIMINGS.clueLiveCountdownMs),
+    boxLiveSec: sec(GAME_TIMINGS.boxLiveCountdownMs),
+  });
+
+  return (
+    <Card size="sm" className={className}>
+      <CardHeader>
+        <CardTitle>
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            title={open ? t.rules.hide : t.rules.show}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            <BookOpenIcon className="size-4" aria-hidden />
+            <span className="flex-1">{t.rules.title}</span>
+            <ChevronDownIcon className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
+          </button>
+        </CardTitle>
+      </CardHeader>
+      {open && (
+        <CardContent className="flex flex-col gap-3 text-sm">
+          {sections.map((section) => (
+            <section key={section.title}>
+              <h3 className="mb-1 font-medium">{section.title}</h3>
+              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                {section.points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </CardContent>
+      )}
+    </Card>
+  );
+}

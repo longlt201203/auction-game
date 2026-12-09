@@ -1,13 +1,20 @@
 // Custom server: one Node HTTP server hosts both Next.js and Socket.IO.
 // See node_modules/next/dist/docs/app/guides/custom-server.md
 import { createServer } from "node:http";
+import { networkInterfaces } from "node:os";
 import next from "next";
 import { Server } from "socket.io";
+import { runMigrations } from "@/server/db";
 import { registerSocketHandlers, type GameServer } from "@/server/socket";
 
 const port = parseInt(process.env.PORT || "3000", 10);
-const hostname = process.env.HOSTNAME || "localhost";
+// Listen on every interface by default so other devices on the network can join a game. HOST, not HOSTNAME:
+// shells and containers often set HOSTNAME to the machine name.
+const hostname = process.env.HOST || "0.0.0.0";
 const dev = process.env.NODE_ENV !== "production";
+
+// Bring the SQLite schema up to date before accepting connections.
+runMigrations();
 
 const httpServer = createServer();
 const app = next({ dev, hostname, port, httpServer });
@@ -27,6 +34,13 @@ const io: GameServer = new Server(httpServer, {
 });
 registerSocketHandlers(io);
 
-httpServer.listen(port, () => {
-  console.log(`> Ready on http://${hostname}:${port} (${dev ? "development" : "production"})`);
+httpServer.listen(port, hostname, () => {
+  console.log(`> Ready (${dev ? "development" : "production"}) on http://localhost:${port}`);
+  if (hostname === "0.0.0.0" || hostname === "::") {
+    const addresses = Object.values(networkInterfaces())
+      .flat()
+      .filter((a) => a && a.family === "IPv4" && !a.internal)
+      .map((a) => `http://${a!.address}:${port}`);
+    for (const url of addresses) console.log(`>   network: ${url}`);
+  }
 });

@@ -1,0 +1,1125 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "1e9b3c68-ae47-469c-910b-7932334f9964",
+  "prevId": "50a1dfa3-94dd-473b-b361-ec98c5fcb5e1",
+  "tables": {
+    "auctions": {
+      "name": "auctions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "round": {
+          "name": "round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "clue_id": {
+          "name": "clue_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "winner_game_player_id": {
+          "name": "winner_game_player_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "winning_amount": {
+          "name": "winning_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auctions_game_idx": {
+          "name": "auctions_game_idx",
+          "columns": [
+            "game_id"
+          ],
+          "isUnique": false
+        },
+        "auctions_game_round_type_uq": {
+          "name": "auctions_game_round_type_uq",
+          "columns": [
+            "game_id",
+            "type",
+            "round"
+          ],
+          "isUnique": true
+        },
+        "auctions_box_per_game_uq": {
+          "name": "auctions_box_per_game_uq",
+          "columns": [
+            "game_id"
+          ],
+          "isUnique": true,
+          "where": "\"auctions\".\"type\" = 'box'"
+        }
+      },
+      "foreignKeys": {
+        "auctions_game_id_games_id_fk": {
+          "name": "auctions_game_id_games_id_fk",
+          "tableFrom": "auctions",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "auctions_clue_id_clues_id_fk": {
+          "name": "auctions_clue_id_clues_id_fk",
+          "tableFrom": "auctions",
+          "tableTo": "clues",
+          "columnsFrom": [
+            "clue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "auctions_winner_game_player_id_game_players_id_fk": {
+          "name": "auctions_winner_game_player_id_game_players_id_fk",
+          "tableFrom": "auctions",
+          "tableTo": "game_players",
+          "columnsFrom": [
+            "winner_game_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auctions_type_ck": {
+          "name": "auctions_type_ck",
+          "value": "\"auctions\".\"type\" IN ('clue', 'box')"
+        },
+        "auctions_status_ck": {
+          "name": "auctions_status_ck",
+          "value": "\"auctions\".\"status\" IN ('pending', 'open', 'closed', 'cancelled')"
+        },
+        "auctions_shape_ck": {
+          "name": "auctions_shape_ck",
+          "value": "(\"auctions\".\"type\" = 'clue' AND \"auctions\".\"clue_id\" IS NOT NULL AND \"auctions\".\"round\" BETWEEN 1 AND 4)\n        OR (\"auctions\".\"type\" = 'box' AND \"auctions\".\"clue_id\" IS NULL AND \"auctions\".\"round\" IS NULL)"
+        },
+        "auctions_winning_amount_ck": {
+          "name": "auctions_winning_amount_ck",
+          "value": "\"auctions\".\"winning_amount\" IS NULL OR \"auctions\".\"winning_amount\" >= 0"
+        }
+      }
+    },
+    "bids": {
+      "name": "bids",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "auction_id": {
+          "name": "auction_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_player_id": {
+          "name": "game_player_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "bids_auction_amount_idx": {
+          "name": "bids_auction_amount_idx",
+          "columns": [
+            "auction_id",
+            "amount"
+          ],
+          "isUnique": false
+        },
+        "bids_game_player_idx": {
+          "name": "bids_game_player_idx",
+          "columns": [
+            "game_player_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "bids_auction_id_auctions_id_fk": {
+          "name": "bids_auction_id_auctions_id_fk",
+          "tableFrom": "bids",
+          "tableTo": "auctions",
+          "columnsFrom": [
+            "auction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bids_game_player_id_game_players_id_fk": {
+          "name": "bids_game_player_id_game_players_id_fk",
+          "tableFrom": "bids",
+          "tableTo": "game_players",
+          "columnsFrom": [
+            "game_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "bids_amount_ck": {
+          "name": "bids_amount_ck",
+          "value": "\"bids\".\"amount\" > 0"
+        }
+      }
+    },
+    "box_items": {
+      "name": "box_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "box_id": {
+          "name": "box_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_definition_id": {
+          "name": "item_definition_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rarity": {
+          "name": "rarity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "x": {
+          "name": "x",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "y": {
+          "name": "y",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "box_items_box_idx": {
+          "name": "box_items_box_idx",
+          "columns": [
+            "box_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "box_items_box_id_mystery_boxes_id_fk": {
+          "name": "box_items_box_id_mystery_boxes_id_fk",
+          "tableFrom": "box_items",
+          "tableTo": "mystery_boxes",
+          "columnsFrom": [
+            "box_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "box_items_item_definition_id_item_definitions_id_fk": {
+          "name": "box_items_item_definition_id_item_definitions_id_fk",
+          "tableFrom": "box_items",
+          "tableTo": "item_definitions",
+          "columnsFrom": [
+            "item_definition_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "box_items_rarity_ck": {
+          "name": "box_items_rarity_ck",
+          "value": "\"box_items\".\"rarity\" IN ('C', 'B', 'A', 'S', 'Z')"
+        },
+        "box_items_bounds_ck": {
+          "name": "box_items_bounds_ck",
+          "value": "\"box_items\".\"x\" >= 0 AND \"box_items\".\"y\" >= 0\n        AND \"box_items\".\"width\" BETWEEN 1 AND 4\n        AND \"box_items\".\"height\" BETWEEN 1 AND 4\n        AND \"box_items\".\"x\" + \"box_items\".\"width\" <= 12\n        AND \"box_items\".\"y\" + \"box_items\".\"height\" <= 12"
+        },
+        "box_items_value_ck": {
+          "name": "box_items_value_ck",
+          "value": "\"box_items\".\"value\" >= 0"
+        }
+      }
+    },
+    "clue_grants": {
+      "name": "clue_grants",
+      "columns": {
+        "clue_id": {
+          "name": "clue_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_player_id": {
+          "name": "game_player_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "price_paid": {
+          "name": "price_paid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "granted_at": {
+          "name": "granted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "clue_grants_game_player_idx": {
+          "name": "clue_grants_game_player_idx",
+          "columns": [
+            "game_player_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "clue_grants_clue_id_clues_id_fk": {
+          "name": "clue_grants_clue_id_clues_id_fk",
+          "tableFrom": "clue_grants",
+          "tableTo": "clues",
+          "columnsFrom": [
+            "clue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "clue_grants_game_player_id_game_players_id_fk": {
+          "name": "clue_grants_game_player_id_game_players_id_fk",
+          "tableFrom": "clue_grants",
+          "tableTo": "game_players",
+          "columnsFrom": [
+            "game_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "clue_grants_clue_id_game_player_id_pk": {
+          "columns": [
+            "clue_id",
+            "game_player_id"
+          ],
+          "name": "clue_grants_clue_id_game_player_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "clue_grants_price_ck": {
+          "name": "clue_grants_price_ck",
+          "value": "\"clue_grants\".\"price_paid\" >= 0"
+        }
+      }
+    },
+    "clues": {
+      "name": "clues",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "round": {
+          "name": "round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "phase": {
+          "name": "phase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "clues_game_round_idx": {
+          "name": "clues_game_round_idx",
+          "columns": [
+            "game_id",
+            "round"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "clues_game_id_games_id_fk": {
+          "name": "clues_game_id_games_id_fk",
+          "tableFrom": "clues",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "clues_round_ck": {
+          "name": "clues_round_ck",
+          "value": "\"clues\".\"round\" BETWEEN 1 AND 4"
+        },
+        "clues_phase_ck": {
+          "name": "clues_phase_ck",
+          "value": "\"clues\".\"phase\" IN ('personal_purchase', 'shared_reveal', 'clue_auction')"
+        }
+      }
+    },
+    "game_players": {
+      "name": "game_players",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "balance": {
+          "name": "balance",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "joined_at": {
+          "name": "joined_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "game_players_game_player_uq": {
+          "name": "game_players_game_player_uq",
+          "columns": [
+            "game_id",
+            "player_id"
+          ],
+          "isUnique": true
+        },
+        "game_players_player_idx": {
+          "name": "game_players_player_idx",
+          "columns": [
+            "player_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "game_players_game_id_games_id_fk": {
+          "name": "game_players_game_id_games_id_fk",
+          "tableFrom": "game_players",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "game_players_player_id_players_id_fk": {
+          "name": "game_players_player_id_players_id_fk",
+          "tableFrom": "game_players",
+          "tableTo": "players",
+          "columnsFrom": [
+            "player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "games": {
+      "name": "games",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "room_code": {
+          "name": "room_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'lobby'"
+        },
+        "current_round": {
+          "name": "current_round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "current_phase": {
+          "name": "current_phase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "games_room_code_uq": {
+          "name": "games_room_code_uq",
+          "columns": [
+            "room_code"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "games_status_ck": {
+          "name": "games_status_ck",
+          "value": "\"games\".\"status\" IN ('lobby', 'in_progress', 'finished', 'abandoned')"
+        },
+        "games_round_ck": {
+          "name": "games_round_ck",
+          "value": "\"games\".\"current_round\" BETWEEN 0 AND 4"
+        },
+        "games_phase_ck": {
+          "name": "games_phase_ck",
+          "value": "\"games\".\"current_phase\" IS NULL OR \"games\".\"current_phase\" IN ('personal_purchase', 'shared_reveal', 'clue_auction', 'final_auction', 'reveal')"
+        }
+      }
+    },
+    "item_definitions": {
+      "name": "item_definitions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "image_url": {
+          "name": "image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "item_definitions_category_idx": {
+          "name": "item_definitions_category_idx",
+          "columns": [
+            "category"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "item_definitions_category_ck": {
+          "name": "item_definitions_category_ck",
+          "value": "\"item_definitions\".\"category\" IN ('food', 'jewelry', 'household_goods', 'electronics')"
+        }
+      }
+    },
+    "mystery_boxes": {
+      "name": "mystery_boxes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 12
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 12
+        },
+        "cash_ratio_bp": {
+          "name": "cash_ratio_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "total_item_value": {
+          "name": "total_item_value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cash_value": {
+          "name": "cash_value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "mystery_boxes_game_uq": {
+          "name": "mystery_boxes_game_uq",
+          "columns": [
+            "game_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "mystery_boxes_game_id_games_id_fk": {
+          "name": "mystery_boxes_game_id_games_id_fk",
+          "tableFrom": "mystery_boxes",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "mystery_boxes_cash_ratio_ck": {
+          "name": "mystery_boxes_cash_ratio_ck",
+          "value": "\"mystery_boxes\".\"cash_ratio_bp\" = 0 OR \"mystery_boxes\".\"cash_ratio_bp\" BETWEEN 100 AND 4000"
+        },
+        "mystery_boxes_values_ck": {
+          "name": "mystery_boxes_values_ck",
+          "value": "\"mystery_boxes\".\"total_item_value\" >= 0 AND \"mystery_boxes\".\"cash_value\" >= 0"
+        }
+      }
+    },
+    "players": {
+      "name": "players",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "rarity_rates": {
+      "name": "rarity_rates",
+      "columns": {
+        "rarity": {
+          "name": "rarity",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rate_bp": {
+          "name": "rate_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "rarity_rates_rarity_ck": {
+          "name": "rarity_rates_rarity_ck",
+          "value": "\"rarity_rates\".\"rarity\" IN ('C', 'B', 'A', 'S', 'Z')"
+        },
+        "rarity_rates_rate_ck": {
+          "name": "rarity_rates_rate_ck",
+          "value": "\"rarity_rates\".\"rate_bp\" BETWEEN 0 AND 10000"
+        }
+      }
+    },
+    "rarity_value_ranges": {
+      "name": "rarity_value_ranges",
+      "columns": {
+        "rarity": {
+          "name": "rarity",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "min_value": {
+          "name": "min_value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "max_value": {
+          "name": "max_value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "rarity_value_ranges_rarity_ck": {
+          "name": "rarity_value_ranges_rarity_ck",
+          "value": "\"rarity_value_ranges\".\"rarity\" IN ('C', 'B', 'A', 'S', 'Z')"
+        },
+        "rarity_value_ranges_values_ck": {
+          "name": "rarity_value_ranges_values_ck",
+          "value": "\"rarity_value_ranges\".\"min_value\" >= 0 AND \"rarity_value_ranges\".\"max_value\" >= \"rarity_value_ranges\".\"min_value\""
+        }
+      }
+    },
+    "transactions": {
+      "name": "transactions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_player_id": {
+          "name": "game_player_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "clue_id": {
+          "name": "clue_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "auction_id": {
+          "name": "auction_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "transactions_game_player_idx": {
+          "name": "transactions_game_player_idx",
+          "columns": [
+            "game_player_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "transactions_game_player_id_game_players_id_fk": {
+          "name": "transactions_game_player_id_game_players_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "game_players",
+          "columnsFrom": [
+            "game_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transactions_clue_id_clues_id_fk": {
+          "name": "transactions_clue_id_clues_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "clues",
+          "columnsFrom": [
+            "clue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transactions_auction_id_auctions_id_fk": {
+          "name": "transactions_auction_id_auctions_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "auctions",
+          "columnsFrom": [
+            "auction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "transactions_reason_ck": {
+          "name": "transactions_reason_ck",
+          "value": "\"transactions\".\"reason\" IN ('initial_balance', 'clue_purchase', 'clue_auction', 'box_auction', 'box_payout', 'adjustment')"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
