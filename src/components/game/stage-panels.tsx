@@ -13,14 +13,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import type { AuctionView, GameView, StageView } from "@/shared/game";
 import {
-  BOX_HEIGHT,
   BOX_LOSS_SHARE_BP,
-  BOX_WIDTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
   MIN_RAISE,
   PERSONAL_CLUE_PURCHASE_LIMIT,
-  STARTING_BALANCE,
 } from "@/shared/game-constants";
 import { formatRateBp } from "@/shared/rarity-rates";
 import { useI18n } from "@/i18n";
@@ -43,6 +40,17 @@ export function StagePanel({ view, actions }: { view: GameView; actions: GameAct
   const { t } = useI18n();
   // Keyed per phase so local input state resets when the phase changes.
   const key = `${view.round}-${stage.type}-${stage.type === "auction" ? stage.lot.kind : ""}`;
+  const inGame = stage.type === "personal_purchase" || stage.type === "shared_reveal" || stage.type === "auction";
+  if (inGame && !view.you.playing) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t.sittingOut.title}</CardTitle>
+          <CardDescription>{t.sittingOut.description}</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
   switch (stage.type) {
     case "lobby":
       return <LobbyPanel key={key} view={view} stage={stage} actions={actions} />;
@@ -115,11 +123,6 @@ function LobbyPanel({ view, actions }: PanelProps<"lobby">) {
             <CopyIcon /> {t.lobby.copy}
           </Button>
         </div>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          {t.lobby.rules.map((rule) => (
-            <li key={rule}>{rule}</li>
-          ))}
-        </ul>
       </CardContent>
       <CardFooter>
         {isHost ? (
@@ -141,13 +144,13 @@ function LobbyPanel({ view, actions }: PanelProps<"lobby">) {
 function DoneFooter({ view, actions, label }: { view: GameView; actions: GameActions; label: string }) {
   const me = view.players.find((p) => p.id === view.you.id);
   const { t } = useI18n();
+  const playing = view.players.filter((p) => p.playing);
+  const ready = playing.filter((p) => p.acted).length;
   return (
     <CardFooter className="justify-between gap-2">
-      <span className="text-sm text-muted-foreground">
-        {t.phase.playersReady(view.players.filter((p) => p.acted).length, view.players.length)}
-      </span>
+      <span className="text-sm text-muted-foreground">{t.phase.playersReady(ready, playing.length)}</span>
       <Button onClick={actions.done} disabled={me?.acted}>
-        {me?.acted ? t.phase.waitingForOthers : label}
+        {!me?.acted ? label : ready === playing.length ? t.phase.movingOn : t.phase.waitingForOthers}
       </Button>
     </CardFooter>
   );
@@ -215,7 +218,6 @@ function SharedRevealPanel({ view, stage, actions }: PanelProps<"shared_reveal">
     <Card>
       <CardHeader>
         <CardTitle>{t.reveal.title(stage.round)}</CardTitle>
-        <CardDescription>{t.reveal.description}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="rounded-lg border bg-muted/40 p-4">
@@ -243,6 +245,10 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
   const { lot } = stage;
   const estimate = useBoxEstimate(view);
   const { t, text } = useI18n();
+  const wonClue =
+    lot.kind === "clue" && stage.step === "result" && stage.result?.winnerId === view.you.id
+      ? view.knownClues.find((c) => c.source === "auction" && c.round === lot.round)
+      : undefined;
   return (
     <Card>
       <CardHeader>
@@ -253,7 +259,7 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
         <CardDescription>
           {lot.kind === "clue"
             ? t.auction.clueDescription(<span className="font-medium text-foreground">{text(lot.title)}</span>)
-            : t.auction.boxDescription({ width: BOX_WIDTH, height: BOX_HEIGHT, lossShare: LOSS_SHARE_PERCENT })}
+            : t.auction.boxDescription}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -273,6 +279,8 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
             ) : (
               <p className="text-lg">{t.auction.nobodyBid(lot.kind)}</p>
             )}
+            {/* The clue the viewer just won: its answer, to read before the next round. */}
+            {wonClue && <p className="mt-2 font-medium">{text(wonClue.text)}</p>}
           </div>
         )}
         {stage.sealedBids && <SealedBidsTable view={view} stage={stage} highlight={stage.step === "reveal"} />}
@@ -432,7 +440,54 @@ function SealedBidsTable({ view, stage, highlight }: { view: GameView; stage: Au
 // Results
 // ---------------------------------------------------------------------------------------------------------
 
-function FinishedPanel({ view, stage }: PanelProps<"finished">) {
+/** After a game: ready up for the next one in the same room (money carries over). */
+function NextGameCard({ view, actions }: { view: GameView; actions: GameActions }) {
+  const { t } = useI18n();
+  const me = view.players.find((p) => p.id === view.you.id);
+  const isHost = view.hostId === view.you.id;
+  const next = view.players.filter((p) => p.canPlayNext);
+  // The host's start counts as their ready.
+  const readyCount = next.filter((p) => p.isHost || p.ready).length;
+  const waiting = next.length - readyCount;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t.nextGame.title}</CardTitle>
+        <CardDescription>{t.nextGame.description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {me?.canPlayNext ? (
+          <p className="text-sm text-muted-foreground">{t.nextGame.readyCount(readyCount, next.length)}</p>
+        ) : (
+          view.you.balance <= 0 && <p className="text-sm text-muted-foreground">{t.nextGame.outOfMoney}</p>
+        )}
+      </CardContent>
+      <CardFooter className="gap-2">
+        {isHost ? (
+          <Button onClick={actions.start} disabled={waiting > 0 || next.length < MIN_PLAYERS || !me?.canPlayNext}>
+            <PlayIcon />{" "}
+            {next.length < MIN_PLAYERS
+              ? t.lobby.needMore(MIN_PLAYERS - next.length)
+              : waiting > 0
+                ? t.nextGame.waitingFor(waiting)
+                : t.nextGame.start}
+          </Button>
+        ) : (
+          <>
+            {me?.canPlayNext && (
+              <Button variant={me.ready ? "outline" : "default"} onClick={() => actions.setReady(!me.ready)}>
+                {me.ready ? t.nextGame.notReady : t.nextGame.ready}
+              </Button>
+            )}
+            <span className="text-sm text-muted-foreground">{t.nextGame.waitingForHost}</span>
+          </>
+        )}
+      </CardFooter>
+    </Card>
+  );
+}
+
+function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
   const { box, boxResult } = stage;
   const { t, n } = useI18n();
   const winners = stage.winnerIds.map((id) => nameOf(view, id, t));
@@ -445,7 +500,6 @@ function FinishedPanel({ view, stage }: PanelProps<"finished">) {
             <TrophyIcon className="size-6 text-amber-500" aria-hidden />
             {youWon ? (stage.winnerIds.length > 1 ? t.results.youTied : t.results.youWin) : t.results.othersWin(winners)}
           </CardTitle>
-          <CardDescription>{t.results.description(n(STARTING_BALANCE))}</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -475,12 +529,23 @@ function FinishedPanel({ view, stage }: PanelProps<"finished">) {
                   <TableCell className="text-right tabular-nums">{s.clueCount}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{n(s.balance)}</TableCell>
                   <TableCell className="text-right">
-                    <Money amount={s.balance - STARTING_BALANCE} tone="auto" signed />
+                    <Money amount={s.balance - s.startBalance} tone="auto" signed />
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          {stage.finalCall && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {t.results.finalCallPenalty({
+                name: nameOf(view, stage.finalCall.playerId, t),
+                you: stage.finalCall.playerId === view.you.id,
+                round: stage.finalCall.round,
+                percent: `${n(stage.finalCall.penaltyBp / 100)}%`,
+                amount: <Money amount={stage.finalCall.amount} tone="loss" signed />,
+              })}
+            </p>
+          )}
         </CardContent>
         <CardFooter>
           <Link href="/" className={buttonVariants()}>
@@ -488,6 +553,8 @@ function FinishedPanel({ view, stage }: PanelProps<"finished">) {
           </Link>
         </CardFooter>
       </Card>
+
+      <NextGameCard view={view} actions={actions} />
 
       <Card>
         <CardHeader>
@@ -532,7 +599,7 @@ function FinishedPanel({ view, stage }: PanelProps<"finished">) {
             items={box.items}
             tooltipLabels={t.itemTooltip}
             formatNumber={n}
-            className="mx-auto max-w-[36rem]"
+            className="mx-auto max-w-[42rem]"
           />
         </CardContent>
       </Card>

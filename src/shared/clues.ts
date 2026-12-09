@@ -4,7 +4,7 @@
 // Clue *definitions* are data (src/config/clues.json): which kind, its params, the wording and the price.
 // Any clue can be drawn in any phase of any round. Add or tune clues in the JSON; add a kind here + in evaluate.ts when a new computation is needed.
 import { z } from "zod";
-import { ITEM_RARITIES, type CluePhase, type ItemRarity } from "./game-constants";
+import { ITEM_RARITIES, MAX_BOX_SIDE, type CluePhase, type ItemRarity } from "./game-constants";
 import { LOCALES, type Locale, type Localized } from "./i18n";
 
 const rarity = z.enum(ITEM_RARITIES);
@@ -29,7 +29,7 @@ export const CLUE_KIND_PARAMS = {
   large_item_count: z.object({ minArea: z.int().min(1).max(16) }).strict(),
   /** {count} {threshold}: items worth more than threshold. Variants: none, one, many. */
   value_above_count: z.object({ threshold: z.int().min(0) }).strict(),
-  /** {cells} {empty} {percent}: occupied cells. Variant: default only. */
+  /** {cells} {empty} {total} {percent}: occupied cells, out of {total} in the grid. Variant: default only. */
   filled_cells: z.object({}).strict(),
   /** No placeholders. Variants: yes, no. */
   has_cash: z.object({}).strict(),
@@ -61,8 +61,11 @@ export const CLUE_KIND_PARAMS = {
     .strict(),
   /** {category} {count} {value}: the category with the most items (`by: count`) or value (`by: value`). Variants: single, tie ({category} lists the tied ones). */
   top_category: z.object({ by: z.enum(["count", "value"]) }).strict(),
-  /** {area} {count} {items}: items overlapping a random width×height area of the grid. Variants: empty, some. */
-  region: z.object({ width: z.int().min(1).max(12), height: z.int().min(1).max(12) }).strict(),
+  /**
+   * {area} {count} {items}: items overlapping a random width×height area of the grid. Sizes larger than the box are
+   * cut to it (use MAX_BOX_SIDE for "a full row" on any box size). Variants: empty, some.
+   */
+  region: z.object({ width: z.int().min(1).max(MAX_BOX_SIDE), height: z.int().min(1).max(MAX_BOX_SIDE) }).strict(),
   /**
    * {value} {count} {category}: total value of one category's items. Omit category to pick one of the
    * drawable categories at random. Variants: none, some.
@@ -115,8 +118,8 @@ export const CLUE_KIND_PARAMS = {
    */
   scan_area: z
     .object({
-      width: z.int().min(1).max(12),
-      height: z.int().min(1).max(12),
+      width: z.int().min(1).max(MAX_BOX_SIDE),
+      height: z.int().min(1).max(MAX_BOX_SIDE),
       reveal: z.array(z.enum(ITEM_ATTRIBUTES)).default([]),
     })
     .strict(),

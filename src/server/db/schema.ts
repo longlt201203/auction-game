@@ -6,8 +6,6 @@ import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } fro
 import {
   AUCTION_STATUSES,
   AUCTION_TYPES,
-  BOX_HEIGHT,
-  BOX_WIDTH,
   CLUE_PHASES,
   CLUE_ROUNDS,
   GAME_PHASES,
@@ -15,8 +13,10 @@ import {
   ITEM_RARITIES,
   ITEM_SIZE_MAX,
   ITEM_SIZE_MIN,
+  MAX_BOX_SIDE,
   MAX_CASH_RATIO_BP,
   MAX_CATEGORY_MULTIPLIER_BP,
+  MIN_BOX_SIDE,
   MIN_CASH_RATIO_BP,
   MIN_CATEGORY_MULTIPLIER_BP,
   DEFAULT_CATEGORY_MULTIPLIER_BP,
@@ -66,7 +66,8 @@ export const games = sqliteTable(
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
   },
   (t) => [
-    uniqueIndex("games_room_code_uq").on(t.roomCode),
+    // Not unique: a room plays a series of games, one record each.
+    index("games_room_code_idx").on(t.roomCode),
     check("games_status_ck", sql`${t.status} IN (${inList(GAME_STATUSES)})`),
     check("games_round_ck", sql`${t.currentRound} BETWEEN 0 AND ${sql.raw(String(CLUE_ROUNDS))}`),
     check("games_phase_ck", sql`${t.currentPhase} IS NULL OR ${t.currentPhase} IN (${inList(GAME_PHASES)})`),
@@ -176,6 +177,30 @@ export const rarityRates = sqliteTable(
   ],
 );
 
+/**
+ * Global box settings: a single row (id = 1). Missing: the app uses DEFAULT_BOX_SIZE.
+ * Only the grid size for now; a game's box stores its own size, so changing it doesn't affect past games.
+ */
+export const boxSettings = sqliteTable(
+  "box_settings",
+  {
+    id: integer("id").primaryKey(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    check("box_settings_single_row_ck", sql`${t.id} = 1`),
+    check(
+      "box_settings_size_ck",
+      sql`${t.width} BETWEEN ${sql.raw(String(MIN_BOX_SIDE))} AND ${sql.raw(String(MAX_BOX_SIDE))}
+        AND ${t.height} BETWEEN ${sql.raw(String(MIN_BOX_SIDE))} AND ${sql.raw(String(MAX_BOX_SIDE))}`,
+    ),
+  ],
+);
+
 /** The single mystery box of a game. Immutable once generated. */
 export const mysteryBoxes = sqliteTable(
   "mystery_boxes",
@@ -184,8 +209,8 @@ export const mysteryBoxes = sqliteTable(
     gameId: text("game_id")
       .notNull()
       .references(() => games.id, { onDelete: "cascade" }),
-    width: integer("width").notNull().default(BOX_WIDTH),
-    height: integer("height").notNull().default(BOX_HEIGHT),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
     /** Cash ratio in basis points: 0 = no cash, otherwise 100..4000 (1%..40%). */
     cashRatioBp: integer("cash_ratio_bp").notNull().default(0),
     /** Snapshots computed at generation: sum of box_items.value, and round(totalItemValue * ratio). */
@@ -234,8 +259,8 @@ export const boxItems = sqliteTable(
       sql`${t.x} >= 0 AND ${t.y} >= 0
         AND ${t.width} BETWEEN ${sql.raw(String(ITEM_SIZE_MIN))} AND ${sql.raw(String(ITEM_SIZE_MAX))}
         AND ${t.height} BETWEEN ${sql.raw(String(ITEM_SIZE_MIN))} AND ${sql.raw(String(ITEM_SIZE_MAX))}
-        AND ${t.x} + ${t.width} <= ${sql.raw(String(BOX_WIDTH))}
-        AND ${t.y} + ${t.height} <= ${sql.raw(String(BOX_HEIGHT))}`,
+        AND ${t.x} + ${t.width} <= ${sql.raw(String(MAX_BOX_SIDE))}
+        AND ${t.y} + ${t.height} <= ${sql.raw(String(MAX_BOX_SIDE))}`,
     ),
     check("box_items_value_ck", sql`${t.value} >= 0`),
   ],

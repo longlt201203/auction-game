@@ -24,6 +24,12 @@ export interface GameErrorParams {
   dropped_out: Record<string, never>;
   bid_too_low: { min: number };
   leader_cannot_drop: Record<string, never>;
+  final_already_called: Record<string, never>;
+  final_call_unavailable: { firstRound: number };
+  not_playing: Record<string, never>;
+  not_finished: Record<string, never>;
+  not_all_ready: { count: number };
+  out_of_money: Record<string, never>;
   invalid_player_id: Record<string, never>;
   name_required: Record<string, never>;
   name_too_long: { max: number };
@@ -58,6 +64,13 @@ const MESSAGES: Record<Locale, ErrorMessages> = {
     dropped_out: () => "You dropped out of this auction",
     bid_too_low: ({ min }, n) => `Bid at least ${n(min)}`,
     leader_cannot_drop: () => "The highest bidder can't drop out",
+    final_already_called: () => "The final auction has already been called",
+    final_call_unavailable: ({ firstRound }) =>
+      `The final auction can be called from round ${firstRound} until the last clue auction`,
+    not_playing: () => "You're sitting this game out",
+    not_finished: () => "The game isn't over yet",
+    not_all_ready: ({ count }) => (count === 1 ? "1 player isn't ready yet" : `${count} players aren't ready yet`),
+    out_of_money: () => "You're out of money and can't play the next game",
     invalid_player_id: () => "Invalid player id",
     name_required: () => "Enter a name",
     name_too_long: ({ max }) => `Names can be at most ${max} characters`,
@@ -87,6 +100,13 @@ const MESSAGES: Record<Locale, ErrorMessages> = {
     dropped_out: () => "Bạn đã rút khỏi phiên đấu giá này",
     bid_too_low: ({ min }, n) => `Hãy đặt ít nhất ${n(min)}`,
     leader_cannot_drop: () => "Người trả giá cao nhất không thể rút lui",
+    final_already_called: () => "Đã có người tranh đấu giá rồi",
+    final_call_unavailable: ({ firstRound }) =>
+      `Chỉ có thể tranh đấu giá từ vòng ${firstRound} đến trước phiên đấu giá manh mối cuối cùng`,
+    not_playing: () => "Bạn không tham gia ván này",
+    not_finished: () => "Ván chơi chưa kết thúc",
+    not_all_ready: ({ count }) => `Còn ${count} người chơi chưa sẵn sàng`,
+    out_of_money: () => "Bạn đã hết tiền nên không thể chơi ván tiếp theo",
     invalid_player_id: () => "Mã người chơi không hợp lệ",
     name_required: () => "Hãy nhập tên",
     name_too_long: ({ max }) => `Tên dài tối đa ${max} ký tự`,

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BoxIcon, CoinsIcon, PackageIcon, PercentIcon, TagsIcon } from "lucide-react";
+import { BoxIcon, CoinsIcon, Grid3x3Icon, PackageIcon, PercentIcon, TagsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/admin/items", label: "Items", icon: PackageIcon },
   { href: "/admin/rarity-rates", label: "Rarity rates", icon: PercentIcon },
   { href: "/admin/rarity-values", label: "Rarity values", icon: CoinsIcon },
+  { href: "/admin/box-size", label: "Box size", icon: Grid3x3Icon },
   { href: "/admin/boxes", label: "Box generator", icon: BoxIcon },
 ] as const;
 

@@ -7,12 +7,13 @@ import { BookOpenIcon, ChevronDownIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
+import type { BoxSize } from "@/shared/box-size";
 import {
-  BOX_HEIGHT,
   BOX_LOSS_SHARE_BP,
-  BOX_WIDTH,
   CLUE_DRAW_COUNTS,
   CLUE_ROUNDS,
+  FINAL_CALL_FIRST_ROUND,
+  FINAL_CALL_PENALTY_BP,
   GAME_TIMINGS,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -21,7 +22,16 @@ import {
   STARTING_BALANCE,
 } from "@/shared/game-constants";
 
-export function RulesCard({ defaultOpen = false, className }: { defaultOpen?: boolean; className?: string }) {
+/** `boxSize`: the game's grid size; outside a game (home screen) the rules don't name one, since admins can change it. */
+export function RulesCard({
+  defaultOpen = false,
+  className,
+  boxSize = null,
+}: {
+  defaultOpen?: boolean;
+  className?: string;
+  boxSize?: BoxSize | null;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   const { t, n } = useI18n();
   const sec = (ms: number) => Math.round(ms / 1000);
@@ -32,8 +42,7 @@ export function RulesCard({ defaultOpen = false, className }: { defaultOpen?: bo
     rounds: CLUE_ROUNDS,
     offers: CLUE_DRAW_COUNTS.personal_purchase,
     purchaseLimit: PERSONAL_CLUE_PURCHASE_LIMIT,
-    boxWidth: BOX_WIDTH,
-    boxHeight: BOX_HEIGHT,
+    boxSize,
     minRaiseClue: n(MIN_RAISE.clue),
     minRaiseBox: n(MIN_RAISE.box),
     lossShare: `${BOX_LOSS_SHARE_BP / 100}%`,
@@ -42,6 +51,11 @@ export function RulesCard({ defaultOpen = false, className }: { defaultOpen?: bo
     boxSealedSec: sec(GAME_TIMINGS.boxSealedBidMs),
     clueLiveSec: sec(GAME_TIMINGS.clueLiveCountdownMs),
     boxLiveSec: sec(GAME_TIMINGS.boxLiveCountdownMs),
+    finalCallFirstRound: FINAL_CALL_FIRST_ROUND,
+    finalCallPenalties: Object.entries(FINAL_CALL_PENALTY_BP).map(([round, bp]) => ({
+      round: Number(round),
+      percent: `${n(bp! / 100)}%`,
+    })),
   });
 
   return (

@@ -11,8 +11,8 @@ export interface RuleParams {
   rounds: number;
   offers: number;
   purchaseLimit: number;
-  boxWidth: number;
-  boxHeight: number;
+  /** The game's grid size; null outside a game. */
+  boxSize: { width: number; height: number } | null;
   minRaiseClue: string;
   minRaiseBox: string;
   lossShare: string;
@@ -22,6 +22,17 @@ export interface RuleParams {
   boxSealedSec: number;
   clueLiveSec: number;
   boxLiveSec: number;
+  /** Calling the final auction: the first round it's allowed in, and the penalty per round ("10%"). */
+  finalCallFirstRound: number;
+  finalCallPenalties: { round: number; percent: string }[];
+}
+
+/** Penalty facts for the final call ("tranh đấu giá"). */
+export interface FinalCallParams {
+  name: string;
+  you: boolean;
+  round: number;
+  percent: string;
 }
 
 export interface RuleSection {
@@ -42,7 +53,7 @@ export const en = {
   home: {
     title: "Mystery Box Auction",
     description: (p: { min: number; max: number; money: string }) =>
-      `${p.min}–${p.max} players, ${p.money} each. Gather clues over 4 rounds, then bid for the mystery box. The richest player at the end wins.`,
+      `${p.min}–${p.max} players. Gather clues, bid on the mystery box, finish with the most money.`,
     yourName: "Your name",
     namePlaceholder: "e.g. Alex",
     enterNameFirst: "Enter your name first",
@@ -55,7 +66,6 @@ export const en = {
   },
   room: {
     joinTitle: (code: string) => `Join game ${code}`,
-    joinDescription: "Pick a name the other players will see.",
     cantJoin: (code: string) => `Can't join ${code}`,
     joining: "Joining…",
     connecting: "Connecting…",
@@ -85,15 +95,10 @@ export const en = {
     host: "Host",
     leading: "Leading",
     clueCount: (n: number) => `${n} clue${n === 1 ? "" : "s"}`,
+    ready: "Ready",
+    sittingOut: "Sitting out",
     cluesKnown: "Clues known",
     done: "Done",
-  },
-  clueList: {
-    title: (n: number) => `Your clues (${n})`,
-    description: "Only you can see these answers.",
-    empty: "No clues yet.",
-    round: (n: number) => `Round ${n}`,
-    source: { purchase: "Bought", shared: "Shared", auction: "Won" },
   },
   abandoned: {
     title: "This game was abandoned",
@@ -103,18 +108,8 @@ export const en = {
     linkCopied: "Invite link copied",
     copyFailed: "Copy failed: share the code instead",
     title: "Waiting for players",
-    description: (p: { code: ReactNode; min: number; max: number }): ReactNode => (
-      <>
-        Share the code {p.code} or the invite link. {p.min}–{p.max} players.
-      </>
-    ),
+    description: (p: { code: ReactNode; min: number; max: number }): ReactNode => <>Share the code {p.code} or the link below.</>,
     copy: "Copy",
-    rules: [
-      "4 rounds. Each round: buy personal clues, see a shared clue, then bid for one more clue.",
-      "Auctions start with sealed bids. All bids are then shown, and a live auction opens at the highest one.",
-      "Finally everyone bids for the mystery box. Its winner pays their bid and receives the box's value.",
-      "The richest player at the end wins.",
-    ],
     start: "Start the game",
     needMore: (n: number) => `Need ${n} more player${n === 1 ? "" : "s"}`,
     waitingForHost: "Waiting for the host to start the game…",
@@ -122,11 +117,11 @@ export const en = {
   phase: {
     playersReady: (ready: number, total: number) => `${ready} of ${total} players ready`,
     waitingForOthers: "Waiting for others…",
+    movingOn: "Everyone's done. Next phase soon…",
   },
   purchase: {
     title: (round: number) => `Round ${round}: buy clues`,
-    description: (limit: number) =>
-      `These clues are offered to you alone. You can buy ${limit === 1 ? "one of them" : `up to ${limit} of them`} this round; only you will see the answer.`,
+    description: (limit: number) => `Private offers: buy ${limit === 1 ? "one" : `up to ${limit}`}.`,
     noOffers: "No clues are left to offer you.",
     paid: (amount: ReactNode): ReactNode => <>Paid {amount}</>,
     limitReached: "Limit reached",
@@ -135,17 +130,13 @@ export const en = {
   },
   reveal: {
     title: (round: number) => `Round ${round}: shared clue`,
-    description: "Every player gets this clue for free.",
     continue: "Continue",
   },
   auction: {
     clueTitle: (round: number) => `Round ${round}: clue auction`,
     boxTitle: "Final auction: the mystery box",
-    clueDescription: (title: ReactNode): ReactNode => (
-      <>Up for auction: {title}. Only the winner sees the answer.</>
-    ),
-    boxDescription: (p: { width: number; height: number; lossShare: string }) =>
-      `The ${p.width}×${p.height} box and everything in it. The winner pays their bid and receives the box's total value (items and cash). If they paid more than the box is worth, ${p.lossShare} of their loss is split equally among the other players.`,
+    clueDescription: (title: ReactNode): ReactNode => <>Up for auction: {title}.</>,
+    boxDescription: "The winner gets the box's total value.",
     result: (p: { name: ReactNode; you: boolean; amount: ReactNode }): ReactNode => (
       <>
         {p.name} {p.you ? "win" : "wins"} for {p.amount}.
@@ -153,8 +144,7 @@ export const en = {
     ),
     nobodyBid: (lot: "clue" | "box") =>
       `Nobody bid. ${lot === "clue" ? "The clue stays hidden." : "The box goes unsold."}`,
-    sealedHelp:
-      "Submit a secret opening bid. When everyone has bid (or time runs out), all bids are shown and a live auction opens at the highest one. Bid 0 to pass.",
+    sealedHelp: "Secret opening bid. 0 = pass.",
     placeSealed: "Place sealed bid",
     changeBid: "Change bid",
     pass: "Pass",
@@ -163,7 +153,7 @@ export const en = {
     currentPrice: "Current price",
     highestBidder: "Highest bidder",
     noBids: "No bids yet",
-    youLead: "You're the highest bidder. Each new bid resets the countdown.",
+    youLead: "You're the highest bidder.",
     youDroppedOut: "You dropped out of this auction.",
     cantAfford: (amount: string) => `You can't afford the next bid (${amount}).`,
     bid: (amount: string) => `Bid ${amount}`,
@@ -177,8 +167,6 @@ export const en = {
     youTied: "You tied for the win!",
     youWin: "You win!",
     othersWin: (names: string[]) => `${names.join(" and ")} ${names.length > 1 ? "tie" : "wins"}!`,
-    description: (start: string) =>
-      `Final money, after clue spending and the box auction. Gain / loss is against the starting ${start}.`,
     player: "Player",
     spentOnClues: "Spent on clues",
     clues: "Clues",
@@ -203,11 +191,44 @@ export const en = {
       </>
     ),
     nobodyBought: "Nobody bought it.",
+    finalCallPenalty: (p: FinalCallParams & { amount: ReactNode }): ReactNode => (
+      <>
+        {p.name} called the final auction (round {p.round}, {p.percent}): {p.amount}.
+      </>
+    ),
+  },
+  nextGame: {
+    title: "Play again",
+    description: "Same room. Everyone keeps their money.",
+    readyCount: (ready: number, total: number) => `${ready} of ${total} players ready`,
+    ready: "I'm ready",
+    notReady: "Not ready",
+    start: "Start the next game",
+    waitingFor: (n: number) => `Waiting for ${n} player${n === 1 ? "" : "s"}`,
+    waitingForHost: "Waiting for the host to start…",
+    outOfMoney: "You're out of money, so you can't play the next game.",
+  },
+  sittingOut: {
+    title: "You're sitting this game out",
+    description: "You'll be able to join the next game when this one ends.",
+  },
+  finalCall: {
+    title: "Call the final auction",
+    button: "Call the final auction",
+    description: (percent: string) => `Skip to the box auction after this phase. Penalty: ${percent} of the box's value, paid at the reveal.`,
+    notYet: (round: number) => `The final auction can be called from round ${round}.`,
+    confirmTitle: "Call the final auction now?",
+    confirmBody: (percent: string) => `You'll pay ${percent} of the box's value at the reveal. This can't be undone.`,
+    confirm: "Call it",
+    cancel: "Cancel",
+    calledTitle: "The final auction has been called",
+    called: (p: FinalCallParams) =>
+      `${p.name} called it in round ${p.round}. Box auction after this phase (${p.percent} penalty).`,
+    calledInFinal: (p: FinalCallParams) => `${p.name} called it in round ${p.round} (${p.percent} penalty).`,
   },
   intel: {
     title: "What you know about the box",
-    description: "Built from your clues only. Numbers match your clue list; hover one to highlight it.",
-    noFacts: "No facts yet. Buy or win clues: answers appear here, and clues about a place are drawn on the box.",
+    noFacts: "No facts yet. Buy or win clues.",
     gridLabel: (w: number, h: number) => `Mystery box, ${w} by ${h} cells, with what your clues reveal`,
     regionItems: (n: number) => `${n} item${n === 1 ? "" : "s"}`,
     mostValue: (share: string) => `Most value · ${share}`,
@@ -257,7 +278,7 @@ export const en = {
     position: "Position",
     cell: (row: number, column: number) => `Row ${row}, column ${column}`,
     unknown: "Unknown",
-    fromClues: "From your clues:",
+    estimated: "estimate",
   },
   stats: {
     title: "Box statistics",
@@ -287,71 +308,61 @@ export const en = {
       {
         title: "Goal",
         points: [
-          `${p.minPlayers}–${p.maxPlayers} players each start with ${p.start}. The player with the most money at the end wins; equal amounts tie.`,
-          "Money you spend on clues is gone, so only buy what helps you bid well on the box.",
+          `${p.minPlayers}–${p.maxPlayers} players, ${p.start} each. Most money at the end wins.`,
+          "Play again in the same room and everyone keeps their money. Players with no money left sit out.",
         ],
       },
       {
         title: "The mystery box",
         points: [
-          `A ${p.boxWidth}×${p.boxHeight} grid of hidden items. Each item covers 1×1 to 4×4 cells, has a category, a rarity (C < B < A < S < Z) and a value.`,
-          `An item's value is a base value within its rarity's range (see "Item values by rarity"), multiplied by its category's bonus (see "Item catalog"). For example, a ×1.5 category makes its items worth 50% more.`,
-          "The box may also hold cash: 1% to 40% of the total item value. The box's value is its items plus its cash.",
+          `${p.boxSize ? `A ${p.boxSize.width}×${p.boxSize.height}` : "A"} grid of hidden items (1×1 to 4×4), each with a category, a rarity (C < B < A < S < Z) and a value.`,
+          "Item value = rarity value × category bonus. The box may also hold cash (1–40% of the item value).",
         ],
       },
       {
         title: `${p.rounds} clue rounds`,
         points: [
-          `Personal purchase (${p.purchaseSec}s): you get ${p.offers} private clue offers and can buy ${p.purchaseLimit === 1 ? "one" : `up to ${p.purchaseLimit}`} of them. Buying finishes the phase for you.`,
-          "Shared clue: every player gets the same clue for free.",
-          "Clue auction: one clue is auctioned; only the winner sees its answer.",
-          "Every phase has a timer and ends early once everyone is done.",
+          `Personal purchase (${p.purchaseSec}s): ${p.offers} private offers, buy ${p.purchaseLimit === 1 ? "one" : `up to ${p.purchaseLimit}`}.`,
+          "Shared clue: free for everyone.",
+          "Clue auction: only the winner sees the answer.",
+          `From round ${p.finalCallFirstRound}, anyone can call the final auction early. Penalty at the reveal: ${p.finalCallPenalties.map((x) => `${x.percent} (round ${x.round})`).join(", ")} of the box's value.`,
         ],
       },
       {
         title: "Auctions",
         points: [
-          `Sealed bids (${p.clueSealedSec}s for clues, ${p.boxSealedSec}s for the box): everyone secretly bids, or passes with 0.`,
-          "All sealed bids are revealed, then a live auction opens at the highest one; ties go to whoever bid first.",
-          `Live auction: raise by at least ${p.minRaiseClue} (clues) or ${p.minRaiseBox} (the box). Each raise resets the countdown (${p.clueLiveSec}s / ${p.boxLiveSec}s). Dropping out is final.`,
-          "When the countdown ends, the highest bidder wins and pays their bid. You can never bid more than you have.",
+          "Sealed bids first (0 = pass), then a live auction from the highest one.",
+          `Raise by at least ${p.minRaiseClue} (clue) or ${p.minRaiseBox} (box). Each raise resets the timer.`,
+          "The highest bidder wins and pays. You can't bid more than you have.",
         ],
       },
       {
         title: "The final box auction",
-        points: [
-          "The winner pays their bid and receives the box's full value (items and cash).",
-          `If the winner paid more than the box is worth, ${p.lossShare} of their loss is split equally among the other players.`,
-          "Then the box is revealed and the final money decides the winner.",
-        ],
+        points: [`The winner gets the box's value. If they overpaid, ${p.lossShare} of the loss goes to the other players.`],
       },
       {
         title: "What you can see",
-        points: [
-          "Clue answers are private: you only see the clues you bought, won or got shared. Others only see how many clues you have.",
-          "Your box view draws every revealed place on the grid, and the estimate shows a likely value range for the box based on your clues.",
-          "Balances are private until the end.",
-        ],
+        points: ["Clue answers and balances are private."],
       },
     ],
   },
   rarityReference: {
     title: "Item values by rarity",
-    description: "An item's base value is within its rarity's range, then multiplied by its category's bonus (see \"Item catalog\").",
   },
   catalog: {
     title: "Item catalog",
-    description: "The items each category can hold, and the category's value bonus: an item is worth its rarity value × the bonus.",
     showItems: "Show items",
     hideItems: "Hide items",
     itemCount: (n: number) => (n === 1 ? "1 item" : `${n} items`),
+    searchPlaceholder: "Search items or categories",
+    clearSearch: "Clear search",
+    noMatches: (q: string) => `No items match "${q}".`,
     multiplierHint: (x: string) => `Items in this category are worth ×${x} their rarity value`,
   },
   estimate: {
     title: "Your estimate of the box value",
-    exact: "Your clues reveal the exact value.",
-    typical: "A typical box. Clues about value will narrow this down.",
-    basedOn: (n: number) => `Based on ${n} of your clue${n === 1 ? "" : "s"}. More clues narrow it down.`,
+    exact: "Exact value.",
+    typical: "A typical box.",
   },
 };
 

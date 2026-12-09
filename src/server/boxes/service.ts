@@ -3,6 +3,7 @@ import { getDb } from "@/server/db";
 import { boxItems, mysteryBoxes } from "@/server/db/schema";
 import { HttpError } from "@/server/errors";
 import { listItems } from "@/server/items";
+import { getBoxSize } from "@/server/box-size";
 import { getRarityRates } from "@/server/rarity-rates";
 import { getRarityValueRanges } from "@/server/rarity-value-ranges";
 import { getClueDefinitions } from "@/server/clues/definitions";
@@ -14,15 +15,16 @@ import type { BoxValueModel, CatalogCategory } from "@/shared/game";
 import { simulateEstimatePrior } from "./prior";
 import { BoxGenerationError, createRng, generateBox } from "./generate";
 
-/** Generates a box from the given catalog and the current rarity rates and value ranges. */
+/** Generates a box from the given catalog and the current rarity rates, value ranges and box size. */
 function generate(
   catalog: ItemDefinition[],
   seed?: number,
   valueRanges = getRarityValueRanges(),
   rates = getRarityRates(),
+  size = getBoxSize(),
 ): GeneratedBox {
   try {
-    return generateBox({ catalog, rates, valueRanges, seed });
+    return generateBox({ catalog, rates, valueRanges, size, seed });
   } catch (err) {
     if (err instanceof BoxGenerationError) throw new HttpError(err.message, 409);
     throw err;
@@ -80,9 +82,10 @@ export function createBoxForGame(
   const catalog = listItems();
   const valueRanges = getRarityValueRanges();
   const rates = getRarityRates();
-  const box = generate(catalog, seed, valueRanges, rates);
+  const size = getBoxSize();
+  const box = generate(catalog, seed, valueRanges, rates, size);
   // Typical boxes for these settings, for the players' value estimate. Sampled from other seeds than this box.
-  const prior = simulateEstimatePrior({ catalog, rates, valueRanges, firstSeed: (box.seed ^ 0x5bd1e995) >>> 0 });
+  const prior = simulateEstimatePrior({ catalog, rates, valueRanges, size, firstSeed: (box.seed ^ 0x5bd1e995) >>> 0 });
   getDb().transaction((tx) => {
     const { id: boxId } = tx
       .insert(mysteryBoxes)
@@ -116,6 +119,6 @@ export function createBoxForGame(
   return {
     box,
     clueContext: clueContext(box, catalog),
-    valueModel: { valueRanges, catalog: catalogForPlayers(catalog), prior },
+    valueModel: { boxSize: size, valueRanges, catalog: catalogForPlayers(catalog), prior },
   };
 }

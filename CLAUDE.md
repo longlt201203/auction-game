@@ -25,7 +25,7 @@ bun run db:generate -- --name <change>  # after editing src/server/db/schema.ts;
 bun run db:migrate # apply migrations to data/auction-game.db (the server also does this, but only on startup)
 bun run db:studio  # browse the DB with Drizzle Studio
 bun run db:seed    # load the admin seed (seed/) into the DB: for a new machine; only adds, skips names that exist
-bun run db:export-seed  # write the DB's admin data (categories, items, rarity rates/ranges, uploaded images) to seed/
+bun run db:export-seed  # write the DB's admin data (categories, items, rarity rates/ranges, box size, uploaded images) to seed/
 bun run clues:check  # validate src/config/clues.json, regenerate clues.schema.json, try every clue on generated boxes
 ```
 
@@ -40,7 +40,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
 - `server.ts` is the entry point, not `next dev` or `next start`. It creates one `http.Server`, passes it to `next({ httpServer })`, and attaches Socket.IO to it with `destroyUpgrade: false`, so the Next HMR websocket upgrades still work. Requests under `/socket.io` are left for Socket.IO; everything else goes to Next's handler. It imports from `@/…`; Bun resolves the tsconfig paths.
 - `src/shared/socket-events.ts` is the single typed contract: `ClientToServerEvents`, `ServerToClientEvents` and `SocketData`. Add or change an event here first, and the server and client are then both type-checked against it. Events are named `domain:action` (for example `room:join`). Requests that need a reply use an `Ack<T>` callback (`{ ok, data } | { ok, error }`).
 - **Gameplay server (`src/server/game/`):**
-  - `room.ts`: `GameRoom` is the authoritative in-memory state machine for one game. It covers lobby → 4 × (personal purchase → shared reveal → clue auction) → box auction → finished, and owns the phase timers.
+  - `room.ts`: `GameRoom` is the authoritative in-memory state machine for one room. It covers lobby → 4 × (personal purchase → shared reveal → clue auction) → box auction → finished, and owns the phase timers. After a game the room can play again (`startNext`, section 7.7 of the concept doc): players keep their money, each game gets a new `games` row and seats, and players not seated in the current game (`playing: false`) sit it out and can't act. Loop over `seated()` for game logic, not `players`.
   - `rooms.ts`: the registry by room code, kept on `globalThis`.
   - `persistence.ts`: records everything in the DB as it happens, but play never reads it back. Every balance change goes through `applyMoney`, or the `*Tx` variant inside a transaction.
   - Player actions throw `GameError` for rule violations, which become ack errors.
@@ -51,7 +51,8 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - timings and raise steps (`GAME_TIMINGS`, `MIN_RAISE`);
   - player limits and the starting balance (`MIN_PLAYERS`, `MAX_PLAYERS`, `STARTING_BALANCE`);
   - the clue purchase limit per round (`PERSONAL_CLUE_PURCHASE_LIMIT`);
-  - the share of a box loss that goes to the other players (`BOX_LOSS_SHARE_BP`).
+  - the share of a box loss that goes to the other players (`BOX_LOSS_SHARE_BP`);
+  - calling the final auction early ("tranh đấu giá"): the penalty per round (`FINAL_CALL_PENALTY_BP`) and `canCallFinal`, used by both `GameRoom.callFinal` and the button in `src/components/game/final-call.tsx`. Rule: section 7.6 of the concept doc.
 - The client side is `src/lib/socket.ts`, a browser singleton that is not auto-connected, and `src/hooks/use-socket.ts`, which connects on mount and reports `connected`. Components that use sockets must be client components.
 - **Database (`src/server/db/`):**
   - `getDb()` in `index.ts` opens the SQLite file at `DATABASE_PATH` (default `data/auction-game.db`, gitignored) the first time it's called, then reuses that connection through `globalThis`. It sets WAL and `foreign_keys=ON`. Never open the database when the module is imported: `next build` imports route modules.
@@ -74,6 +75,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - `/admin/items`: catalog CRUD.
   - `/admin/rarity-rates`: drop rate per rarity.
   - `/admin/rarity-values`: min and max value per rarity.
+  - `/admin/box-size`: the box grid size (`box_settings`, API `src/server/box-size.ts`, `/api/box-size`).
   - `/admin/boxes`: box generator preview.
 - **Categories are data, not an enum:** they live in `item_categories` (API `src/server/categories.ts`, `/api/categories`), and items reference them by `category_id`. Item responses embed `category: { id, name, iconUrl, valueMultiplierBp }`, and so does `PlacedItem`. A category's value multiplier (basis points, ×0.1–×5, `applyCategoryMultiplier` in `game-constants.ts`) scales its items' values and is public to players. `bun run db:seed` creates the seed's categories by name, then the items.
 - **Items vs placements (business rule):** a catalog item (`item_definitions`) is only a name, category and image. Rarity, size and value belong to a placement (`PlacedItem` and `box_items`) and are generated during box generation. Don't add them back to the catalog.
@@ -87,7 +89,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - **Stopping:** at a random target fill, or after too many draws that fit nowhere.
   - **Tuning:** fill and cash odds are in `BOX_GENERATION` in `src/shared/game-constants.ts`; they are placeholders.
   - **Service:** `src/server/boxes/service.ts` exposes `previewBox()` (unsaved, used by `POST /api/boxes/preview`) and `createBoxForGame()`, which saves the box and is meant for gameplay.
-- **Admin seed (`seed/`, committed):** `seed/seed.json` (format: `seedFileSchema` in `src/server/db/seed-file.ts`) holds categories, items by category name, and the saved rarity rates and value ranges (null = defaults). `seed/uploads/` holds the uploaded images they use; external image URLs stay URLs. `db:export-seed` replaces it from the current database, and `db:seed` loads it. Loading never overwrites: existing names are skipped, and rates and ranges load only into empty tables. Nothing runs it automatically. After changing admin data that should ship, export and commit `seed/`.
+- **Admin seed (`seed/`, committed):** `seed/seed.json` (format: `seedFileSchema` in `src/server/db/seed-file.ts`) holds categories, items by category name, and the saved rarity rates, value ranges and box size (null = defaults). `seed/uploads/` holds the uploaded images they use; external image URLs stay URLs. `db:export-seed` replaces it from the current database, and `db:seed` loads it. Loading never overwrites: existing names are skipped, and rates, ranges and the box size load only into empty tables. Nothing runs it automatically. After changing admin data that should ship, export and commit `seed/`.
 - **Item images and category icons:** `item_definitions.image_url` and `item_categories.icon_url` each hold either an uploaded file (`/api/uploads/<uuid>.<ext>`) or an external http(s) URL.
   - **Uploads:** `POST /api/uploads` (multipart, field `file`) stores the file in `UPLOAD_DIR` (default `data/uploads`, gitignored) and returns `{ url }`. The format is detected from the file's bytes; PNG, JPEG, WebP, GIF and AVIF are accepted, up to 5 MB, and SVG never is. `GET /api/uploads/[name]` serves the file with an immutable cache header.
   - **Form field:** `ImageUrlField` (`src/components/images/image-url-field.tsx`) is the shared upload-or-link input.
@@ -103,7 +105,8 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - To add a kind: add its params in `CLUE_KIND_PARAMS` and its evaluator in `EVALUATORS`, then run `bun run clues:check`. Always run `clues:check` after editing the JSON.
   - The box generator page (`POST /api/boxes/preview`) shows a sample game draw and every clue evaluated for the previewed box.
 - **Box UI:** `MysteryBoxGrid` (`src/components/boxes/`) draws any `PlacedItem[]` on the grid. Each item has a tooltip (`ItemTooltipBody` in `item-tooltip.tsx`, shared with the player's box view, where attributes no clue revealed show as unknown). Game screens pass `tooltipLabels` and `formatNumber` in the player's language; the defaults are English for admin. `box-stats.tsx` shows the revealed box's statistics at the end of the game. Rarity colors live in `src/components/items/item-visuals.tsx`; reuse them rather than redefining them.
-- **Shared constants:** `src/shared/game-constants.ts` holds the fixed rules: box size, item size limits, rarities, phases, cash-ratio bounds and the enum value lists. The database CHECK constraints are built from these lists, so add new enum values there.
+- **Box size is data:** `DEFAULT_BOX_SIZE`, `MIN_BOX_SIDE` and `MAX_BOX_SIDE` are in `game-constants.ts`, but the size in use comes from `getBoxSize()`. Never assume a fixed size: generation takes `size`, a box carries its own `width`/`height`, and players get it as `GameView.valueModel.boxSize`. `estimateBoxValue` takes the cell count. Clue areas wider than the box are cut to it, so "full row" clues use 24.
+- **Shared constants:** `src/shared/game-constants.ts` holds the fixed rules: item size limits, rarities, phases, cash-ratio bounds and the enum value lists. The database CHECK constraints are built from these lists, so add new enum values there.
 - **Money conventions:** amounts are integers. The cash ratio is stored in basis points. Every balance change inserts a row into `transactions` and updates `game_players.balance` in the same database transaction.
 - **Game UI (`src/components/game/`):**
   - `home.tsx`: the start screen at `/`, to create or join a game.
@@ -119,7 +122,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - `catalog-card.tsx`: a sidebar card listing each category's value multiplier (`MultiplierBadge`, also used in `box-stats.tsx`) and, when opened, its items. It reads `GameView.valueModel.catalog`, the catalog snapshotted at game start (`catalogForPlayers` in `src/server/boxes/service.ts`).
   - `rarity-reference.tsx`: a sidebar card showing each rarity's value range, from `GameView.valueModel.valueRanges`. These are the settings the game's box was generated with, which are public rules.
   - `money.tsx`: `Money` colours an amount by meaning: `price` (amber), `gain` (green), `loss` (red), or `auto` (by sign). Use it for money in game UI instead of plain `formatMoney`.
-  - `box-intel.tsx`: the player's own view of the box during play. It draws the `marks` of known clues on an empty grid and shows a fact sheet from `box-facts.ts`. Clue numbers and hover highlighting are shared with the clue list.
+  - `box-intel.tsx`: the player's own view of the box during play. It draws the `marks` of known clues on an empty grid and shows a fact sheet from `box-facts.ts`. Clue numbers link grid marks to facts, and hovering one highlights the other. There is no separate clue list card.
   - **Clue marks:** a clue that is about a place returns `marks` (`ClueMark` in `src/shared/clues.ts`) from its evaluator, and they're copied into `KnownClue`. A mark may only carry what the clue's text reveals; for example, an item mark has no size unless the clue reveals the size. The grid merges item marks that share a top-left cell into one tile, since items never overlap. `box-facts.ts` reads `KnownClue.kind`, `variant` and `values`, so a new clue kind needs a case there too.
   - Don't put "leave room" in an effect cleanup: Strict Mode runs it on mount in dev. Leaving is explicit: the Leave button, or the home screen on mount.
 
@@ -142,9 +145,9 @@ The game screens and clues are in English and Vietnamese. The admin pages are En
 
 The design spec is [docs/auction-game-core-concept.md](docs/auction-game-core-concept.md). In short:
 
-- **Game flow:** 4 clue rounds, then a final mystery box auction, then the reveal.
+- **Game flow:** 4 clue rounds, then a final mystery box auction, then the reveal. The room can then play again, with money carried over.
 - **Each clue round has 3 phases, in order:** personal clue purchase, shared clue reveal, clue auction.
-- **Box:** a 12×12 grid.
+- **Box:** a grid, 16×16 by default; admins can set each side from 8 to 24.
 - **Items:** each has
   - a size `n × m` with `1 ≤ n, m ≤ 4`;
   - a rarity, from lowest to highest `C < B < A < S < Z`;

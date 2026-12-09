@@ -45,10 +45,12 @@ Each mystery box is represented by a two-dimensional grid.
 
 | Property | Value |
 | --- | --- |
-| Width | 12 cells |
-| Height | 12 cells |
-| Total capacity | 144 cells |
+| Width | 16 cells by default; admins set it from 8 to 24 |
+| Height | 16 cells by default; admins set it from 8 to 24 |
+| Total capacity | Width × height (256 cells by default) |
 | Contents | Items and optional cash |
+
+The size is a global admin setting (`/admin/box-size`). A game's box keeps the size it was generated with, so changing the setting only affects new games.
 
 ## 4. Item System
 
@@ -185,8 +187,8 @@ These rules were decided with the project owner and are implemented in `src/serv
 
 ### 7.1. Players and Money
 
-- A game has 2 to 16 players. Players create a game, then share its 5-character room code or invite link.
-- Every player starts with 100,000.
+- A game has 1 to 16 players (a single player can play alone). Players create a game, then share its 5-character room code or invite link.
+- Every player starts with 100,000. In later games in the same room, players keep their money (section 7.7).
 - The host (the player who created the room) starts the game.
 
 ### 7.2. Phases and Timing
@@ -195,13 +197,13 @@ Every phase has a time limit, and ends early once every connected player has fin
 
 | Phase | Time limit | Ends early when |
 | --- | --- | --- |
-| Personal clue purchase | 45 s | Every player clicked "done" |
+| Personal clue purchase | 45 s | 5 s after every player clicked "done" (time to read the clues just bought) |
 | Shared clue reveal | 12 s | Every player clicked "continue" |
 | Clue auction, sealed bids | 25 s | Every player bid or passed |
 | Box auction, sealed bids | 45 s | Every player bid or passed |
 | Bid reveal | 6 s | Never |
 | Live auction countdown (clue / box) | 10 s / 15 s, reset by every bid | Nobody but the leader can still bid |
-| Auction result | 6 s | Never |
+| Auction result | 6 s, or 11 s for a clue auction with a winner (the winner sees the clue's answer) | Never |
 
 Personal purchase: every player gets their own 3 offers and can buy one of them per round, if they can afford it (`PERSONAL_CLUE_PURCHASE_LIMIT`). Buying it finishes the phase for that player, as if they had clicked "done".
 
@@ -227,10 +229,28 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 - Each player sees only the answers to clues they know: ones they bought, shared ones, and ones they won at auction.
 - Everyone can see how many clues each player knows, but not which clues they are.
 - Balances are private.
-- During play, each player sees their own view of the box. The 12×12 grid starts empty, so its layout, item count and sizes are never given away for free. Clues that name a place are drawn on it: a revealed item (its full footprint when the size is known, otherwise a pin on its top-left cell), a scanned region with its item count, and the most valuable quarter. Next to the grid, a fact sheet groups every other answer (value, cash, items, rarity, categories, layout). Value ranges for the same total are intersected.
+- During play, each player sees their own view of the box. The grid (the box's size) starts empty, so its layout, item count and sizes are never given away for free. Clues that name a place are drawn on it: a revealed item (its full footprint when the size is known, otherwise a pin on its top-left cell), a scanned region with its item count, and the most valuable quarter. Next to the grid, a fact sheet groups every other answer (value, cash, items, rarity, categories, layout). Value ranges for the same total are intersected.
 - Each player also sees an **estimated box value**, "min – max", computed from their own clues.
   - **Likely range (the only one shown):** the clue facts, narrowed by what boxes generated with the game's settings usually hold (item count, rarity mix, items per category, item value). The server simulates these typical ranges at game start from public settings, not from the game's box. The real value falls inside it about 93% of the time with the default settings.
   - **Guaranteed range (not shown):** uses only clue facts and the rules, so the real value is always inside it. It is very wide early in the game, so players don't see it; it serves as the hard limits behind the likely range and is checked by `clues:check`.
   - **Categories:** clues about categories count too. The estimate uses each category's value multiplier together with what the clues say about how many items it holds (exact counts, the top category, every category being present) and any category totals that are known exactly.
   - **Where it appears:** on the box view, and on the final box auction panel.
 - After the reveal, everyone sees the full box, every player's final money and what they spent on clues.
+
+### 7.6. Calling the Final Auction ("tranh đấu giá")
+
+- From round 2 on, any player may call the final auction, once per game (the first call counts; later presses are refused).
+- The phase in progress finishes normally (its timer, or everyone done). The final mystery box auction then replaces the rest of the clue rounds. Example: called during 3.1 (personal purchase of round 3), every player goes to the box auction where 3.2 would have been.
+- It can't be called during the clue auction of the last round (4.3), since the box auction comes next anyway.
+- Everyone sees who called it, in which round, and the penalty share.
+- The caller pays a penalty to the bank: a share of the box's total value (items plus cash), by the round it was called in. Round 2: 10%, round 3: 15%, round 4: 20% (`FINAL_CALL_PENALTY_BP`).
+- The penalty is charged at the reveal, not when the call is made, so the caller's balance never gives the box's value away. Their bidding limit in the box auction is their balance before the penalty, and their final money can go below zero.
+
+### 7.7. Playing Again in the Same Room
+
+- When a game ends, the room stays open. The host can start another game there, and everyone keeps their money: each player starts the next game with what they ended the last one with.
+- Before it starts, every player who will play must click "ready". The host's start counts as the host's own ready.
+- Who plays the next game: players who are connected and have more than 0 money. Players who are offline, or at 0 or below, sit it out. They stay in the room and see the game's phase, but can't act. An offline player keeps their money and can play a later game if they're back in time.
+- Between games, new players can join with the starting 100,000, and players can leave. Leaving between games gives up the player's seat and money.
+- Winning is judged as before: the most money at the end of a game. The results show each player's gain or loss against what they had at the start of that game.
+- Each game is its own record in the database (a room code can have several games), with its own seats and an `initial_balance` transaction for the money each player brought in.

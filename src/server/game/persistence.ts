@@ -76,13 +76,14 @@ export function applyMoney(
   getDb().transaction((tx) => applyMoneyTx(tx, gamePlayerId, amount, reason, refs));
 }
 
-export function startGame(gameId: string, gamePlayerIds: string[], startingBalance: number) {
+/** Each seat starts with its own money (the starting balance, or what the player kept from the last game). */
+export function startGame(gameId: string, seats: { gamePlayerId: string; balance: number }[]) {
   getDb().transaction((tx) => {
     tx.update(games)
       .set({ status: "in_progress", startedAt: new Date(), currentRound: 1, currentPhase: "personal_purchase" })
       .where(eq(games.id, gameId))
       .run();
-    for (const id of gamePlayerIds) applyMoneyTx(tx, id, startingBalance, "initial_balance");
+    for (const { gamePlayerId, balance } of seats) applyMoneyTx(tx, gamePlayerId, balance, "initial_balance");
   });
 }
 

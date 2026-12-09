@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { ITEM_RARITIES } from "../../shared/game-constants";
 import { uploadFileName } from "../../shared/uploads";
 import { closeDb, DATABASE_PATH, getDb, runMigrations } from "./index";
-import { itemCategories, itemDefinitions, rarityRates, rarityValueRanges } from "./schema";
+import { boxSettings, itemCategories, itemDefinitions, rarityRates, rarityValueRanges } from "./schema";
 import { SEED_FILE, SEED_UPLOADS_DIR, seedFileSchema } from "./seed-file";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || "data/uploads";
@@ -94,7 +94,7 @@ const result = db.transaction((tx) => {
       .run();
   }
 
-  const empty = (table: typeof rarityRates | typeof rarityValueRanges) =>
+  const empty = (table: typeof rarityRates | typeof rarityValueRanges | typeof boxSettings) =>
     (tx.select({ n: sql<number>`count(*)` }).from(table).get()?.n ?? 0) === 0;
   const now = new Date();
   let rates = "none in seed";
@@ -122,14 +122,21 @@ const result = db.transaction((tx) => {
       ranges = "loaded";
     } else ranges = "kept existing";
   }
-  return { rates, ranges };
+  let boxSize = "none in seed";
+  if (seed.boxSize) {
+    if (empty(boxSettings)) {
+      tx.insert(boxSettings).values({ id: 1, ...seed.boxSize, updatedAt: now }).run();
+      boxSize = "loaded";
+    } else boxSize = "kept existing";
+  }
+  return { rates, ranges, boxSize };
 });
 closeDb();
 
 const skipped = seed.categories.length - newCategories.length + (seed.items.length - newItems.length);
 console.log(
   `Seeded ${newCategories.length} categories, ${newItems.length} items and ${imagesCopied} image(s) into ${DATABASE_PATH}; ` +
-    `rarity rates: ${result.rates}, value ranges: ${result.ranges}` +
+    `rarity rates: ${result.rates}, value ranges: ${result.ranges}, box size: ${result.boxSize}` +
     (skipped ? ` (${skipped} already present, skipped)` : ""),
 );
 if (missing.length) console.warn(`Images missing from ${SEED_UPLOADS_DIR}, loaded without a picture:\n  ${missing.join("\n  ")}`);

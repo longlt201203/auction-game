@@ -1,7 +1,12 @@
 // Fixed rules from docs/auction-game-core-concept.md. Safe to import from client and server.
 
-export const BOX_WIDTH = 12;
-export const BOX_HEIGHT = 12;
+/**
+ * Box grid size: an admin setting (/admin/box-size, table box_settings). This is the size used until one is
+ * saved; each side can be set between MIN_BOX_SIDE and MAX_BOX_SIDE. A game's box keeps the size it was made with.
+ */
+export const DEFAULT_BOX_SIZE = { width: 16, height: 16 } as const;
+export const MIN_BOX_SIDE = 8;
+export const MAX_BOX_SIDE = 24;
 
 export const ITEM_SIZE_MIN = 1;
 export const ITEM_SIZE_MAX = 4;
@@ -39,6 +44,7 @@ export const TRANSACTION_REASONS = [
   "box_auction",
   "box_payout",
   "box_loss_share",
+  "final_call_penalty",
   "adjustment",
 ] as const;
 export type TransactionReason = (typeof TRANSACTION_REASONS)[number];
@@ -87,7 +93,7 @@ export const MAX_ITEM_VALUE = 1_000_000_000;
 /**
  * Box generation tuning. Placeholder values: the concept doc does not define fill level or cash odds.
  * - Each placed item gets a uniformly random size: width and height each in [ITEM_SIZE_MIN, ITEM_SIZE_MAX].
- * - Each box picks a random target fill between minFill and maxFill (fraction of the 144 cells).
+ * - Each box picks a random target fill between minFill and maxFill (fraction of the box's cells).
  * - Generation also stops after maxConsecutiveFailures draws whose size fits nowhere.
  * - cashChance is the probability that a box contains cash; the ratio is then uniform in [1%, 40%].
  */
@@ -109,7 +115,7 @@ export const CLUE_DRAW_COUNTS: Record<CluePhase, number> = {
   clue_auction: 1,
 };
 
-export const MIN_PLAYERS = 2;
+export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 16;
 /** Money each player starts a game with. */
 export const STARTING_BALANCE = 100_000;
@@ -131,6 +137,11 @@ export const GAME_TIMINGS = {
   boxLiveCountdownMs: 15_000,
   /** Winner announcement before the game moves on. */
   auctionResultMs: 6_000,
+  /**
+   * Time to read a clue just learned: the personal purchase waits this long after everyone is done (unless less
+   * time is left), and a clue auction with a winner shows its result this much longer (the winner sees the answer).
+   */
+  clueReadMs: 5_000,
 } as const;
 
 /** Smallest raise over the current price in a live auction. */
@@ -145,3 +156,27 @@ export const PERSONAL_CLUE_PURCHASE_LIMIT = 1;
  * loss is unchanged: the shared money comes out of what they paid, not on top of it.
  */
 export const BOX_LOSS_SHARE_BP = 7_500;
+
+/**
+ * Calling the final auction ("tranh đấu giá"): once per game, any player may cut the clue rounds short. The phase
+ * in progress finishes normally, then the final box auction replaces the rest of the clue rounds. The caller pays
+ * a penalty at the reveal: this share of the box's total value (basis points), by the round it was called in.
+ * Rounds missing here can't call it.
+ */
+export const FINAL_CALL_PENALTY_BP: Readonly<Partial<Record<number, number>>> = { 2: 1_000, 3: 1_500, 4: 2_000 };
+
+/** The first round the final auction can be called in. */
+export const FINAL_CALL_FIRST_ROUND = Math.min(...Object.keys(FINAL_CALL_PENALTY_BP).map(Number));
+
+/**
+ * Whether the final auction can be called in this round and clue phase. Not in the last round's clue auction:
+ * the final auction comes next anyway.
+ */
+export function canCallFinal(round: number, phase: CluePhase | null): boolean {
+  if (phase === null || FINAL_CALL_PENALTY_BP[round] === undefined) return false;
+  return !(round === CLUE_ROUNDS && phase === "clue_auction");
+}
+
+export function finalCallPenalty(boxTotalValue: number, penaltyBp: number): number {
+  return Math.round((boxTotalValue * penaltyBp) / 10_000);
+}

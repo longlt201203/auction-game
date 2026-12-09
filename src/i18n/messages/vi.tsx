@@ -14,8 +14,7 @@ export const vi: Messages = {
   },
   home: {
     title: "Đấu Giá Hộp Bí Ẩn",
-    description: (p) =>
-      `${p.min}–${p.max} người chơi, mỗi người ${p.money}. Thu thập manh mối qua 4 vòng, rồi đấu giá hộp bí ẩn. Người giàu nhất khi kết thúc sẽ thắng.`,
+    description: (p) => `${p.min}–${p.max} người chơi. Thu thập manh mối, đấu giá hộp bí ẩn, ai nhiều tiền nhất sẽ thắng.`,
     yourName: "Tên của bạn",
     namePlaceholder: "vd: Minh",
     enterNameFirst: "Hãy nhập tên trước",
@@ -28,7 +27,6 @@ export const vi: Messages = {
   },
   room: {
     joinTitle: (code) => `Tham gia trò chơi ${code}`,
-    joinDescription: "Chọn tên mà những người chơi khác sẽ thấy.",
     cantJoin: (code) => `Không thể tham gia ${code}`,
     joining: "Đang tham gia…",
     connecting: "Đang kết nối…",
@@ -58,15 +56,10 @@ export const vi: Messages = {
     host: "Chủ phòng",
     leading: "Dẫn đầu",
     clueCount: (n) => `${n} manh mối`,
+    ready: "Sẵn sàng",
+    sittingOut: "Không tham gia",
     cluesKnown: "Số manh mối đã biết",
     done: "Xong",
-  },
-  clueList: {
-    title: (n) => `Manh mối của bạn (${n})`,
-    description: "Chỉ bạn thấy được các câu trả lời này.",
-    empty: "Chưa có manh mối nào.",
-    round: (n) => `Vòng ${n}`,
-    source: { purchase: "Đã mua", shared: "Chung", auction: "Thắng đấu giá" },
   },
   abandoned: {
     title: "Trò chơi này đã bị bỏ",
@@ -76,18 +69,8 @@ export const vi: Messages = {
     linkCopied: "Đã sao chép liên kết mời",
     copyFailed: "Không sao chép được: hãy chia sẻ mã phòng",
     title: "Đang chờ người chơi",
-    description: (p): ReactNode => (
-      <>
-        Chia sẻ mã {p.code} hoặc liên kết mời. {p.min}–{p.max} người chơi.
-      </>
-    ),
+    description: (p): ReactNode => <>Chia sẻ mã {p.code} hoặc liên kết bên dưới.</>,
     copy: "Sao chép",
-    rules: [
-      "4 vòng. Mỗi vòng: mua manh mối riêng, xem một manh mối chung, rồi đấu giá thêm một manh mối.",
-      "Mỗi phiên đấu giá bắt đầu bằng đặt giá kín. Sau đó mọi mức giá được công bố, và phiên đấu giá trực tiếp mở từ mức cao nhất.",
-      "Cuối cùng mọi người đấu giá hộp bí ẩn. Người thắng trả giá đã đặt và nhận giá trị của hộp.",
-      "Người giàu nhất khi kết thúc sẽ thắng.",
-    ],
     start: "Bắt đầu trò chơi",
     needMore: (n) => `Cần thêm ${n} người chơi`,
     waitingForHost: "Đang chờ chủ phòng bắt đầu trò chơi…",
@@ -95,11 +78,11 @@ export const vi: Messages = {
   phase: {
     playersReady: (ready, total) => `${ready}/${total} người chơi đã sẵn sàng`,
     waitingForOthers: "Đang chờ người khác…",
+    movingOn: "Mọi người đã xong. Sắp sang giai đoạn tiếp…",
   },
   purchase: {
     title: (round) => `Vòng ${round}: mua manh mối`,
-    description: (limit) =>
-      `Những manh mối này chỉ dành cho bạn. Vòng này bạn được mua ${limit === 1 ? "một" : `tối đa ${limit}`} manh mối; chỉ bạn thấy câu trả lời.`,
+    description: (limit) => `Manh mối riêng: được mua ${limit === 1 ? "một" : `tối đa ${limit}`}.`,
     noOffers: "Không còn manh mối nào để mời bạn.",
     paid: (amount): ReactNode => <>Đã trả {amount}</>,
     limitReached: "Đã đủ lượt mua",
@@ -108,23 +91,20 @@ export const vi: Messages = {
   },
   reveal: {
     title: (round) => `Vòng ${round}: manh mối chung`,
-    description: "Mọi người chơi đều nhận manh mối này miễn phí.",
     continue: "Tiếp tục",
   },
   auction: {
     clueTitle: (round) => `Vòng ${round}: đấu giá manh mối`,
     boxTitle: "Vòng chung kết: đấu giá hộp bí ẩn",
-    clueDescription: (title): ReactNode => <>Đang đấu giá: {title}. Chỉ người thắng thấy câu trả lời.</>,
-    boxDescription: (p) =>
-      `Hộp ${p.width}×${p.height} cùng mọi thứ bên trong. Người thắng trả giá đã đặt và nhận tổng giá trị của hộp (vật phẩm và tiền mặt). Nếu họ trả cao hơn giá trị hộp, ${p.lossShare} khoản lỗ được chia đều cho những người chơi khác.`,
+    clueDescription: (title): ReactNode => <>Đang đấu giá: {title}.</>,
+    boxDescription: "Người thắng nhận tổng giá trị của hộp.",
     result: (p): ReactNode => (
       <>
         {p.name} thắng với giá {p.amount}.
       </>
     ),
     nobodyBid: (lot) => `Không ai đặt giá. ${lot === "clue" ? "Manh mối vẫn được giữ kín." : "Hộp không được bán."}`,
-    sealedHelp:
-      "Gửi một mức giá mở đầu bí mật. Khi mọi người đã đặt giá (hoặc hết giờ), tất cả mức giá được công bố và phiên đấu giá trực tiếp mở từ mức cao nhất. Đặt 0 để bỏ qua.",
+    sealedHelp: "Đặt giá mở đầu bí mật. 0 = bỏ qua.",
     placeSealed: "Đặt giá kín",
     changeBid: "Đổi giá",
     pass: "Bỏ qua",
@@ -133,7 +113,7 @@ export const vi: Messages = {
     currentPrice: "Giá hiện tại",
     highestBidder: "Người trả giá cao nhất",
     noBids: "Chưa có ai trả giá",
-    youLead: "Bạn đang trả giá cao nhất. Mỗi lần trả giá mới sẽ đặt lại đồng hồ đếm ngược.",
+    youLead: "Bạn đang trả giá cao nhất.",
     youDroppedOut: "Bạn đã rút khỏi phiên đấu giá này.",
     cantAfford: (amount) => `Bạn không đủ tiền cho mức giá tiếp theo (${amount}).`,
     bid: (amount) => `Trả ${amount}`,
@@ -147,8 +127,6 @@ export const vi: Messages = {
     youTied: "Bạn đồng hạng nhất!",
     youWin: "Bạn thắng!",
     othersWin: (names) => `${names.join(" và ")} ${names.length > 1 ? "đồng hạng nhất" : "thắng"}!`,
-    description: (start) =>
-      `Số tiền cuối cùng, sau khi mua manh mối và đấu giá hộp. Lãi / lỗ được tính so với số tiền ban đầu ${start}.`,
     player: "Người chơi",
     spentOnClues: "Chi cho manh mối",
     clues: "Manh mối",
@@ -173,12 +151,43 @@ export const vi: Messages = {
       </>
     ),
     nobodyBought: "Không ai mua hộp.",
+    finalCallPenalty: (p): ReactNode => (
+      <>
+        {p.name} đã tranh đấu giá (vòng {p.round}, {p.percent}): {p.amount}.
+      </>
+    ),
+  },
+  nextGame: {
+    title: "Chơi tiếp",
+    description: "Cùng phòng. Mọi người giữ nguyên số tiền.",
+    readyCount: (ready, total) => `${ready}/${total} người chơi đã sẵn sàng`,
+    ready: "Tôi sẵn sàng",
+    notReady: "Chưa sẵn sàng",
+    start: "Bắt đầu ván tiếp theo",
+    waitingFor: (n) => `Đang chờ ${n} người chơi`,
+    waitingForHost: "Đang chờ chủ phòng bắt đầu…",
+    outOfMoney: "Bạn đã hết tiền nên không thể chơi ván tiếp theo.",
+  },
+  sittingOut: {
+    title: "Bạn không tham gia ván này",
+    description: "Bạn có thể vào ván tiếp theo khi ván này kết thúc.",
+  },
+  finalCall: {
+    title: "Tranh đấu giá",
+    button: "Tranh đấu giá",
+    description: (percent) => `Vào thẳng đấu giá hộp sau giai đoạn này. Phạt ${percent} giá trị hộp, trả khi mở hộp.`,
+    notYet: (round) => `Có thể tranh đấu giá từ vòng ${round}.`,
+    confirmTitle: "Tranh đấu giá ngay bây giờ?",
+    confirmBody: (percent) => `Bạn sẽ trả ${percent} giá trị hộp khi mở hộp. Không thể hoàn tác.`,
+    confirm: "Tranh đấu giá",
+    cancel: "Huỷ",
+    calledTitle: "Đã có người tranh đấu giá",
+    called: (p) => `${p.name} đã tranh đấu giá ở vòng ${p.round}. Đấu giá hộp sau giai đoạn này (phạt ${p.percent}).`,
+    calledInFinal: (p) => `${p.name} đã tranh đấu giá ở vòng ${p.round} (phạt ${p.percent}).`,
   },
   intel: {
     title: "Những gì bạn biết về hộp",
-    description: "Chỉ dựa trên manh mối của bạn. Số thứ tự khớp với danh sách manh mối; rê chuột lên để làm nổi bật.",
-    noFacts:
-      "Chưa có thông tin nào. Hãy mua hoặc thắng manh mối: câu trả lời sẽ hiện ở đây, và manh mối về vị trí sẽ được vẽ lên hộp.",
+    noFacts: "Chưa có thông tin. Hãy mua hoặc thắng manh mối.",
     gridLabel: (w, h) => `Hộp bí ẩn ${w}×${h} ô, cùng những gì manh mối của bạn tiết lộ`,
     regionItems: (n) => `${n} vật phẩm`,
     mostValue: (share) => `Giá trị cao nhất · ${share}`,
@@ -228,7 +237,7 @@ export const vi: Messages = {
     position: "Vị trí",
     cell: (row, column) => `Hàng ${row}, cột ${column}`,
     unknown: "Chưa rõ",
-    fromClues: "Từ manh mối của bạn:",
+    estimated: "ước tính",
   },
   stats: {
     title: "Thống kê hộp",
@@ -258,70 +267,60 @@ export const vi: Messages = {
       {
         title: "Mục tiêu",
         points: [
-          `${p.minPlayers}–${p.maxPlayers} người chơi, mỗi người bắt đầu với ${p.start}. Người có nhiều tiền nhất khi kết thúc sẽ thắng; bằng tiền thì đồng hạng.`,
-          "Tiền chi cho manh mối sẽ mất, vì vậy chỉ mua những gì giúp bạn đấu giá hộp tốt hơn.",
+          `${p.minPlayers}–${p.maxPlayers} người chơi, mỗi người ${p.start}. Ai nhiều tiền nhất khi kết thúc sẽ thắng.`,
+          "Chơi tiếp trong cùng phòng thì mọi người giữ nguyên số tiền. Người hết tiền sẽ không tham gia.",
         ],
       },
       {
         title: "Hộp bí ẩn",
         points: [
-          `Một lưới ${p.boxWidth}×${p.boxHeight} chứa các vật phẩm ẩn. Mỗi vật phẩm chiếm từ 1×1 đến 4×4 ô, có danh mục, hạng (C < B < A < S < Z) và giá trị.`,
-          `Giá trị vật phẩm là giá trị gốc nằm trong khoảng của hạng (xem "Giá trị vật phẩm theo hạng"), nhân với hệ số của danh mục (xem "Danh mục vật phẩm"). Ví dụ, danh mục ×1,5 khiến vật phẩm của nó có giá trị cao hơn 50%.`,
-          "Hộp cũng có thể chứa tiền mặt: từ 1% đến 40% tổng giá trị vật phẩm. Giá trị hộp là vật phẩm cộng tiền mặt.",
+          `${p.boxSize ? `Lưới ${p.boxSize.width}×${p.boxSize.height}` : "Một lưới"} chứa vật phẩm ẩn (1×1 đến 4×4), mỗi vật phẩm có danh mục, hạng (C < B < A < S < Z) và giá trị.`,
+          "Giá trị vật phẩm = giá trị theo hạng × hệ số danh mục. Hộp có thể có thêm tiền mặt (1–40% giá trị vật phẩm).",
         ],
       },
       {
         title: `${p.rounds} vòng manh mối`,
         points: [
-          `Mua riêng (${p.purchaseSec} giây): bạn nhận ${p.offers} manh mối được mời bán riêng và được mua ${p.purchaseLimit === 1 ? "một" : `tối đa ${p.purchaseLimit}`} trong số đó. Mua xong là bạn hoàn tất giai đoạn.`,
-          "Manh mối chung: mọi người chơi nhận cùng một manh mối miễn phí.",
-          "Đấu giá manh mối: một manh mối được đem ra đấu giá; chỉ người thắng thấy câu trả lời.",
-          "Mỗi giai đoạn có đồng hồ đếm ngược và kết thúc sớm khi mọi người đã xong.",
+          `Mua riêng (${p.purchaseSec} giây): ${p.offers} manh mối riêng, được mua ${p.purchaseLimit === 1 ? "một" : `tối đa ${p.purchaseLimit}`}.`,
+          "Manh mối chung: miễn phí cho mọi người.",
+          "Đấu giá manh mối: chỉ người thắng thấy câu trả lời.",
+          `Từ vòng ${p.finalCallFirstRound}, bất kỳ ai cũng có thể "tranh đấu giá" để vào chung kết sớm. Phạt khi mở hộp: ${p.finalCallPenalties.map((x) => `${x.percent} (vòng ${x.round})`).join(", ")} giá trị hộp.`,
         ],
       },
       {
         title: "Đấu giá",
         points: [
-          `Đặt giá kín (${p.clueSealedSec} giây cho manh mối, ${p.boxSealedSec} giây cho hộp): mọi người bí mật đặt giá, hoặc bỏ qua bằng 0.`,
-          "Mọi mức giá kín được công bố, rồi phiên đấu giá trực tiếp mở từ mức cao nhất; bằng giá thì ai đặt trước được ưu tiên.",
-          `Đấu giá trực tiếp: mỗi lần trả giá tăng ít nhất ${p.minRaiseClue} (manh mối) hoặc ${p.minRaiseBox} (hộp). Mỗi lần trả giá đặt lại đồng hồ (${p.clueLiveSec} / ${p.boxLiveSec} giây). Đã rút lui thì không quay lại được.`,
-          "Khi hết giờ, người trả giá cao nhất thắng và trả đúng giá đó. Bạn không bao giờ được đặt giá cao hơn số tiền mình có.",
+          "Đặt giá kín trước (0 = bỏ qua), rồi đấu giá trực tiếp từ mức cao nhất.",
+          `Mỗi lần tăng ít nhất ${p.minRaiseClue} (manh mối) hoặc ${p.minRaiseBox} (hộp). Mỗi lần trả giá đặt lại đồng hồ.`,
+          "Người trả cao nhất thắng và trả giá đó. Không được đặt quá số tiền mình có.",
         ],
       },
       {
         title: "Đấu giá hộp chung kết",
-        points: [
-          "Người thắng trả giá đã đặt và nhận toàn bộ giá trị của hộp (vật phẩm và tiền mặt).",
-          `Nếu người thắng trả cao hơn giá trị hộp, ${p.lossShare} khoản lỗ được chia đều cho những người chơi khác.`,
-          "Sau đó hộp được mở và số tiền cuối cùng quyết định người thắng.",
-        ],
+        points: [`Người thắng nhận giá trị hộp. Nếu trả quá cao, ${p.lossShare} khoản lỗ được chia cho những người chơi khác.`],
       },
       {
         title: "Những gì bạn thấy",
-        points: [
-          "Câu trả lời của manh mối là bí mật: bạn chỉ thấy manh mối mình đã mua, thắng hoặc được chia sẻ. Người khác chỉ biết bạn có bao nhiêu manh mối.",
-          "Khung hộp của bạn vẽ mọi vị trí đã được tiết lộ lên lưới, và phần ước tính cho biết khoảng giá trị khả dĩ của hộp dựa trên manh mối của bạn.",
-          "Số tiền của mỗi người được giữ kín cho đến khi kết thúc.",
-        ],
+        points: ["Câu trả lời manh mối và số tiền đều được giữ kín."],
       },
     ],
   },
   rarityReference: {
     title: "Giá trị vật phẩm theo hạng",
-    description: "Giá trị gốc của vật phẩm nằm trong khoảng của hạng đó, rồi được nhân với hệ số của danh mục (xem \"Danh mục vật phẩm\").",
   },
   catalog: {
     title: "Danh mục vật phẩm",
-    description: "Các vật phẩm mà mỗi danh mục có thể chứa, và hệ số giá trị của danh mục: vật phẩm có giá trị bằng giá trị theo hạng × hệ số.",
     showItems: "Hiện vật phẩm",
     hideItems: "Ẩn vật phẩm",
     itemCount: (n: number) => `${n} vật phẩm`,
+    searchPlaceholder: "Tìm vật phẩm hoặc danh mục",
+    clearSearch: "Xoá tìm kiếm",
+    noMatches: (q) => `Không có vật phẩm nào khớp với "${q}".`,
     multiplierHint: (x: string) => `Vật phẩm thuộc danh mục này có giá trị ×${x} so với giá trị theo hạng`,
   },
   estimate: {
     title: "Ước tính giá trị hộp của bạn",
-    exact: "Manh mối của bạn cho biết chính xác giá trị.",
-    typical: "Một hộp điển hình. Manh mối về giá trị sẽ giúp thu hẹp khoảng này.",
-    basedOn: (n) => `Dựa trên ${n} manh mối của bạn. Càng nhiều manh mối, khoảng ước tính càng hẹp.`,
+    exact: "Giá trị chính xác.",
+    typical: "Một hộp điển hình.",
   },
 };

@@ -31,8 +31,8 @@
         "vi": "Hộp đầy đến mức nào?"
       },
       "text": {
-        "en": "Items take up {cells} of the 144 cells ({percent}); {empty} cells are empty.",
-        "vi": "Vật phẩm chiếm {cells} trên 144 ô ({percent}); còn {empty} ô trống."
+        "en": "Items take up {cells} of the {total} cells ({percent}); {empty} cells are empty.",
+        "vi": "Vật phẩm chiếm {cells} trên {total} ô ({percent}); còn {empty} ô trống."
       },
       "price": 100,
       "weight": 2
@@ -1233,7 +1233,7 @@
       "id": "region-row-band",
       "kind": "region",
       "params": {
-        "width": 12,
+        "width": 24,
         "height": 2
       },
       "title": {
@@ -1257,7 +1257,7 @@
       "kind": "region",
       "params": {
         "width": 2,
-        "height": 12
+        "height": 24
       },
       "title": {
         "en": "Scan two full columns of the box",
@@ -1761,7 +1761,7 @@
       "id": "region-row",
       "kind": "region",
       "params": {
-        "width": 12,
+        "width": 24,
         "height": 1
       },
       "title": {
@@ -1785,7 +1785,7 @@
       "kind": "region",
       "params": {
         "width": 1,
-        "height": 12
+        "height": 24
       },
       "title": {
         "en": "Scan one full column of the box",
@@ -2405,10 +2405,10 @@
       "price": 1800
     },
     {
-      "id": "scan-12x2",
+      "id": "scan-full-width-2",
       "kind": "scan_area",
       "params": {
-        "width": 12,
+        "width": 24,
         "height": 2
       },
       "title": {

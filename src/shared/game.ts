@@ -5,6 +5,7 @@ import type { GeneratedBox } from "./boxes";
 import type { ClueKind, ClueMark, ClueValues } from "./clues";
 import type { Localized } from "./i18n";
 import type { EstimatePrior } from "./estimate";
+import type { BoxSize } from "./box-size";
 import type { RarityValueRanges } from "./rarity-value-ranges";
 
 export interface PlayerSummary {
@@ -16,6 +17,12 @@ export interface PlayerSummary {
   clueCount: number;
   /** Finished the current phase: clicked done, submitted a sealed bid, or dropped out of a live auction. */
   acted: boolean;
+  /** Seated in the current game (after it ends: played it). Others sit it out. */
+  playing: boolean;
+  /** After a game: ready for the next one. */
+  ready: boolean;
+  /** After a game: connected and has money, so they'll play the next one. False during a game. */
+  canPlayNext: boolean;
 }
 
 export type ClueSource = "purchase" | "shared" | "auction";
@@ -69,6 +76,8 @@ export interface Standing {
   playerId: string;
   name: string;
   balance: number;
+  /** Money at the start of this game (money carries over between games in a room). */
+  startBalance: number;
   spentOnClues: number;
   clueCount: number;
 }
@@ -78,6 +87,14 @@ export interface BoxResult {
   amount: number;
   /** When the winner lost money on the box: what each other player received from that loss (BOX_LOSS_SHARE_BP). */
   lossShare: { each: number; total: number } | null;
+}
+
+/** Who called the final auction ("tranh đấu giá"), in which round, and the penalty share they owe (public). */
+export interface FinalCall {
+  playerId: string;
+  round: number;
+  /** Share of the box's total value, in basis points (FINAL_CALL_PENALTY_BP). */
+  penaltyBp: number;
 }
 
 export type StageView =
@@ -92,12 +109,21 @@ export type StageView =
       /** Sorted by final balance, richest first. */
       standings: Standing[];
       winnerIds: string[];
+      /** The final call and the penalty its caller paid at the reveal (included in their final money). */
+      finalCall: (FinalCall & { amount: number }) | null;
     }
   | { type: "abandoned" };
 
 export interface GameView {
   code: string;
-  you: { id: string; balance: number };
+  you: {
+    id: string;
+    balance: number;
+    /** Money at the start of the current game. */
+    startBalance: number;
+    /** False when sitting out the current game (joined later, offline or out of money when it started). */
+    playing: boolean;
+  };
   hostId: string | null;
   players: PlayerSummary[];
   /** 0 in the lobby, then 1–4. */
@@ -106,6 +132,8 @@ export interface GameView {
   /** Time left in the current step when this view was sent, or null when untimed. */
   remainingMs: number | null;
   knownClues: KnownClue[];
+  /** Set once a player called the final auction: the clue rounds end after the phase in progress. */
+  finalCall: FinalCall | null;
   /** Public settings for the value estimate; null before the game starts. */
   valueModel: BoxValueModel | null;
 }
@@ -116,6 +144,8 @@ export interface GameView {
  * settings. The players' value estimate (src/shared/estimate.ts) and reference cards work from these.
  */
 export interface BoxValueModel {
+  /** The box's grid size (its own, fixed when the game started). */
+  boxSize: BoxSize;
   valueRanges: RarityValueRanges;
   /** Categories box generation could draw from (those with items), highest multiplier first. */
   catalog: CatalogCategory[];

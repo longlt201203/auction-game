@@ -1,6 +1,6 @@
 // The body of an item's tooltip on a box grid: what is known about the item, one row per attribute.
 // Used by the full box (MysteryBoxGrid: everything known) and the player's box view (only what clues revealed).
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { RarityBadge } from "@/components/items/item-visuals";
 import type { ItemRarity } from "@/shared/game-constants";
 
@@ -13,6 +13,8 @@ export interface ItemTooltipLabels {
   /** "Row 3, column 4" (1-based) */
   cell: (row: number, column: number) => string;
   unknown: string;
+  /** Marks a value range worked out from the item's rarity and category, not revealed by a clue. */
+  estimated: string;
 }
 
 /** Admin pages aren't translated; game screens pass their own labels (t.itemTooltip). */
@@ -24,9 +26,45 @@ export const EN_ITEM_TOOLTIP_LABELS: ItemTooltipLabels = {
   position: "Position",
   cell: (row, column) => `Row ${row}, column ${column}`,
   unknown: "Unknown",
+  estimated: "estimate",
 };
 
 const enNumber = new Intl.NumberFormat("en-US");
+
+/**
+ * Hover delay for item tooltips on a box grid (Base UI's default is 600 ms, which feels like no tooltip).
+ * Grids wrap their items in a TooltipProvider with this delay, so moving between items switches instantly.
+ */
+export const ITEM_TOOLTIP_DELAY_MS = 100;
+
+/**
+ * An item tooltip that also opens on click and stays open (pinned) until the item is clicked again, the player
+ * clicks elsewhere or presses Escape. Hover still opens it as usual. Spread `root` on <Tooltip> and `trigger`
+ * on <TooltipTrigger> (call `trigger.onClick` yourself if the trigger has its own click handler).
+ */
+export function usePinnableTooltip() {
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  return {
+    pinned,
+    root: {
+      open: open || pinned,
+      onOpenChange: (next: boolean, details: { reason: string }) => {
+        // Pinned: moving the pointer away or losing focus doesn't close it.
+        if (!next && pinned && (details.reason === "trigger-hover" || details.reason === "trigger-focus")) return;
+        setOpen(next);
+        if (!next) setPinned(false);
+      },
+    },
+    trigger: {
+      closeOnClick: false,
+      onClick: () => {
+        setPinned(!pinned);
+        setOpen(!pinned);
+      },
+    },
+  };
+}
 
 /** Attributes left undefined show as unknown. */
 export function ItemTooltipBody({
@@ -36,6 +74,7 @@ export function ItemTooltipBody({
   width,
   height,
   value,
+  valueEstimate,
   x,
   y,
   labels = EN_ITEM_TOOLTIP_LABELS,
@@ -48,6 +87,8 @@ export function ItemTooltipBody({
   width?: number;
   height?: number;
   value?: number;
+  /** Shown in place of an unknown value. */
+  valueEstimate?: { min: number; max: number };
   x: number;
   y: number;
   labels?: ItemTooltipLabels;
@@ -68,7 +109,20 @@ export function ItemTooltipBody({
         <dt className="opacity-70">{labels.rarity}</dt>
         <dd>{rarity ?? unknown}</dd>
         <dt className="opacity-70">{labels.value}</dt>
-        <dd className="tabular-nums">{value !== undefined ? formatNumber(value) : unknown}</dd>
+        <dd className="tabular-nums">
+          {value !== undefined ? (
+            formatNumber(value)
+          ) : valueEstimate ? (
+            <>
+              {valueEstimate.min === valueEstimate.max
+                ? formatNumber(valueEstimate.min)
+                : `${formatNumber(valueEstimate.min)} – ${formatNumber(valueEstimate.max)}`}{" "}
+              <span className="opacity-60">({labels.estimated})</span>
+            </>
+          ) : (
+            unknown
+          )}
+        </dd>
         <dt className="opacity-70">{labels.size}</dt>
         <dd className="tabular-nums">{width !== undefined && height !== undefined ? `${width}×${height}` : unknown}</dd>
         <dt className="opacity-70">{labels.position}</dt>

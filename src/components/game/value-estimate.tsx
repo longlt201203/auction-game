@@ -18,6 +18,7 @@ export function useBoxEstimate(view: GameView | null): BoxEstimate | null {
             knownClues,
             valueModel.valueRanges,
             valueModel.catalog.map((c) => ({ name: c.name, multiplierBp: c.valueMultiplierBp })),
+            valueModel.boxSize.width * valueModel.boxSize.height,
             valueModel.prior,
           )
         : null,
@@ -35,9 +36,9 @@ export function ValueEstimate({ estimate, className }: { estimate: BoxEstimate; 
     <div className={cn("rounded-lg border border-amber-500/40 bg-amber-500/5 p-3", className)}>
       <div className="text-xs text-muted-foreground">{t.estimate.title}</div>
       <div className="text-2xl font-bold text-amber-700 tabular-nums dark:text-amber-300">{rangeText(total)}</div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {exact ? t.estimate.exact : estimate.cluesUsed === 0 ? t.estimate.typical : t.estimate.basedOn(estimate.cluesUsed)}
-      </p>
+      {(exact || estimate.cluesUsed === 0) && (
+        <p className="mt-1 text-xs text-muted-foreground">{exact ? t.estimate.exact : t.estimate.typical}</p>
+      )}
     </div>
   );
 }

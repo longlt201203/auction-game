@@ -12,18 +12,19 @@ import { usePlayerIdentity } from "@/lib/player-identity";
 import { LanguageSwitcher, useI18n, type I18n } from "@/i18n";
 import { ACK_TIMEOUT_MS, type GameClientSocket } from "@/lib/socket";
 import { cn } from "@/lib/utils";
-import type { GameView, KnownClue } from "@/shared/game";
-import { CLUE_ROUNDS, STARTING_BALANCE } from "@/shared/game-constants";
+import type { GameView } from "@/shared/game";
+import { CLUE_ROUNDS } from "@/shared/game-constants";
 import type { Ack, AckFailure } from "@/shared/socket-events";
 import { stageLabel } from "./format";
 import { Money } from "./money";
 import { useBoxEstimate } from "./value-estimate";
 import { NameForm } from "./name-form";
-import { BoxIntelCard, ClueNumber, clueNumbers, type ClueFocus } from "./box-intel";
+import { BoxIntelCard, type ClueFocus } from "./box-intel";
 import { RarityReferenceCard } from "./rarity-reference";
 import { CatalogCard } from "./catalog-card";
 import { RulesCard } from "./rules-card";
 import { StagePanel } from "./stage-panels";
+import { FinalCallCard } from "./final-call";
 
 /** Player actions; failures are shown as toasts. */
 export type GameActions = ReturnType<typeof makeActions>;
@@ -37,8 +38,10 @@ function makeActions(socket: GameClientSocket, i18n: I18n) {
   const s = () => socket.timeout(ACK_TIMEOUT_MS);
   return {
     start: () => s().emit("game:start", onAck),
+    setReady: (ready: boolean) => s().emit("game:ready", { ready }, onAck),
     buyClue: (clueId: string) => s().emit("game:buy-clue", { clueId }, onAck),
     done: () => s().emit("game:done", onAck),
+    callFinal: () => s().emit("game:call-final", onAck),
     sealedBid: (amount: number) => s().emit("auction:sealed-bid", { amount }, onAck),
     raise: (amount: number) => s().emit("auction:raise", { amount }, onAck),
     pass: () => s().emit("auction:pass", onAck),
@@ -69,7 +72,6 @@ export function GameRoom({ code }: { code: string }) {
             <CardTitle>{t.room.joinTitle(code.toUpperCase())}</CardTitle>
             <LanguageSwitcher />
           </div>
-          <CardDescription>{t.room.joinDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           <NameForm submitLabel={t.home.join} onSubmit={setName} />
@@ -137,7 +139,8 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
   const { view } = state;
   const inGame = view.stage.type !== "lobby";
   // The box view is for deciding bids; once the game ends the real box is shown instead.
-  const showIntel = ["personal_purchase", "shared_reveal", "auction"].includes(view.stage.type);
+  // Players sitting the game out have nothing to bid with, so they only see the phase.
+  const showIntel = view.you.playing && ["personal_purchase", "shared_reveal", "auction"].includes(view.stage.type);
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-4">
@@ -168,7 +171,7 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
           <div className="text-right">
             <div className="text-xs text-muted-foreground">{t.room.yourMoney}</div>
             <div className="text-lg font-semibold tabular-nums">{n(view.you.balance)}</div>
-            <Money amount={view.you.balance - STARTING_BALANCE} tone="auto" signed className="text-xs" />
+            <Money amount={view.you.balance - view.you.startBalance} tone="auto" signed className="text-xs" />
           </div>
         )}
         {!connected && (
@@ -190,14 +193,14 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <StagePanel view={view} actions={actions} />
-          {showIntel && <BoxIntelCard clues={view.knownClues} focus={focus} estimate={estimate} />}
+          {view.you.playing && <FinalCallCard view={view} actions={actions} />}
+          {showIntel && <BoxIntelCard clues={view.knownClues} focus={focus} estimate={estimate} valueModel={view.valueModel} />}
         </div>
         <aside className="flex flex-col gap-4">
-          <RulesCard />
+          <RulesCard boxSize={view.valueModel?.boxSize ?? null} />
           <PlayersCard view={view} />
           {inGame && view.valueModel && <RarityReferenceCard valueRanges={view.valueModel.valueRanges} />}
           {inGame && view.valueModel && <CatalogCard catalog={view.valueModel.catalog} />}
-          {inGame && <KnownCluesCard clues={view.knownClues} focus={focus} />}
         </aside>
       </div>
     </div>
@@ -207,7 +210,8 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
 function PlayersCard({ view }: { view: GameView }) {
   const { t } = useI18n();
   const leaderId = view.stage.type === "auction" ? view.stage.leaderId : null;
-  const showActed = ["personal_purchase", "shared_reveal", "auction"].includes(view.stage.type);
+  const inGame = ["personal_purchase", "shared_reveal", "auction"].includes(view.stage.type);
+  const finished = view.stage.type === "finished";
   return (
     <Card size="sm">
       <CardHeader>
@@ -232,55 +236,23 @@ function PlayersCard({ view }: { view: GameView }) {
                   {t.players.clueCount(p.clueCount)}
                 </span>
               )}
-              {showActed && (
+              {inGame && !p.playing && <Badge variant="outline">{t.players.sittingOut}</Badge>}
+              {inGame && p.playing && (
                 <CheckIcon
                   className={cn("size-4", p.acted ? "text-emerald-600" : "invisible")}
                   aria-label={p.acted ? t.players.done : undefined}
                 />
               )}
+              {finished && !p.canPlayNext && <Badge variant="outline">{t.players.sittingOut}</Badge>}
+              {finished && p.canPlayNext && (
+                <CheckIcon
+                  className={cn("size-4", p.ready || p.isHost ? "text-emerald-600" : "invisible")}
+                  aria-label={p.ready || p.isHost ? t.players.ready : undefined}
+                />
+              )}
             </li>
           ))}
         </ul>
-      </CardContent>
-    </Card>
-  );
-}
-
-function KnownCluesCard({ clues, focus }: { clues: KnownClue[]; focus: ClueFocus }) {
-  const numbers = clueNumbers(clues);
-  const { t, text } = useI18n();
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>{t.clueList.title(clues.length)}</CardTitle>
-        <CardDescription>{t.clueList.description}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {clues.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t.clueList.empty}</p>
-        ) : (
-          <ol className="flex flex-col gap-3">
-            {[...clues].reverse().map((c) => (
-              <li
-                key={c.clueId}
-                onMouseEnter={() => focus.onFocusClue(c.clueId)}
-                onMouseLeave={() => focus.onFocusClue(null)}
-                className={cn(
-                  "-mx-1.5 rounded-md px-1.5 py-1 text-sm transition-colors",
-                  focus.focusedClueId === c.clueId && "bg-muted ring-1 ring-foreground/20",
-                )}
-              >
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <ClueNumber n={numbers.get(c.clueId)} />
-                  <span>{t.clueList.round(c.round)}</span>·<span>{t.clueList.source[c.source]}</span>
-                  {c.pricePaid > 0 && <Money amount={c.pricePaid} tone="loss" signed className="ml-auto" />}
-                </div>
-                <div className="text-muted-foreground">{text(c.title)}</div>
-                <div className="font-medium">{text(c.text)}</div>
-              </li>
-            ))}
-          </ol>
-        )}
       </CardContent>
     </Card>
   );

@@ -185,7 +185,7 @@ const EVALUATORS: { [K in ClueKind]: Evaluator<K> } = {
     const cells = box.items.reduce((sum, i) => sum + area(i), 0);
     return {
       variant: "default",
-      values: { cells, empty: total - cells, percent: `${Math.round((cells / total) * 100)}%` },
+      values: { cells, empty: total - cells, total, percent: `${Math.round((cells / total) * 100)}%` },
     };
   },
 

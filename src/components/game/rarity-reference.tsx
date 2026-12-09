@@ -2,7 +2,7 @@
 
 // Reference card: the value range of each rarity, from the settings this game's box was generated with.
 import { RarityBadge } from "@/components/items/item-visuals";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/i18n";
 import { ITEM_RARITIES } from "@/shared/game-constants";
 import type { RarityValueRanges } from "@/shared/rarity-value-ranges";
@@ -13,7 +13,6 @@ export function RarityReferenceCard({ valueRanges }: { valueRanges: RarityValueR
     <Card size="sm">
       <CardHeader>
         <CardTitle>{t.rarityReference.title}</CardTitle>
-        <CardDescription>{t.rarityReference.description}</CardDescription>
       </CardHeader>
       <CardContent>
         <ul className="flex flex-col gap-1.5 text-sm">

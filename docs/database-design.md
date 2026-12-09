@@ -31,14 +31,15 @@ erDiagram
 | Table | Purpose | Key rules enforced in the database |
 | --- | --- | --- |
 | `players` | A person, identified by a generated id; there is no auth yet. | none |
-| `games` | One game session, with its lifecycle status and current round and phase. | Unique `room_code`; round between 0 and 4; status and phase restricted to known values. |
+| `games` | One game session, with its lifecycle status and current round and phase. A room can play several games in a row, each its own row with the same `room_code`. | `room_code` indexed, not unique; round between 0 and 4; status and phase restricted to known values. |
 | `game_players` | A player's seat in a game, with their current `balance`. | One seat per player per game. |
 | `item_categories` | Admin-managed categories: `name`, an optional `icon_url` (an uploaded file or an external URL) and `value_multiplier_bp`, the value multiplier in basis points (10000 = ×1, default) applied to its items' values. | Name unique ignoring case (unique index on `lower(name)`); multiplier between 1000 and 50000 (×0.1 to ×5). |
 | `item_definitions` | The item catalog. It holds only what an item is: name, `category_id` and an optional `image_url` (an uploaded file or an external URL; when it's empty, the category icon is shown). | `category_id` references `item_categories` with `ON DELETE RESTRICT`, so a category that has items can't be deleted. |
 | `rarity_rates` | The drop rate for each rarity (basis points) used by box generation; categories share each rarity's rate equally. A rarity with no row uses the default rate. | Rarity is one of the known values; rate is between 0 and 10000. The API checks that the rates add up to 10000. |
 | `rarity_value_ranges` | The minimum and maximum value for each rarity. A placed item's value is a random whole number in that range. A rarity with no row uses the default range. | Rarity is one of the known values; `min_value` ≥ 0 and `max_value` ≥ `min_value`. |
-| `mystery_boxes` | A game's box, which is 12×12 by default, plus its cash snapshot. | One box per game; `cash_ratio_bp` is 0 or between 100 and 4000. |
-| `box_items` | An item placed on the box grid, with the rarity, size and value generated for that placement (the final value, category multiplier included). | Rarity is one of the known values; the footprint lies inside the 12×12 grid; each side is between 1 and 4; value ≥ 0. |
+| `box_settings` | The box grid size new games use: a single row (`id` = 1). No row: the default size (16×16). | Each side is between 8 and 24. |
+| `mystery_boxes` | A game's box, with its own width and height (the setting when it was generated), plus its cash snapshot. | One box per game; `cash_ratio_bp` is 0 or between 100 and 4000. |
+| `box_items` | An item placed on the box grid, with the rarity, size and value generated for that placement (the final value, category multiplier included). | Rarity is one of the known values; the footprint lies inside the largest allowed grid (24×24); the app keeps it inside its own box; each side is between 1 and 4; value ≥ 0. |
 | `clues` | A clue offered in a given round (1–4) and phase. | Phase is one of the 3 clue phases. |
 | `clue_grants` | Which game player knows which clue, and what they paid for it. | Primary key is (clue, game player); price ≥ 0. |
 | `auctions` | A clue auction (one per round) or the final box auction (one per game). | A clue auction must name a clue and a round; a box auction must name neither. Uniqueness is enforced per game and round. |
@@ -66,7 +67,7 @@ These are undecided in the concept doc. The schema has room for each of them wit
 - **Clue content:** `clues.content` holds a `ClueContent` (`src/shared/clues.ts`): the definition id, kind, price, title, rendered text and raw values. Clue definitions live in `src/config/clues.json`, not in the database.
 - **Gameplay** (decided; see section 7 of the concept doc):
   - **Bids:** both sealed opening bids (written when they're revealed; passes are not stored) and live raises go to `bids`.
-  - **Transactions:** the box winner gets a `box_auction` transaction (minus their bid) and a `box_payout` transaction (plus the box's total value). When the box sold at a loss, every other player gets a `box_loss_share` transaction (their share of 75% of the loss).
+  - **Transactions:** the box winner gets a `box_auction` transaction (minus their bid) and a `box_payout` transaction (plus the box's total value). When the box sold at a loss, every other player gets a `box_loss_share` transaction (their share of 75% of the loss). A player who called the final auction gets a `final_call_penalty` transaction (minus the penalty) when the game finishes.
   - **Final balances:** they are the score; `game_players.balance` holds each player's final money.
   - **Live games:** games run in server memory. On startup, games left in `lobby` or `in_progress` are marked `abandoned`.
 - **Starting balance and other balancing parameters:** the starting balance (100,000) is written as an `initial_balance` transaction when the game starts. Clue prices are set per clue in `src/config/clues.json`.

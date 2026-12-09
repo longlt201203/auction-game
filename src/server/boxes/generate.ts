@@ -12,8 +12,7 @@
 //   4. Cash, if any: ratio uniform in [1%, 40%] of the total item value.
 import {
   BOX_GENERATION,
-  BOX_HEIGHT,
-  BOX_WIDTH,
+  DEFAULT_BOX_SIZE,
   ITEM_RARITIES,
   ITEM_SIZE_MAX,
   ITEM_SIZE_MIN,
@@ -25,6 +24,7 @@ import {
 } from "@/shared/game-constants";
 import type { GeneratedBox, PlacedItem } from "@/shared/boxes";
 import type { ItemDefinition } from "@/shared/items";
+import type { BoxSize } from "@/shared/box-size";
 import type { RarityRates } from "@/shared/rarity-rates";
 import type { RarityValueRanges } from "@/shared/rarity-value-ranges";
 
@@ -57,11 +57,20 @@ export interface GenerateBoxOptions {
   catalog: ItemDefinition[];
   rates: RarityRates;
   valueRanges: RarityValueRanges;
+  /** Grid size (the admin setting); defaults to DEFAULT_BOX_SIZE. */
+  size?: BoxSize;
   seed?: number;
 }
 
-export function generateBox({ catalog, rates, valueRanges, seed = randomSeed() }: GenerateBoxOptions): GeneratedBox {
+export function generateBox({
+  catalog,
+  rates,
+  valueRanges,
+  size = DEFAULT_BOX_SIZE,
+  seed = randomSeed(),
+}: GenerateBoxOptions): GeneratedBox {
   const rng = createRng(seed);
+  const { width: BOX_WIDTH, height: BOX_HEIGHT } = size;
 
   if (catalog.length === 0) throw new BoxGenerationError("The item catalog is empty");
   const byCategory = new Map<string, ItemDefinition[]>();

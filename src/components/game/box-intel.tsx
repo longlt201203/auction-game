@@ -1,29 +1,30 @@
 "use client";
 
-// The box as the viewing player knows it: an empty 12×12 grid with what their clues place on it
+// The box as the viewing player knows it: an empty grid (the game's box size) with what their clues place on it
 // (revealed items, scanned regions, the most valuable quarter), plus a fact sheet for clues that aren't about a place.
-// Marks, facts and the clue list share a "focused clue": hovering one highlights the others.
+// Marks and facts share a "focused clue": hovering one highlights the other.
 import { useMemo } from "react";
 import { MapPinIcon, PackageSearchIcon, StarIcon } from "lucide-react";
 import { RARITY_TILE_STYLES } from "@/components/items/item-visuals";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { ClueMark } from "@/shared/clues";
-import type { KnownClue } from "@/shared/game";
-import { BOX_HEIGHT, BOX_WIDTH } from "@/shared/game-constants";
+import type { BoxValueModel, KnownClue } from "@/shared/game";
+import type { BoxSize } from "@/shared/box-size";
+import { DEFAULT_BOX_SIZE } from "@/shared/game-constants";
 import { deriveBoxFacts, FACT_GROUPS } from "./box-facts";
 import { useI18n } from "@/i18n";
-import { ItemTooltipBody } from "@/components/boxes/item-tooltip";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ITEM_TOOLTIP_DELAY_MS, ItemTooltipBody, usePinnableTooltip } from "@/components/boxes/item-tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ValueEstimate } from "./value-estimate";
-import type { BoxEstimate } from "@/shared/estimate";
+import { estimateItemValue, type BoxEstimate, type Range } from "@/shared/estimate";
 
 export interface ClueFocus {
   focusedClueId: string | null;
   onFocusClue: (clueId: string | null) => void;
 }
 
-/** "#n" numbers for clues, in the order the player learned them (the same numbers as the clue list). */
+/** "#n" numbers for clues, in the order the player learned them. */
 export function clueNumbers(clues: KnownClue[]): Map<string, number> {
   return new Map(clues.map((c, i) => [c.clueId, i + 1]));
 }
@@ -56,10 +57,13 @@ export function BoxIntelCard({
   clues,
   focus,
   estimate,
+  valueModel,
 }: {
   clues: KnownClue[];
   focus: ClueFocus;
   estimate: BoxEstimate | null;
+  /** Public generation settings, for each revealed item's possible value. */
+  valueModel: BoxValueModel | null;
 }) {
   const numbers = useMemo(() => clueNumbers(clues), [clues]);
   const { t, locale } = useI18n();
@@ -72,10 +76,9 @@ export function BoxIntelCard({
         <CardTitle className="flex items-center gap-2">
           <PackageSearchIcon className="size-5" aria-hidden /> {t.intel.title}
         </CardTitle>
-        <CardDescription>{t.intel.description}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-[minmax(0,1fr)_16rem]">
-        <KnownBoxGrid clues={marked} numbers={numbers} focus={focus} />
+        <KnownBoxGrid clues={marked} numbers={numbers} focus={focus} valueModel={valueModel} />
         <div className="flex flex-col gap-3 text-sm">
           {estimate && <ValueEstimate estimate={estimate} />}
           {facts.length === 0 ? (
@@ -174,17 +177,45 @@ function collectMarks(clues: KnownClue[]): Drawn[] {
   return [...others, ...cells.values(), ...items.values()].sort((a, b) => LAYER[a.mark.type] - LAYER[b.mark.type]);
 }
 
-function KnownBoxGrid({ clues, numbers, focus }: { clues: KnownClue[]; numbers: Map<string, number>; focus: ClueFocus }) {
+function KnownBoxGrid({
+  clues,
+  numbers,
+  focus,
+  valueModel,
+}: {
+  clues: KnownClue[];
+  numbers: Map<string, number>;
+  focus: ClueFocus;
+  valueModel: BoxValueModel | null;
+}) {
   const drawn = collectMarks(clues);
+  const categories = useMemo(
+    () => valueModel?.catalog.map((c) => ({ name: c.name, multiplierBp: c.valueMultiplierBp })) ?? [],
+    [valueModel],
+  );
+  // The catalog is public, so an item's name gives away its category (when only one category has that name).
+  const categoryByItemName = useMemo(() => {
+    const found = new Map<string, string | null>();
+    for (const category of valueModel?.catalog ?? []) {
+      for (const item of category.items) {
+        const prev = found.get(item.name);
+        found.set(item.name, prev === undefined || prev === category.name ? category.name : null);
+      }
+    }
+    return found;
+  }, [valueModel]);
   const focusedId = focus.focusedClueId;
   const anyFocused = focusedId !== null && drawn.some((d) => d.clues.some((c) => c.clueId === focusedId));
   const { t, text } = useI18n();
+  // Before the value model arrives there is no game box; the default size only keeps the layout stable.
+  const { width: BOX_WIDTH, height: BOX_HEIGHT } = valueModel?.boxSize ?? DEFAULT_BOX_SIZE;
 
   return (
+    <TooltipProvider delay={ITEM_TOOLTIP_DELAY_MS}>
     <div
       role="grid"
       aria-label={t.intel.gridLabel(BOX_WIDTH, BOX_HEIGHT)}
-      className="@container mx-auto grid aspect-square w-full max-w-[34rem] rounded-lg border-2 border-foreground/20 bg-muted/40 p-1"
+      className="@container mx-auto grid aspect-square w-full max-w-[40rem] rounded-lg border-2 border-foreground/20 bg-muted/40 p-1"
       style={{
         gridTemplateColumns: `repeat(${BOX_WIDTH}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${BOX_HEIGHT}, minmax(0, 1fr))`,
@@ -198,7 +229,11 @@ function KnownBoxGrid({ clues, numbers, focus }: { clues: KnownClue[]; numbers: 
           style={{ gridColumn: (i % BOX_WIDTH) + 1, gridRow: Math.floor(i / BOX_WIDTH) + 1 }}
         />
       ))}
-      {drawn.map(({ key, mark, clues: from }) => {
+      {drawn.map(({ key, mark: revealed, clues: from }) => {
+        const mark =
+          revealed.type === "item" && revealed.name !== undefined && revealed.category === undefined
+            ? { ...revealed, category: categoryByItemName.get(revealed.name) ?? undefined }
+            : revealed;
         const focused = focusedId !== null && from.some((c) => c.clueId === focusedId);
         const dimmed = anyFocused && !focused;
         const first = from[0];
@@ -206,14 +241,21 @@ function KnownBoxGrid({ clues, numbers, focus }: { clues: KnownClue[]; numbers: 
           <MarkView
             key={key}
             mark={mark}
+            boxSize={{ width: BOX_WIDTH, height: BOX_HEIGHT }}
             numbers={from.map((c) => numbers.get(c.clueId)!)}
             title={from.map((c) => `#${numbers.get(c.clueId)} ${text(c.title)}: ${text(c.text)}`).join("\n")}
             handlers={focusHandlers(first.clueId, focus)}
+            valueEstimate={
+              mark.type === "item" && mark.value === undefined && valueModel
+                ? estimateItemValue(mark, valueModel.valueRanges, categories)
+                : undefined
+            }
             className={cn(focused && "z-30 ring-3 ring-foreground", dimmed && "opacity-40")}
           />
         );
       })}
     </div>
+    </TooltipProvider>
   );
 }
 
@@ -222,9 +264,14 @@ function MarkView({
   numbers,
   title,
   handlers,
+  valueEstimate,
+  boxSize,
   className,
 }: {
   mark: ClueMark;
+  boxSize: BoxSize;
+  /** Item marks with an unknown value: its possible range. */
+  valueEstimate?: Range;
   /** Numbers of the clues this mark comes from. */
   numbers: number[];
   title: string;
@@ -239,6 +286,7 @@ function MarkView({
   const label = "text-[clamp(8px,1.6cqw,13px)] leading-tight font-medium";
   const n = numbers[0];
   const { t, n: num } = useI18n();
+  const pin = usePinnableTooltip();
 
   switch (mark.type) {
     case "cells":
@@ -263,8 +311,9 @@ function MarkView({
         </button>
       ));
     case "quadrant": {
-      const halfW = BOX_WIDTH / 2;
-      const halfH = BOX_HEIGHT / 2;
+      // Same split as the quadrant_value clue: with an odd size, the middle column / row is in the left / top half.
+      const leftW = Math.ceil(boxSize.width / 2);
+      const topH = Math.ceil(boxSize.height / 2);
       return mark.quadrants.map((q, i) => (
         <button
           key={q}
@@ -272,7 +321,12 @@ function MarkView({
           title={title}
           {...handlers}
           className={cn(base, "z-0 rounded-md border-2 border-dashed border-amber-500/70 bg-amber-300/20 p-1", className)}
-          style={area(q.endsWith("right") ? halfW : 0, q.startsWith("bottom") ? halfH : 0, halfW, halfH)}
+          style={area(
+            q.endsWith("right") ? leftW : 0,
+            q.startsWith("bottom") ? topH : 0,
+            q.endsWith("right") ? boxSize.width - leftW : leftW,
+            q.startsWith("bottom") ? boxSize.height - topH : topH,
+          )}
         >
           <span className={cn(label, "flex items-center gap-1 text-amber-700 dark:text-amber-300")}>
             {i === 0 && <ClueNumber n={n} />}
@@ -300,31 +354,25 @@ function MarkView({
     case "item": {
       const sized = mark.width !== undefined && mark.height !== undefined;
       const tile = mark.rarity ? RARITY_TILE_STYLES[mark.rarity] : "border-foreground/40 bg-card";
-      // What the clues revealed about the item; the rest shows as unknown.
+      // What the clues revealed about the item (the rest shows as unknown or estimated).
       const tooltip = (
         <TooltipContent className="block">
           <ItemTooltipBody
             {...mark}
+            valueEstimate={valueEstimate}
             labels={t.itemTooltip}
             formatNumber={num}
-            footer={
-              <>
-                <div className="opacity-70">{t.itemTooltip.fromClues}</div>
-                {title.split("\n").map((line) => (
-                  <div key={line}>{line}</div>
-                ))}
-              </>
-            }
           />
         </TooltipContent>
       );
       if (!sized) {
         // Size unknown: pin the top-left cell only, so the mark doesn't suggest a size.
         return (
-          <Tooltip>
+          <Tooltip {...pin.root}>
             <TooltipTrigger
               aria-label={t.intel.sizeUnknown}
               {...handlers}
+              {...pin.trigger}
               className={cn(base, "z-20 flex items-center justify-center rounded-full border-2 shadow-sm", tile, className)}
               style={area(mark.x, mark.y, 1, 1)}
             >
@@ -337,9 +385,10 @@ function MarkView({
       }
       const wide = mark.width! >= 2;
       return (
-        <Tooltip>
+        <Tooltip {...pin.root}>
         <TooltipTrigger
           {...handlers}
+          {...pin.trigger}
           className={cn(
             base,
             "z-20 flex flex-col items-center justify-center gap-0.5 rounded-md border-2 p-0.5 text-center shadow-sm",

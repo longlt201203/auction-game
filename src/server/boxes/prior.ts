@@ -6,6 +6,7 @@ import { ITEM_RARITIES, type ItemRarity } from "@/shared/game-constants";
 import type { ItemDefinition } from "@/shared/items";
 import type { RarityRates } from "@/shared/rarity-rates";
 import type { RarityValueRanges } from "@/shared/rarity-value-ranges";
+import type { BoxSize } from "@/shared/box-size";
 import { generateBox } from "./generate";
 
 /** Boxes sampled, and the share of them each typical range leaves out on each side. */
@@ -23,12 +24,14 @@ export function simulateEstimatePrior({
   catalog,
   rates,
   valueRanges,
+  size,
   samples = PRIOR_SAMPLES,
   firstSeed = 1,
 }: {
   catalog: ItemDefinition[];
   rates: RarityRates;
   valueRanges: RarityValueRanges;
+  size: BoxSize;
   samples?: number;
   firstSeed?: number;
 }): EstimatePrior {
@@ -38,7 +41,7 @@ export function simulateEstimatePrior({
   const categoryCounts = Object.fromEntries(categoryNames.map((name) => [name, [] as number[]]));
   const rarityCounts = Object.fromEntries(ITEM_RARITIES.map((r) => [r, [] as number[]])) as Record<ItemRarity, number[]>;
   for (let i = 0; i < samples; i++) {
-    const box = generateBox({ catalog, rates, valueRanges, seed: firstSeed + i });
+    const box = generateBox({ catalog, rates, valueRanges, size, seed: firstSeed + i });
     itemCounts.push(box.items.length);
     itemValues.push(box.totalItemValue);
     for (const r of ITEM_RARITIES) rarityCounts[r].push(box.items.filter((item) => item.rarity === r).length);

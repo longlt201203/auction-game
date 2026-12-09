@@ -2,6 +2,7 @@
 import type { ApiError } from "@/shared/api";
 import type { CategoryInput, ItemCategory } from "@/shared/categories";
 import type { BoxPreview } from "@/shared/boxes";
+import type { BoxSize } from "@/shared/box-size";
 import type { RarityRates } from "@/shared/rarity-rates";
 import type { RarityValueRanges } from "@/shared/rarity-value-ranges";
 import type { ItemDefinition, ItemInput } from "@/shared/items";
@@ -63,6 +64,11 @@ export const rarityValueRangesApi = {
   get: () => request<RarityValueRanges>("/api/rarity-value-ranges", { cache: "no-store" }),
   save: (ranges: RarityValueRanges) =>
     request<RarityValueRanges>("/api/rarity-value-ranges", { method: "PUT", body: JSON.stringify(ranges) }),
+};
+
+export const boxSizeApi = {
+  get: () => request<BoxSize>("/api/box-size", { cache: "no-store" }),
+  save: (size: BoxSize) => request<BoxSize>("/api/box-size", { method: "PUT", body: JSON.stringify(size) }),
 };
 
 export const boxesApi = {

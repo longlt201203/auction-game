@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createRng, generateBox } from "@/server/boxes/generate";
 import { clueFileSchema, type ClueDefinition } from "@/shared/clues";
 import {
+  DEFAULT_BOX_SIZE,
   CLUE_DRAW_COUNTS,
   DEFAULT_RARITY_RATES_BP,
   DEFAULT_RARITY_VALUE_RANGES,
@@ -68,6 +69,7 @@ const prior = simulateEstimatePrior({
   catalog,
   rates: DEFAULT_RARITY_RATES_BP,
   valueRanges: DEFAULT_RARITY_VALUE_RANGES,
+  size: DEFAULT_BOX_SIZE,
   firstSeed: 1_000_000,
 });
 
@@ -83,7 +85,13 @@ const estimates = {
 };
 const shortDraws = new Map<string, number>();
 for (let seed = 1; seed <= BOXES; seed++) {
-  const box = generateBox({ catalog, rates: DEFAULT_RARITY_RATES_BP, valueRanges: DEFAULT_RARITY_VALUE_RANGES, seed });
+  const box = generateBox({
+    catalog,
+    rates: DEFAULT_RARITY_RATES_BP,
+    valueRanges: DEFAULT_RARITY_VALUE_RANGES,
+    size: DEFAULT_BOX_SIZE,
+    seed,
+  });
   const ctx: ClueContext = { box, categories };
   totalBoxValue += box.totalValue;
   for (const def of definitions) {
@@ -101,7 +109,7 @@ for (let seed = 1; seed <= BOXES; seed++) {
     const subsets = [all, ...[3, 6, 12].map((n) => [...all].sort(() => pickRng() - 0.5).slice(0, n))];
     for (const clues of subsets) {
       const known = clues.map((c) => ({ kind: c.kind, variant: c.variant ?? "default", values: c.values }));
-      const e = estimateBoxValue(known, DEFAULT_RARITY_VALUE_RANGES, estimateCatalog, prior);
+      const e = estimateBoxValue(known, DEFAULT_RARITY_VALUE_RANGES, estimateCatalog, box.width * box.height, prior);
       estimates.checked++;
       const label = clues === all ? "every clue" : `${clues.length} clues`;
       const add = (m: Map<string, number>, v: number) => m.set(label, (m.get(label) ?? 0) + v);

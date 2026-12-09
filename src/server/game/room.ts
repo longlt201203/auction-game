@@ -1,6 +1,10 @@
 // One game room: the authoritative, in-memory state machine for a game, with its timers.
 //
 // Flow: lobby → for rounds 1–4: personal purchase → shared reveal → clue auction → final box auction → finished.
+// After a game the room can play again (startNext): connected players with money click ready, the host starts,
+// and everyone keeps their money (docs/auction-game-core-concept.md, section 7.7). Each game is its own DB record.
+// From round 2 a player may call the final auction ("tranh đấu giá", callFinal): the box auction then follows
+// the phase in progress, and the caller pays a share of the box's value at the reveal.
 // Auctions (clue and box) run in steps: sealed opening bids → reveal of all bids → live ascending auction
 // (each raise resets the countdown) → result. See docs/auction-game-core-concept.md, section 7.
 //
@@ -16,15 +20,30 @@ import type { ClueContent } from "@/shared/clues";
 import {
   BOX_LOSS_SHARE_BP,
   CLUE_ROUNDS,
+  canCallFinal,
+  FINAL_CALL_FIRST_ROUND,
+  FINAL_CALL_PENALTY_BP,
+  finalCallPenalty,
   GAME_TIMINGS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   MIN_RAISE,
   PERSONAL_CLUE_PURCHASE_LIMIT,
   STARTING_BALANCE,
+  type CluePhase,
   type GamePhase,
 } from "@/shared/game-constants";
-import type { AuctionStep, BoxResult, BoxValueModel, ClueSource, GameView, KnownClue, StageView } from "@/shared/game";
+import type {
+  Standing,
+  AuctionStep,
+  BoxResult,
+  BoxValueModel,
+  ClueSource,
+  FinalCall,
+  GameView,
+  KnownClue,
+  StageView,
+} from "@/shared/game";
 import * as db from "./persistence";
 import { gameErrorMessage, type GameErrorCode, type GameErrorParams } from "@/i18n/errors";
 
@@ -50,7 +69,12 @@ const FINISHED_ROOM_TTL_MS = 30 * 60_000;
 interface RoomPlayer {
   id: string;
   name: string;
-  gamePlayerId: string;
+  /** Seat in the current (or last) game; null for players who joined after it. */
+  gamePlayerId: string | null;
+  /** Seated in the current game (or, after it ends, played it). Others sit it out and can't act. */
+  playing: boolean;
+  /** Money at the start of the current game: gain / loss is measured from it. */
+  startBalance: number;
   /** Connected socket ids (a player may have several tabs open). */
   sockets: Set<string>;
   balance: number;
@@ -82,10 +106,22 @@ interface AuctionState {
 
 type Stage =
   | { type: "lobby" }
-  | { type: "personal_purchase"; offers: Map<string, Offer[]>; done: Set<string> }
+  | {
+      type: "personal_purchase";
+      offers: Map<string, Offer[]>;
+      done: Set<string>;
+      /** Everyone is done: the phase ends after a short pause to read the clues just bought. */
+      closing?: boolean;
+    }
   | { type: "shared_reveal"; clue: ClueContent; done: Set<string> }
   | AuctionState
-  | { type: "finished"; boxResult: BoxResult }
+  | {
+      type: "finished";
+      boxResult: BoxResult;
+      finalCall: (FinalCall & { amount: number }) | null;
+      /** Frozen when the game ends, so players leaving afterwards don't change the results. */
+      standings: Standing[];
+    }
   | { type: "abandoned" };
 
 export class GameRoom {
@@ -101,10 +137,16 @@ export class GameRoom {
   private boxResult: BoxResult | null = null;
   /** Public generation settings for the players' value estimate (never this game's box itself). */
   private valueModel: BoxValueModel | null = null;
+  /** Set once someone called the final auction: the next transition goes to the box auction. */
+  private finalCall: FinalCall | null = null;
+  /** After a game: players ready for the next one. */
+  private ready = new Set<string>();
+  private disposeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     readonly code: string,
-    private readonly gameId: string,
+    /** The current (or last) game's DB record; a new one for every game played in the room. */
+    private gameId: string,
     private readonly onChange: (room: GameRoom) => void,
     /** Called once the room should be dropped from the registry. */
     private readonly onDispose: (room: GameRoom) => void,
@@ -119,25 +161,32 @@ export class GameRoom {
   // Membership
   // -------------------------------------------------------------------------------------------------------
 
-  /** Adds a socket for a player: a new seat in the lobby, or a reconnect to an existing seat. */
+  /**
+   * Adds a socket for a player: a new seat in the lobby, a newcomer between games (starting money, plays from the
+   * next game), or a reconnect to an existing seat.
+   */
   join(playerId: string, name: string, socketId: string) {
     let player = this.players.get(playerId);
+    const betweenGames = this.status === "lobby" || this.status === "finished";
     if (!player) {
-      if (this.status !== "lobby") throw new GameError("game_started");
+      if (!betweenGames) throw new GameError("game_started");
       if (this.players.size >= MAX_PLAYERS) throw new GameError("room_full", { max: MAX_PLAYERS });
       db.upsertPlayer(playerId, name);
+      const lobby = this.status === "lobby";
       player = {
         id: playerId,
         name,
-        gamePlayerId: db.addGamePlayer(this.gameId, playerId),
+        gamePlayerId: lobby ? db.addGamePlayer(this.gameId, playerId) : null,
+        playing: lobby,
+        startBalance: STARTING_BALANCE,
         sockets: new Set(),
-        balance: 0,
+        balance: lobby ? 0 : STARTING_BALANCE,
         spentOnClues: 0,
         known: [],
       };
       this.players.set(playerId, player);
       this.hostId ??= playerId;
-    } else if (this.status === "lobby" && player.name !== name) {
+    } else if (betweenGames && player.name !== name) {
       player.name = name;
       db.upsertPlayer(playerId, name);
     }
@@ -155,6 +204,15 @@ export class GameRoom {
     if (this.status === "lobby" && player.sockets.size === 0) {
       if (explicit) this.removeFromLobby(playerId);
       else player.lobbyRemovalTimer = setTimeout(() => this.removeFromLobby(playerId), LOBBY_GRACE_MS);
+    } else if (this.status === "finished" && player.sockets.size === 0) {
+      this.ready.delete(playerId);
+      if (explicit) {
+        // Leaving between games gives up the seat (and the money); the last game's results keep them.
+        this.players.delete(playerId);
+        if (this.players.size === 0) return this.dispose();
+      }
+      // Someone online must be able to start the next game.
+      if (this.hostId === playerId) this.hostId = this.firstOnline()?.id ?? this.players.keys().next().value ?? null;
     }
     this.updateAbandonTimer();
     this.checkEarlyFinish();
@@ -165,7 +223,7 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player || this.status !== "lobby" || player.sockets.size > 0) return;
     this.players.delete(playerId);
-    db.removeGamePlayer(player.gamePlayerId);
+    if (player.gamePlayerId) db.removeGamePlayer(player.gamePlayerId);
     if (this.hostId === playerId) this.hostId = this.players.keys().next().value ?? null;
     if (this.players.size === 0) {
       this.abandon();
@@ -174,8 +232,23 @@ export class GameRoom {
     this.changed();
   }
 
+  /** Players in the current game. */
+  private seated(): RoomPlayer[] {
+    return [...this.players.values()].filter((p) => p.playing);
+  }
+
+  /** Seated players who are connected: the ones the game waits for. */
   private connected(): RoomPlayer[] {
-    return [...this.players.values()].filter((p) => p.sockets.size > 0);
+    return this.seated().filter((p) => p.sockets.size > 0);
+  }
+
+  private firstOnline(): RoomPlayer | undefined {
+    return [...this.players.values()].find((p) => p.sockets.size > 0);
+  }
+
+  /** Can play the next game: connected, with money left. */
+  private canPlayNext(p: RoomPlayer): boolean {
+    return p.sockets.size > 0 && p.balance > 0;
   }
 
   /** Abandons an in-progress game after a while with nobody connected. */
@@ -197,6 +270,7 @@ export class GameRoom {
 
   dispose() {
     this.clearTimer();
+    if (this.disposeTimer) clearTimeout(this.disposeTimer);
     if (this.abandonTimer) clearTimeout(this.abandonTimer);
     for (const p of this.players.values()) clearTimeout(p.lobbyRemovalTimer);
     this.onDispose(this);
@@ -238,34 +312,82 @@ export class GameRoom {
     db.setPhase(this.gameId, this.round, phase);
   }
 
+  /** Host only: the first game from the lobby, or the next game after one ends (startNext). */
   start(byPlayerId: string) {
+    if (this.status === "finished") return this.startNext(byPlayerId);
     if (this.status !== "lobby") throw new GameError("game_started");
     if (byPlayerId !== this.hostId) throw new GameError("host_only_start");
     if (this.players.size < MIN_PLAYERS) throw new GameError("not_enough_players", { min: MIN_PLAYERS });
+    const created = this.createBox(this.gameId);
+    const seats = [...this.players.values()];
+    for (const p of seats) {
+      clearTimeout(p.lobbyRemovalTimer);
+      p.balance = STARTING_BALANCE;
+    }
+    this.begin(seats, created);
+  }
 
+  /**
+   * Another game in the same room. Connected players with money play it, keeping their money; everyone but the
+   * host must be ready. Offline and broke players sit it out.
+   */
+  private startNext(byPlayerId: string) {
+    if (byPlayerId !== this.hostId) throw new GameError("host_only_start");
+    const host = this.player(byPlayerId);
+    if (host.balance <= 0) throw new GameError("out_of_money");
+    const next = [...this.players.values()].filter((p) => this.canPlayNext(p));
+    const waiting = next.filter((p) => p.id !== this.hostId && !this.ready.has(p.id)).length;
+    if (waiting > 0) throw new GameError("not_all_ready", { count: waiting });
+    if (next.length < MIN_PLAYERS) throw new GameError("not_enough_players", { min: MIN_PLAYERS });
+
+    const gameId = db.createGame(this.code);
     let created: ReturnType<typeof createBoxForGame>;
     try {
-      created = createBoxForGame(this.gameId);
+      created = this.createBox(gameId);
+    } catch (err) {
+      db.abandonGame(gameId);
+      throw err;
+    }
+    this.gameId = gameId;
+    for (const p of this.players.values()) {
+      p.playing = false;
+      p.gamePlayerId = null;
+    }
+    for (const p of next) p.gamePlayerId = db.addGamePlayer(gameId, p.id);
+    this.begin(next, created);
+  }
+
+  private createBox(gameId: string) {
+    try {
+      return createBoxForGame(gameId);
     } catch (err) {
       // e.g. an empty item catalog (409 from box generation)
       if (err instanceof HttpError) throw new GameError("box_generation_failed", { reason: err.message });
       throw err;
     }
-    const { box, clueContext, valueModel } = created;
+  }
+
+  /** Seats the players (each starts with their current balance) and opens round 1. */
+  private begin(seats: RoomPlayer[], { box, clueContext, valueModel }: ReturnType<typeof createBoxForGame>) {
+    if (this.disposeTimer) clearTimeout(this.disposeTimer);
+    this.disposeTimer = null;
     this.box = box;
     this.valueModel = valueModel;
     // Clue draws are seeded from the box so a game is reproducible from its box seed.
     this.drawer = new GameClueDrawer(getClueDefinitions(), clueContext, createRng((box.seed ^ 0x9e3779b9) >>> 0));
-    const seats = [...this.players.values()];
+    this.boxResult = null;
+    this.finalCall = null;
+    this.ready.clear();
+    for (const p of seats) {
+      p.playing = true;
+      p.startBalance = p.balance;
+      p.spentOnClues = 0;
+      p.known = [];
+    }
     db.startGame(
       this.gameId,
-      seats.map((p) => p.gamePlayerId),
-      STARTING_BALANCE,
+      seats.map((p) => ({ gamePlayerId: p.gamePlayerId!, balance: p.balance })),
     );
-    for (const p of seats) {
-      clearTimeout(p.lobbyRemovalTimer);
-      p.balance = STARTING_BALANCE;
-    }
     this.startRound(1);
     this.updateAbandonTimer();
     this.changed();
@@ -279,7 +401,7 @@ export class GameRoom {
   private enterPersonalPurchase() {
     this.setPhase("personal_purchase");
     const offers = new Map<string, Offer[]>();
-    for (const p of this.players.values()) {
+    for (const p of this.seated()) {
       offers.set(
         p.id,
         this.drawer!.personalOffers(p.id).map((content) => ({
@@ -295,14 +417,15 @@ export class GameRoom {
   }
 
   private enterSharedReveal() {
+    if (this.finalCall) return this.enterFinalAuction();
     const [content] = this.drawer!.publicClues("shared_reveal");
     if (!content) return this.enterClueAuction(); // no clue left to reveal
     this.setPhase("shared_reveal");
     const clueId = db.insertClue(this.gameId, this.round, "shared_reveal", content);
-    const seats = [...this.players.values()];
+    const seats = this.seated();
     db.grantClueToAll(
       clueId,
-      seats.map((p) => p.gamePlayerId),
+      seats.map((p) => p.gamePlayerId!),
     );
     for (const p of seats) this.learn(p, clueId, content, "shared", 0);
     this.stage = { type: "shared_reveal", clue: content, done: new Set() };
@@ -311,6 +434,7 @@ export class GameRoom {
   }
 
   private enterClueAuction() {
+    if (this.finalCall) return this.enterFinalAuction();
     const [content] = this.drawer!.publicClues("clue_auction");
     if (!content) return this.afterClueAuction(); // no clue left to auction
     this.setPhase("clue_auction");
@@ -320,7 +444,7 @@ export class GameRoom {
   }
 
   private afterClueAuction() {
-    if (this.round < CLUE_ROUNDS) this.startRound(this.round + 1);
+    if (this.round < CLUE_ROUNDS && !this.finalCall) this.startRound(this.round + 1);
     else this.enterFinalAuction();
   }
 
@@ -350,7 +474,7 @@ export class GameRoom {
     const a = this.auction();
     db.insertBids(
       a.auctionId,
-      [...a.sealed].map(([playerId, b]) => ({ gamePlayerId: this.players.get(playerId)!.gamePlayerId, amount: b.amount })),
+      [...a.sealed].map(([playerId, b]) => ({ gamePlayerId: this.players.get(playerId)!.gamePlayerId!, amount: b.amount })),
     );
     a.step = "reveal";
     this.schedule(GAME_TIMINGS.bidRevealMs, () => this.startLive());
@@ -383,16 +507,16 @@ export class GameRoom {
     const a = this.auction();
     const winner = a.leaderId ? this.players.get(a.leaderId)! : null;
     // Box sold at a loss: part of the loss goes to the other players (section 7.4 of the concept doc).
-    const others = winner ? [...this.players.values()].filter((p) => p !== winner) : [];
+    const others = winner ? this.seated().filter((p) => p !== winner) : [];
     const loss = winner && a.kind === "box" ? a.price - this.box!.totalValue : 0;
     const shareEach = loss > 0 && others.length > 0 ? Math.floor((loss * BOX_LOSS_SHARE_BP) / 10_000 / others.length) : 0;
     db.settleAuction({
       auctionId: a.auctionId,
       type: a.kind,
       clueId: a.clue?.id ?? null,
-      winner: winner ? { gamePlayerId: winner.gamePlayerId, amount: a.price } : null,
+      winner: winner ? { gamePlayerId: winner.gamePlayerId!, amount: a.price } : null,
       boxValue: this.box?.totalValue,
-      lossShares: shareEach > 0 ? others.map((p) => ({ gamePlayerId: p.gamePlayerId, amount: shareEach })) : [],
+      lossShares: shareEach > 0 ? others.map((p) => ({ gamePlayerId: p.gamePlayerId!, amount: shareEach })) : [],
     });
     if (shareEach > 0) for (const p of others) p.balance += shareEach;
     if (winner) {
@@ -412,17 +536,45 @@ export class GameRoom {
         lossShare: shareEach > 0 ? { each: shareEach, total: shareEach * others.length } : null,
       };
     }
-    this.schedule(GAME_TIMINGS.auctionResultMs, () =>
+    // A won clue stays on screen a little longer so its winner can read the answer.
+    const resultMs = GAME_TIMINGS.auctionResultMs + (a.kind === "clue" && winner ? GAME_TIMINGS.clueReadMs : 0);
+    this.schedule(resultMs, () =>
       a.kind === "clue" ? this.afterClueAuction() : this.finishGame(),
     );
   }
 
   private finishGame() {
     this.clearTimer();
+    // The final call's penalty is only charged now, so the caller's balance never hints at the box's value.
+    let finalCall: (FinalCall & { amount: number }) | null = null;
+    if (this.finalCall) {
+      const caller = this.players.get(this.finalCall.playerId)!;
+      const amount = finalCallPenalty(this.box!.totalValue, this.finalCall.penaltyBp);
+      if (amount > 0) db.applyMoney(caller.gamePlayerId!, -amount, "final_call_penalty");
+      caller.balance -= amount;
+      finalCall = { ...this.finalCall, amount };
+    }
     db.finishGame(this.gameId);
-    this.stage = { type: "finished", boxResult: this.boxResult ?? { winnerId: null, amount: 0, lossShare: null } };
+    const standings = this.seated()
+      .map((p) => ({
+        playerId: p.id,
+        name: p.name,
+        balance: p.balance,
+        startBalance: p.startBalance,
+        spentOnClues: p.spentOnClues,
+        clueCount: p.known.length,
+      }))
+      .sort((a, b) => b.balance - a.balance);
+    this.stage = {
+      type: "finished",
+      boxResult: this.boxResult ?? { winnerId: null, amount: 0, lossShare: null },
+      finalCall,
+      standings,
+    };
+    this.ready.clear();
     this.updateAbandonTimer();
-    setTimeout(() => this.dispose(), FINISHED_ROOM_TTL_MS);
+    // Dropped if nobody starts another game for a while.
+    this.disposeTimer = setTimeout(() => this.dispose(), FINISHED_ROOM_TTL_MS);
   }
 
   /**
@@ -434,9 +586,12 @@ export class GameRoom {
     const online = this.connected();
     if (online.length === 0) return;
     const s = this.stage;
-    if (s.type === "personal_purchase" && online.every((p) => s.done.has(p.id))) {
-      this.clearTimer();
-      this.enterSharedReveal();
+    if (s.type === "personal_purchase" && !s.closing && online.every((p) => s.done.has(p.id))) {
+      // Pause so players can read what they just bought, unless the phase ends sooner anyway.
+      s.closing = true;
+      if (this.endsAt === null || this.endsAt - Date.now() > GAME_TIMINGS.clueReadMs) {
+        this.schedule(GAME_TIMINGS.clueReadMs, () => this.enterSharedReveal());
+      }
     } else if (s.type === "shared_reveal" && online.every((p) => s.done.has(p.id))) {
       this.clearTimer();
       this.enterClueAuction();
@@ -457,6 +612,23 @@ export class GameRoom {
     const p = this.players.get(playerId);
     if (!p) throw new GameError("not_in_game");
     return p;
+  }
+
+  /** A player of the current game: those sitting it out can't act in it. */
+  private seatedPlayer(playerId: string): RoomPlayer {
+    const p = this.player(playerId);
+    if (!p.playing) throw new GameError("not_playing");
+    return p;
+  }
+
+  /** Between games: ready (or not) for the next one. */
+  setReady(playerId: string, ready: boolean) {
+    const p = this.player(playerId);
+    if (this.status !== "finished") throw new GameError("not_finished");
+    if (ready && p.balance <= 0) throw new GameError("out_of_money");
+    if (ready) this.ready.add(playerId);
+    else this.ready.delete(playerId);
+    this.changed();
   }
 
   private auction(): AuctionState {
@@ -480,7 +652,7 @@ export class GameRoom {
   }
 
   buyClue(playerId: string, clueId: string) {
-    const p = this.player(playerId);
+    const p = this.seatedPlayer(playerId);
     const s = this.stage;
     if (s.type !== "personal_purchase") throw new GameError("not_purchase_phase");
     const offer = s.offers.get(playerId)?.find((o) => o.clueId === clueId);
@@ -491,7 +663,7 @@ export class GameRoom {
       throw new GameError("purchase_limit", { limit: PERSONAL_CLUE_PURCHASE_LIMIT });
     }
     if (p.balance < offer.content.price) throw new GameError("cannot_afford_clue");
-    db.purchaseClue(clueId, p.gamePlayerId, offer.content.price);
+    db.purchaseClue(clueId, p.gamePlayerId!, offer.content.price);
     offer.bought = true;
     p.balance -= offer.content.price;
     p.spentOnClues += offer.content.price;
@@ -505,7 +677,7 @@ export class GameRoom {
   }
 
   done(playerId: string) {
-    this.player(playerId);
+    this.seatedPlayer(playerId);
     const s = this.stage;
     if (s.type !== "personal_purchase" && s.type !== "shared_reveal") throw new GameError("nothing_to_finish");
     s.done.add(playerId);
@@ -513,8 +685,28 @@ export class GameRoom {
     this.changed();
   }
 
+  /** The clue phase in progress, or null outside the clue rounds. */
+  private cluePhase(): CluePhase | null {
+    const s = this.stage;
+    if (s.type === "personal_purchase" || s.type === "shared_reveal") return s.type;
+    if (s.type === "auction" && s.kind === "clue") return "clue_auction";
+    return null;
+  }
+
+  /** "Tranh đấu giá": the final box auction follows the phase in progress. The penalty is charged at the reveal. */
+  callFinal(playerId: string) {
+    this.seatedPlayer(playerId);
+    if (this.finalCall) throw new GameError("final_already_called");
+    const penaltyBp = FINAL_CALL_PENALTY_BP[this.round];
+    if (penaltyBp === undefined || !canCallFinal(this.round, this.cluePhase())) {
+      throw new GameError("final_call_unavailable", { firstRound: FINAL_CALL_FIRST_ROUND });
+    }
+    this.finalCall = { playerId, round: this.round, penaltyBp };
+    this.changed();
+  }
+
   sealedBid(playerId: string, amount: number) {
-    const p = this.player(playerId);
+    const p = this.seatedPlayer(playerId);
     const a = this.auction();
     if (a.step !== "sealed") throw new GameError("sealed_over");
     if (!Number.isInteger(amount) || amount < 0) throw new GameError("invalid_sealed_bid");
@@ -533,7 +725,7 @@ export class GameRoom {
   }
 
   raise(playerId: string, amount: number) {
-    const p = this.player(playerId);
+    const p = this.seatedPlayer(playerId);
     const a = this.auction();
     if (a.step !== "live") throw new GameError("live_not_running");
     if (a.leaderId === playerId) throw new GameError("already_leader");
@@ -543,14 +735,14 @@ export class GameRoom {
     if (amount > p.balance) throw new GameError("bid_over_balance");
     a.price = amount;
     a.leaderId = playerId;
-    db.insertBids(a.auctionId, [{ gamePlayerId: p.gamePlayerId, amount }]);
+    db.insertBids(a.auctionId, [{ gamePlayerId: p.gamePlayerId!, amount }]);
     this.scheduleLiveCountdown();
     this.checkEarlyFinish();
     this.changed();
   }
 
   pass(playerId: string) {
-    this.player(playerId);
+    this.seatedPlayer(playerId);
     const a = this.auction();
     if (a.step !== "live") throw new GameError("live_not_running");
     if (a.leaderId === playerId) throw new GameError("leader_cannot_drop");
@@ -606,7 +798,7 @@ export class GameRoom {
           sealedBids:
             s.step === "sealed"
               ? null
-              : [...this.players.keys()].map((playerId) => ({ playerId, amount: s.sealed.get(playerId)?.amount ?? 0 })),
+              : this.seated().map((p) => ({ playerId: p.id, amount: s.sealed.get(p.id)?.amount ?? 0 })),
           price: s.price,
           leaderId: s.leaderId,
           minNextBid: this.minNextBid(s),
@@ -614,15 +806,7 @@ export class GameRoom {
           result: s.result,
         };
       case "finished": {
-        const standings = [...this.players.values()]
-          .map((p) => ({
-            playerId: p.id,
-            name: p.name,
-            balance: p.balance,
-            spentOnClues: p.spentOnClues,
-            clueCount: p.known.length,
-          }))
-          .sort((a, b) => b.balance - a.balance);
+        const { standings } = s;
         const top = standings[0]?.balance;
         return {
           type: "finished",
@@ -630,6 +814,7 @@ export class GameRoom {
           boxResult: s.boxResult,
           standings,
           winnerIds: standings.filter((x) => x.balance === top).map((x) => x.playerId),
+          finalCall: s.finalCall,
         };
       }
     }
@@ -641,7 +826,7 @@ export class GameRoom {
     if (!viewer) return null;
     return {
       code: this.code,
-      you: { id: viewer.id, balance: viewer.balance },
+      you: { id: viewer.id, balance: viewer.balance, startBalance: viewer.startBalance, playing: viewer.playing },
       hostId: this.hostId,
       players: [...this.players.values()].map((p) => ({
         id: p.id,
@@ -650,11 +835,16 @@ export class GameRoom {
         connected: p.sockets.size > 0,
         clueCount: p.known.length,
         acted: this.acted(p),
+        playing: p.playing,
+        ready: this.ready.has(p.id),
+        // Only after a game: whether someone is out of money is public once the results are shown.
+        canPlayNext: this.status === "finished" && this.canPlayNext(p),
       })),
       round: this.round,
       stage: this.stageView(viewer),
       remainingMs: this.endsAt === null ? null : Math.max(0, this.endsAt - Date.now()),
       knownClues: viewer.known,
+      finalCall: this.finalCall,
       valueModel: this.valueModel,
     };
   }

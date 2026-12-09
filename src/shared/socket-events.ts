@@ -23,12 +23,16 @@ export interface ClientToServerEvents {
   /** Joins (or rejoins, with the same playerId) a room. */
   "room:join": (payload: PlayerIdentity & { code: string }, ack: Ack<GameView>) => void;
   "room:leave": () => void;
-  /** Host only, in the lobby. */
+  /** Host only: in the lobby, or after a game to start the next one in the same room (money carries over). */
   "game:start": (ack: Ack<null>) => void;
+  /** After a game: ready (or not) for the next one. */
+  "game:ready": (payload: { ready: boolean }, ack: Ack<null>) => void;
   /** Personal purchase: buy one of your offered clues. */
   "game:buy-clue": (payload: { clueId: string }, ack: Ack<null>) => void;
   /** Finish the personal purchase or shared reveal phase early. */
   "game:done": (ack: Ack<null>) => void;
+  /** Call the final auction ("tranh đấu giá"): the box auction follows the phase in progress. Penalty at the reveal. */
+  "game:call-final": (ack: Ack<null>) => void;
   /** Sealed opening bid; 0 = pass. Can be changed until the sealed step ends. */
   "auction:sealed-bid": (payload: { amount: number }, ack: Ack<null>) => void;
   /** Live auction raise: at least the current minimum next bid. */

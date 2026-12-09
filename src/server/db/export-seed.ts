@@ -9,7 +9,7 @@ import type { RarityRates } from "../../shared/rarity-rates";
 import type { RarityValueRanges } from "../../shared/rarity-value-ranges";
 import { uploadFileName } from "../../shared/uploads";
 import { closeDb, DATABASE_PATH, getDb, runMigrations } from "./index";
-import { itemCategories, itemDefinitions, rarityRates, rarityValueRanges } from "./schema";
+import { boxSettings, itemCategories, itemDefinitions, rarityRates, rarityValueRanges } from "./schema";
 import { SEED_FILE, SEED_UPLOADS_DIR, seedFileSchema, type SeedFile } from "./seed-file";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || "data/uploads";
@@ -43,6 +43,8 @@ const rates = complete(rateRows)
 const ranges = complete(rangeRows)
   ? (Object.fromEntries(rangeRows.map((r) => [r.rarity, { min: r.minValue, max: r.maxValue }])) as RarityValueRanges)
   : null;
+const boxRow = db.select().from(boxSettings).get();
+const boxSize = boxRow ? { width: boxRow.width, height: boxRow.height } : null;
 closeDb();
 
 // Copy the uploaded images into seed/uploads; an upload whose file is missing is exported without a picture.
@@ -68,6 +70,7 @@ const seed: SeedFile = seedFileSchema.parse({
   items: await Promise.all(items.map(async (i) => ({ ...i, imageUrl: await exportImage(i.imageUrl) }))),
   rarityRates: rates,
   rarityValueRanges: ranges,
+  boxSize,
 });
 await writeFile(SEED_FILE, `${JSON.stringify(seed, null, 2)}\n`);
 
