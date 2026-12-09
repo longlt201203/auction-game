@@ -43,7 +43,16 @@ if (definitions.length < largestDraw) {
 }
 
 // A stand-in catalog with the seeded category names (category_count params refer to names).
-const categories = ["Food", "Jewelry", "Household Goods", "Electronics"].map((name) => ({ id: name, name, iconUrl: null }));
+// Multipliers as seeded (src/server/db/seed.ts), so the estimate check covers them.
+const categories = (
+  [
+    ["Food", 6_000],
+    ["Jewelry", 15_000],
+    ["Household Goods", 9_000],
+    ["Electronics", 12_000],
+  ] as const
+).map(([name, valueMultiplierBp]) => ({ id: name, name, iconUrl: null, valueMultiplierBp }));
+const estimateCatalog = categories.map((c) => ({ name: c.name, multiplierBp: c.valueMultiplierBp }));
 const catalog: ItemDefinition[] = categories.flatMap((category) =>
   [1, 2, 3].map((n) => ({
     id: `${category.id}-${n}`,
@@ -92,7 +101,7 @@ for (let seed = 1; seed <= BOXES; seed++) {
     const subsets = [all, ...[3, 6, 12].map((n) => [...all].sort(() => pickRng() - 0.5).slice(0, n))];
     for (const clues of subsets) {
       const known = clues.map((c) => ({ kind: c.kind, variant: c.variant ?? "default", values: c.values }));
-      const e = estimateBoxValue(known, DEFAULT_RARITY_VALUE_RANGES, prior);
+      const e = estimateBoxValue(known, DEFAULT_RARITY_VALUE_RANGES, estimateCatalog, prior);
       estimates.checked++;
       const label = clues === all ? "every clue" : `${clues.length} clues`;
       const add = (m: Map<string, number>, v: number) => m.set(label, (m.get(label) ?? 0) + v);

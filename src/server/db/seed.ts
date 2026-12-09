@@ -40,6 +40,14 @@ const SAMPLE_CATALOG: Record<string, string[]> = {
   ],
 };
 
+/** Starting value multiplier (basis points, 10000 = ×1) for new sample categories. Migration 0006 uses the same. */
+const SAMPLE_MULTIPLIERS_BP: Record<string, number> = {
+  Food: 6_000,
+  Jewelry: 15_000,
+  "Household Goods": 9_000,
+  Electronics: 12_000,
+};
+
 runMigrations();
 const db = getDb();
 
@@ -48,7 +56,7 @@ const { categoriesAdded, itemsAdded, itemsSkipped } = db.transaction((tx) => {
   const categoryIds = new Map<string, string>();
   let categoriesAdded = 0;
   for (const name of Object.keys(SAMPLE_CATALOG)) {
-    const input = categoryInputSchema.parse({ name });
+    const input = categoryInputSchema.parse({ name, valueMultiplierBp: SAMPLE_MULTIPLIERS_BP[name] });
     const existing = tx
       .select({ id: itemCategories.id })
       .from(itemCategories)

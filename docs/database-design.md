@@ -33,12 +33,12 @@ erDiagram
 | `players` | A person, identified by a generated id; there is no auth yet. | none |
 | `games` | One game session, with its lifecycle status and current round and phase. | Unique `room_code`; round between 0 and 4; status and phase restricted to known values. |
 | `game_players` | A player's seat in a game, with their current `balance`. | One seat per player per game. |
-| `item_categories` | Admin-managed categories: `name` and an optional `icon_url` (an uploaded file or an external URL). | Name unique ignoring case (unique index on `lower(name)`). |
+| `item_categories` | Admin-managed categories: `name`, an optional `icon_url` (an uploaded file or an external URL) and `value_multiplier_bp`, the value multiplier in basis points (10000 = ×1, default) applied to its items' values. | Name unique ignoring case (unique index on `lower(name)`); multiplier between 1000 and 50000 (×0.1 to ×5). |
 | `item_definitions` | The item catalog. It holds only what an item is: name, `category_id` and an optional `image_url` (an uploaded file or an external URL; when it's empty, the category icon is shown). | `category_id` references `item_categories` with `ON DELETE RESTRICT`, so a category that has items can't be deleted. |
 | `rarity_rates` | The drop rate for each rarity (basis points) used by box generation; categories share each rarity's rate equally. A rarity with no row uses the default rate. | Rarity is one of the known values; rate is between 0 and 10000. The API checks that the rates add up to 10000. |
 | `rarity_value_ranges` | The minimum and maximum value for each rarity. A placed item's value is a random whole number in that range. A rarity with no row uses the default range. | Rarity is one of the known values; `min_value` ≥ 0 and `max_value` ≥ `min_value`. |
 | `mystery_boxes` | A game's box, which is 12×12 by default, plus its cash snapshot. | One box per game; `cash_ratio_bp` is 0 or between 100 and 4000. |
-| `box_items` | An item placed on the box grid, with the rarity, size and value generated for that placement. | Rarity is one of the known values; the footprint lies inside the 12×12 grid; each side is between 1 and 4; value ≥ 0. |
+| `box_items` | An item placed on the box grid, with the rarity, size and value generated for that placement (the final value, category multiplier included). | Rarity is one of the known values; the footprint lies inside the 12×12 grid; each side is between 1 and 4; value ≥ 0. |
 | `clues` | A clue offered in a given round (1–4) and phase. | Phase is one of the 3 clue phases. |
 | `clue_grants` | Which game player knows which clue, and what they paid for it. | Primary key is (clue, game player); price ≥ 0. |
 | `auctions` | A clue auction (one per round) or the final box auction (one per game). | A clue auction must name a clue and a round; a box auction must name neither. Uniqueness is enforced per game and round. |

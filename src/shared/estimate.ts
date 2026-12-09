@@ -1,5 +1,5 @@
 // Value estimate: a range for a box's total value (items + cash), from the clues a player knows plus the public
-// generation rules (grid size, item sizes, value range per rarity, cash ratio bounds).
+// generation rules (grid size, item sizes, value range per rarity, category multipliers, cash ratio bounds).
 //
 // Two ranges are computed:
 // - guaranteed: every bound follows from a clue answer or a rule, so the true value is always inside it. It is
@@ -8,6 +8,11 @@
 //   (EstimatePrior: typical item count, rarity mix and item value, simulated by the server at game start).
 //   Clue facts always win: a typical-box bound that contradicts them is dropped. The true value is inside the
 //   likely range most of the time but not always; `bun run clues:check` measures how often.
+//
+// Category multipliers: an item is worth round(base value × its category's multiplier). The clues say how many
+// items some categories hold (exactly, or at most / at least), and sometimes their total value. The estimate
+// pairs items with multipliers in the most and least favourable way those counts allow (see Slots), and adds
+// the categories whose total is known exactly.
 // Pure, so it runs in the browser on every view.
 import {
   BOX_HEIGHT,
@@ -29,6 +34,8 @@ export interface Range {
 /** What boxes generated with a game's settings usually look like: a central range per quantity. */
 export interface EstimatePrior {
   itemCount: Range;
+  /** Items per category, by name. Optional: games started before category multipliers have none. */
+  categoryCounts?: Record<string, Range>;
   rarityCounts: Record<ItemRarity, Range>;
   itemValue: Range;
 }
@@ -50,6 +57,20 @@ export interface BoxEstimate {
 }
 
 type ClueAnswer = Pick<KnownClue, "kind" | "variant" | "values">;
+
+/** A category box generation can draw from (it has catalog items), with its value multiplier. */
+export interface CategoryFactor {
+  name: string;
+  /** 10000 = ×1. */
+  multiplierBp: number;
+}
+
+/** What the clues say about one category's items. */
+interface CategoryFacts {
+  count: Bound;
+  /** Exact total value, when known. */
+  value: number | null;
+}
 
 const CELLS = BOX_WIDTH * BOX_HEIGHT;
 const MAX_ITEM_AREA = ITEM_SIZE_MAX * ITEM_SIZE_MAX;
@@ -110,10 +131,14 @@ interface Facts {
   average: { value: number; roundTo: number } | null;
   topShare: { count: number; share: number } | null;
   mostValuable: number | null;
+  /** By category name. */
+  categories: Map<string, CategoryFacts>;
+  /** Every category in the catalog has at least one item. */
+  allCategoriesPresent: boolean;
   used: number;
 }
 
-function readClues(clues: ClueAnswer[]): Facts {
+function readClues(clues: ClueAnswer[], categoryNames: ReadonlySet<string>): Facts {
   const f: Facts = {
     count: new Bound(0, CELLS),
     items: new Bound(),
@@ -128,10 +153,15 @@ function readClues(clues: ClueAnswer[]): Facts {
     average: null,
     topShare: null,
     mostValuable: null,
+    categories: new Map(),
+    allCategoriesPresent: false,
     used: 0,
   };
-  const categoryCounts = new Map<string, number>();
-  const categoryValues = new Map<string, number>();
+  const category = (name: string): CategoryFacts => {
+    let c = f.categories.get(name);
+    if (!c) f.categories.set(name, (c = { count: new Bound(0, CELLS), value: null }));
+    return c;
+  };
 
   for (const c of clues) {
     const v = c.values;
@@ -146,9 +176,12 @@ function readClues(clues: ClueAnswer[]): Facts {
         break;
       }
       case "region":
-      case "distinct_categories":
       case "large_item_count":
         f.count.atLeast(Number(v.count));
+        break;
+      case "distinct_categories":
+        f.count.atLeast(Number(v.count));
+        if (Number(v.count) === Number(v.total)) f.allCategoriesPresent = true;
         break;
       case "value_above_count": {
         const n = Number(v.count);
@@ -157,12 +190,36 @@ function readClues(clues: ClueAnswer[]): Facts {
         break;
       }
       case "category_count":
-        categoryCounts.set(String(v.category), Number(v.count));
+        category(String(v.category)).count.exactly(Number(v.count));
         break;
-      case "category_value":
-        categoryValues.set(String(v.category), c.variant === "none" ? 0 : Number(v.value));
-        categoryCounts.set(String(v.category), Number(v.count));
+      case "category_value": {
+        const facts = category(String(v.category));
+        facts.count.exactly(Number(v.count));
+        facts.value = c.variant === "none" ? 0 : Number(v.value);
         break;
+      }
+      case "top_category": {
+        // {category} is one name, or the tied names joined with ", " ({count} and {value} are the first one's).
+        const whole = String(v.category);
+        const names = categoryNames.has(whole) ? [whole] : whole.split(", ");
+        if (!names.every((n) => categoryNames.has(n))) {
+          useful = false;
+          break;
+        }
+        const count = Number(v.count);
+        const value = Number(v.value);
+        const first = category(names[0]);
+        first.count.exactly(count);
+        first.value = value;
+        if (v.by === "count") {
+          // The tied categories share the top count; every other one has fewer items.
+          for (const name of names) category(name).count.exactly(count);
+          for (const name of categoryNames) if (!names.includes(name)) category(name).count.atMost(count - 1);
+        } else if (v.by === "value") {
+          for (const name of names) category(name).value = value;
+        }
+        break;
+      }
       case "rarity_count":
         f.rarityCount[v.rarity as ItemRarity] = Number(v.count);
         break;
@@ -239,14 +296,18 @@ function readClues(clues: ClueAnswer[]): Facts {
         else useful = false;
         break;
       default:
-        useful = false; // top_category, compare_categories, quadrant_value: no bound on value
+        useful = false; // compare_categories, quadrant_value: no bound on value
     }
     if (useful) f.used++;
   }
 
   // Different categories hold different items, so their counts and values add up.
-  f.count.atLeast([...categoryCounts.values()].reduce((a, b) => a + b, 0));
-  f.items.atLeast([...categoryValues.values()].reduce((a, b) => a + b, 0));
+  let knownValue = 0;
+  for (const c of f.categories.values()) {
+    f.count.atLeast(c.count.lo);
+    knownValue += c.value ?? 0;
+  }
+  f.items.atLeast(knownValue);
   return f;
 }
 
@@ -258,27 +319,154 @@ function cloneFacts(f: Facts): Facts {
     cash: f.cash.clone(),
     total: f.total.clone(),
     ratio: f.ratio.clone(),
+    categories: new Map([...f.categories].map(([name, c]) => [name, { ...c, count: c.count.clone() }])),
   };
 }
 
+/**
+ * Multipliers to pair with the items, as factors (1 = ×1), for the DP in rarityBounds, which places items from
+ * the highest rarity down. Position i is the i-th item placed.
+ * - hi[i] is at least the i-th largest multiplier of any item mix the category counts allow: fill positions
+ *   with the highest-multiplier categories first, each up to its maximum count.
+ * - lo[i] is at most the i-th smallest, filling with the lowest multipliers first.
+ * When higher rarities are worth more (both range ends rise with rarity), pairing the most valuable items with
+ * hi (for the maximum) or lo (for the minimum) is the extreme case (rearrangement inequality). Otherwise every
+ * position gets the overall highest / lowest multiplier. Stored as prefix sums.
+ */
+interface Slots {
+  hiSum: number[];
+  loSum: number[];
+  maxFactor: number;
+  minFactor: number;
+}
+
+interface CategoryBounds {
+  factor: number;
+  lo: number;
+  hi: number;
+}
+
+function makeSlots(categories: CategoryBounds[], valueRanges: RarityValueRanges): Slots {
+  const usable = categories.filter((c) => c.hi > 0);
+  if (usable.length === 0) usable.push({ factor: 1, lo: 0, hi: CELLS });
+  const fill = (ordered: CategoryBounds[]) => {
+    const seq: number[] = [];
+    for (const c of ordered) for (let k = 0; k < c.hi && seq.length < CELLS; k++) seq.push(c.factor);
+    // Past the most items the counts allow: unreachable, but keep it safe.
+    while (seq.length < CELLS) seq.push(ordered[0].factor);
+    return seq;
+  };
+  let hi = fill([...usable].sort((a, b) => b.factor - a.factor));
+  let lo = fill([...usable].sort((a, b) => a.factor - b.factor));
+  const maxFactor = hi[0];
+  const minFactor = lo[0];
+  const rising = ITEM_RARITIES.every(
+    (r, i) =>
+      i === 0 ||
+      (valueRanges[r].min >= valueRanges[ITEM_RARITIES[i - 1]].min &&
+        valueRanges[r].max >= valueRanges[ITEM_RARITIES[i - 1]].max),
+  );
+  if (!rising) {
+    hi = hi.map(() => maxFactor);
+    lo = lo.map(() => minFactor);
+  }
+  const prefix = (seq: number[]) => seq.reduce((acc, x) => (acc.push(acc[acc.length - 1] + x), acc), [0]);
+  return { hiSum: prefix(hi), loSum: prefix(lo), maxFactor, minFactor };
+}
+
+/** Count bounds per catalog category; with no catalog, one ×1 category. */
+function categoryBounds(f: Facts, catalog: CategoryFactor[], skip: ReadonlySet<string> = new Set()): CategoryBounds[] {
+  if (catalog.length === 0) return [{ factor: 1, lo: 0, hi: CELLS }];
+  return catalog
+    .filter((c) => !skip.has(c.name))
+    .map((c) => {
+      const facts = f.categories.get(c.name);
+      return {
+        factor: c.multiplierBp / 10_000,
+        lo: Math.max(f.allCategoriesPresent ? 1 : 0, facts?.count.lo ?? 0),
+        hi: Math.min(CELLS, facts?.count.hi ?? CELLS),
+      };
+    });
+}
+
 /** Works the facts into value ranges. With a prior, typical-box bounds narrow whatever the facts leave open. */
-function solve(f: Facts, valueRanges: RarityValueRanges, prior: EstimatePrior | null): ValueRanges {
+function solve(
+  f: Facts,
+  valueRanges: RarityValueRanges,
+  catalog: CategoryFactor[],
+  prior: EstimatePrior | null,
+): ValueRanges {
   const { items, cash, total, ratio } = f;
+  // Every item belongs to a catalog category.
+  const bounds = categoryBounds(f, catalog);
+  f.count.within(
+    bounds.reduce((sum, c) => sum + c.lo, 0),
+    bounds.reduce((sum, c) => sum + c.hi, 0),
+  );
+  const hardSlots = makeSlots(bounds, valueRanges);
   const hardCount = f.count.clone();
   if (prior) f.count.softWithin(prior.itemCount);
+  // Typical item count per category narrows the ones the clues leave open (never against a clue).
+  const typicalCategories = prior?.categoryCounts;
+  const slots = typicalCategories
+    ? makeSlots(
+        categoryBounds(f, catalog).map((c, i) => {
+          const typical = typicalCategories[catalog[i]?.name];
+          if (!typical) return c;
+          const b = new Bound(c.lo, c.hi);
+          b.softWithin(typical);
+          return { ...c, lo: b.lo, hi: b.hi };
+        }),
+        valueRanges,
+      )
+    : hardSlots;
 
   // Item value from rarities: every split of the items into rarities that fits the known counts.
   // Typical-box limits are dropped one by one if they leave no split that fits the facts.
-  let split = prior ? rarityBounds(f, valueRanges, prior.rarityCounts) : null;
-  split ??= rarityBounds(f, valueRanges, null);
+  let split = prior ? rarityBounds(f, valueRanges, slots, prior.rarityCounts) : null;
+  split ??= rarityBounds(f, valueRanges, slots, null);
   if (!split && prior) {
     f.count = hardCount;
-    split = rarityBounds(f, valueRanges, null);
+    split = rarityBounds(f, valueRanges, hardSlots, null);
   }
   const { count } = f;
   if (split) {
     count.within(split.count.min, split.count.max);
     items.within(split.items.min, split.items.max);
+  }
+
+  // Categories whose count and total value are both known add exactly that; bound only the other items. Their
+  // rarities are unknown, so this pass drops the rarity facts (the pass above keeps them; both bounds hold).
+  const settled = catalog.filter((c) => {
+    const facts = f.categories.get(c.name);
+    return facts && facts.value !== null && facts.count.lo === facts.count.hi;
+  });
+  if (settled.length > 0) {
+    const settledNames = new Set(settled.map((c) => c.name));
+    let settledCount = 0;
+    let settledValue = 0;
+    for (const name of settledNames) {
+      const facts = f.categories.get(name)!;
+      settledCount += facts.count.lo;
+      settledValue += facts.value!;
+    }
+    const restBounds = categoryBounds(f, catalog, settledNames);
+    const rest: Facts = {
+      ...f,
+      count: new Bound(Math.max(0, count.lo - settledCount), count.hi - settledCount),
+      rarityCount: {},
+      rarityValue: {},
+      atLeastCount: {},
+    };
+    rest.count.within(
+      restBounds.reduce((sum, c) => sum + c.lo, 0),
+      restBounds.reduce((sum, c) => sum + c.hi, 0),
+    );
+    const restSplit = rest.count.lo <= rest.count.hi ? rarityBounds(rest, valueRanges, makeSlots(restBounds, valueRanges), null) : null;
+    if (restSplit) {
+      count.within(restSplit.count.min + settledCount, restSplit.count.max + settledCount);
+      items.within(restSplit.items.min + settledValue, restSplit.items.max + settledValue);
+    }
   }
   if (Number.isFinite(f.itemMax)) items.atMost(count.hi * f.itemMax);
   items.atLeast(count.lo * f.itemMin);
@@ -315,15 +503,20 @@ function solve(f: Facts, valueRanges: RarityValueRanges, prior: EstimatePrior | 
   return { total: range(total), items: range(items), cash: range(cash) };
 }
 
+/**
+ * `valueRanges`: the base value range per rarity. `catalog`: the categories box generation draws from, with
+ * their multipliers (empty = every item ×1).
+ */
 export function estimateBoxValue(
   clues: ClueAnswer[],
   valueRanges: RarityValueRanges,
+  catalog: CategoryFactor[],
   prior: EstimatePrior | null = null,
 ): BoxEstimate {
-  const facts = readClues(clues);
+  const facts = readClues(clues, new Set(catalog.map((c) => c.name)));
   return {
-    guaranteed: solve(cloneFacts(facts), valueRanges, null),
-    likely: prior ? solve(cloneFacts(facts), valueRanges, prior) : null,
+    guaranteed: solve(cloneFacts(facts), valueRanges, catalog, null),
+    likely: prior ? solve(cloneFacts(facts), valueRanges, catalog, prior) : null,
     cluesUsed: facts.used,
   };
 }
@@ -337,31 +530,45 @@ export function estimateBoxValue(
 function rarityBounds(
   f: Facts,
   valueRanges: RarityValueRanges,
+  slots: Slots,
   typical: Record<ItemRarity, Range> | null,
 ): { count: Range; items: Range } | null {
   const maxN = Math.min(f.count.hi, CELLS);
   // dp[s] = value range of the rarities handled so far, with s items among them.
   let dp = new Map<number, Range>([[0, { min: 0, max: 0 }]]);
+  // Items of rarities whose total value is known take no multiplier position: positions are s minus these.
+  let unpositioned = 0;
   for (const rarity of [...ITEM_RARITIES].reverse()) {
     const known = f.rarityCount[rarity];
     const knownValue = f.rarityValue[rarity];
     const range = valueRanges[rarity];
-    // Per-item bounds, tightened by the most / least valuable item when known.
-    const lo = Math.max(range.min, f.itemMin);
-    const hi = Math.min(range.max, f.itemMax);
-    const possible = lo <= hi || knownValue !== undefined;
+    // Whether an item of this rarity can exist at all, given the most / least valuable item when known.
+    // round(base × factor) is within half a unit of base × factor.
+    const possible =
+      knownValue !== undefined ||
+      Math.max(range.min * slots.minFactor - 0.5, f.itemMin) <= Math.min(range.max * slots.maxFactor + 0.5, f.itemMax);
     const need = f.atLeastCount[rarity];
     const next = new Map<number, Range>();
     for (const [s, r] of dp) {
       const from = known ?? typical?.[rarity].min ?? 0;
       const to = known ?? (possible ? Math.min(maxN - s, typical?.[rarity].max ?? Infinity) : 0);
+      const at = s - unpositioned;
       for (let n = from; n <= to; n++) {
         if (n > 0 && !possible) break;
         const total = s + n;
         if (total > maxN) break;
         if (need !== undefined && total !== need) continue;
-        const add: Range =
-          knownValue !== undefined ? { min: knownValue, max: knownValue } : { min: n * lo, max: n * hi };
+        let add: Range;
+        if (knownValue !== undefined) add = { min: knownValue, max: knownValue };
+        else if (n === 0) add = { min: 0, max: 0 }; // and n × Infinity would be NaN
+        else {
+          const hiFactors = slots.hiSum[at + n] - slots.hiSum[at];
+          const loFactors = slots.loSum[at + n] - slots.loSum[at];
+          add = {
+            min: Math.max(0, n * f.itemMin, range.min * loFactors - n / 2),
+            max: Math.min(n * f.itemMax, range.max * hiFactors + n / 2),
+          };
+        }
         const prev = next.get(total);
         next.set(total, {
           min: Math.min(prev?.min ?? Infinity, r.min + add.min),
@@ -369,6 +576,7 @@ function rarityBounds(
         });
       }
     }
+    if (knownValue !== undefined) unpositioned += known ?? 0;
     dp = next;
   }
   let result: { count: Range; items: Range } | null = null;

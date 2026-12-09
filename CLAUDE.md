@@ -58,7 +58,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - `better-sqlite3` loads under both Bun (`server.ts`) and Node (`next build`), and Next keeps it out of its bundle by default. Route handlers and server components can therefore use the database. The Next bundle and `server.ts` each open their own connection to the same file, which WAL mode handles.
   - Client components must never import the database.
   - `schema.ts` must use relative imports, because drizzle-kit loads it without the `@/` alias.
-  - Change the schema and regenerate rather than writing migrations by hand, but **always read the generated SQL**. When a table is rebuilt (dropping columns, or adding a NOT NULL column), drizzle-kit copies columns that don't exist in the old table. `0003_generated_item_attributes.sql` was hand-fixed for exactly this, with a comment explaining why.
+  - Change the schema and regenerate rather than writing migrations by hand, but **always read the generated SQL**. When a table is rebuilt (dropping columns, or adding a NOT NULL column), drizzle-kit copies columns that don't exist in the old table. `0003_generated_item_attributes.sql` and `0006_category_multiplier.sql` were hand-fixed for exactly this, with comments explaining why. A rebuilt `item_categories` also gets its `lower(name)` index quoted as a column name; 0006 fixes that too.
   - `runMigrations()` turns foreign keys off around the migrator and runs `foreign_key_check` afterwards. This is needed because the migrator runs inside a transaction, where the `PRAGMA foreign_keys=OFF` in generated SQL is ignored.
   - When a column is dropped and another added in the same table, `db:generate` asks "rename or create?" and fails without a TTY. Run it through a pseudo-terminal, e.g. `(sleep 8; printf '\r') | script -qec "bun run db:generate -- --name x" /dev/null` (Enter picks "create column"), then hand-fix the copy step.
   - Test risky migrations on a copy first. Take the copy with `VACUUM INTO`: the live database is in WAL mode, so copying the `.db` file alone misses recent writes.
@@ -74,14 +74,14 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - `/admin/rarity-rates`: drop rate per rarity.
   - `/admin/rarity-values`: min and max value per rarity.
   - `/admin/boxes`: box generator preview.
-- **Categories are data, not an enum:** they live in `item_categories` (API `src/server/categories.ts`, `/api/categories`), and items reference them by `category_id`. Item responses embed `category: { id, name, iconUrl }`, and so does `PlacedItem`. `bun run db:seed` creates the sample categories by name, then the items.
+- **Categories are data, not an enum:** they live in `item_categories` (API `src/server/categories.ts`, `/api/categories`), and items reference them by `category_id`. Item responses embed `category: { id, name, iconUrl, valueMultiplierBp }`, and so does `PlacedItem`. A category's value multiplier (basis points, ×0.1–×5, `applyCategoryMultiplier` in `game-constants.ts`) scales its items' values and is public to players. `bun run db:seed` creates the sample categories by name, then the items.
 - **Items vs placements (business rule):** a catalog item (`item_definitions`) is only a name, category and image. Rarity, size and value belong to a placement (`PlacedItem` and `box_items`) and are generated during box generation. Don't add them back to the catalog.
 - **Box generation:** `src/server/boxes/generate.ts` is a pure, seedable function; the same seed, catalog, rates and value ranges always give the same box.
   - **Drawing a placement:**
     - rarity, weighted by the `rarity_rates` table (falling back to `DEFAULT_RARITY_RATES_BP`);
     - category uniformly among categories that have items (sorted by id, for determinism), then a random catalog item from it;
     - size: width and height each uniform in 1–4;
-    - value: uniform in the rarity's range from `rarity_value_ranges` (falling back to `DEFAULT_RARITY_VALUE_RANGES`).
+    - value: uniform in the rarity's range from `rarity_value_ranges` (falling back to `DEFAULT_RARITY_VALUE_RANGES`), times the category's value multiplier.
   - **Placing it:** at a random free position. A size that fits nowhere counts as a failure.
   - **Stopping:** at a random target fill, or after too many draws that fit nowhere.
   - **Tuning:** fill and cash odds are in `BOX_GENERATION` in `src/shared/game-constants.ts`; they are placeholders.
@@ -110,9 +110,11 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - `value-estimate.tsx`: the estimated box value (`useBoxEstimate`, `ValueEstimate`).
     - **The math** is in `src/shared/estimate.ts`: a guaranteed range from clue facts and the rules, and a likely range that also uses `EstimatePrior`.
     - **The prior** is typical-box ranges that `src/server/boxes/prior.ts` simulates at game start from the catalog, rates and value ranges. It is sent to clients as `GameView.valueModel`.
+    - **Category multipliers:** `estimateBoxValue` takes the base value ranges and the catalog's multipliers (`CategoryFactor[]`). Category clues give each category count bounds, and `makeSlots` pairs items with multipliers in the most and least favourable order those bounds allow. This is sound only while both ends of the rarity ranges rise with rarity; otherwise it falls back to the overall highest and lowest multiplier. Categories whose count and total are both known are added exactly in a second pass. The prior also holds typical counts per category.
     - **Checking it:** `clues:check` fails if the guaranteed range ever misses, and reports how wide the likely range is and how often it holds the value.
-    - **Clue values it relies on:** some clue `values` keys exist only for the estimate and aren't text placeholders: `value_range.target`, `reveal_item.pick` and `average_item_value.roundTo`. A new clue kind that says something about value needs a case in `readClues` there.
+    - **Clue values it relies on:** some clue `values` keys exist only for the estimate and aren't text placeholders: `value_range.target`, `reveal_item.pick`, `average_item_value.roundTo` and `top_category.by`. A new clue kind that says something about value needs a case in `readClues` there.
   - `rules-card.tsx`: the collapsible "How to play" card on the home screen and in the room sidebar. Its text (`t.rules.sections` in both dictionaries) takes its numbers from the rule constants. When a rule itself changes, update that wording too.
+  - `catalog-card.tsx`: a sidebar card listing each category's value multiplier (`MultiplierBadge`, also used in `box-stats.tsx`) and, when opened, its items. It reads `GameView.valueModel.catalog`, the catalog snapshotted at game start (`catalogForPlayers` in `src/server/boxes/service.ts`).
   - `rarity-reference.tsx`: a sidebar card showing each rarity's value range, from `GameView.valueModel.valueRanges`. These are the settings the game's box was generated with, which are public rules.
   - `money.tsx`: `Money` colours an amount by meaning: `price` (amber), `gain` (green), `loss` (red), or `auto` (by sign). Use it for money in game UI instead of plain `formatMoney`.
   - `box-intel.tsx`: the player's own view of the box during play. It draws the `marks` of known clues on an empty grid and shows a fact sheet from `box-facts.ts`. Clue numbers and hover highlighting are shared with the clue list.

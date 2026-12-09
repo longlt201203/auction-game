@@ -21,6 +21,7 @@ import { useBoxEstimate } from "./value-estimate";
 import { NameForm } from "./name-form";
 import { BoxIntelCard, ClueNumber, clueNumbers, type ClueFocus } from "./box-intel";
 import { RarityReferenceCard } from "./rarity-reference";
+import { CatalogCard } from "./catalog-card";
 import { RulesCard } from "./rules-card";
 import { StagePanel } from "./stage-panels";
 
@@ -195,6 +196,7 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
           <RulesCard />
           <PlayersCard view={view} />
           {inGame && view.valueModel && <RarityReferenceCard valueRanges={view.valueModel.valueRanges} />}
+          {inGame && view.valueModel && <CatalogCard catalog={view.valueModel.catalog} />}
           {inGame && <KnownCluesCard clues={view.knownClues} focus={focus} />}
         </aside>
       </div>

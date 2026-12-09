@@ -89,6 +89,7 @@ export function CategoryManager() {
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
+              <TableHead className="text-right">Value ×</TableHead>
               <TableHead className="text-right">Items</TableHead>
               <TableHead className="w-24 text-right">
                 <span className="sr-only">Actions</span>
@@ -98,7 +99,7 @@ export function CategoryManager() {
           <TableBody>
             {!categories || categories.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
                   {categories === null ? (loadError ?? "Loading…") : "No categories yet. Create the first one."}
                 </TableCell>
               </TableRow>
@@ -117,6 +118,7 @@ export function CategoryManager() {
                       {category.name}
                     </span>
                   </TableCell>
+                  <TableCell className="text-right tabular-nums">×{category.valueMultiplierBp / 10_000}</TableCell>
                   <TableCell className="text-right tabular-nums">{category.itemCount}</TableCell>
                   <TableCell className="text-right">
                     <Button

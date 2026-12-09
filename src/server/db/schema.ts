@@ -16,7 +16,10 @@ import {
   ITEM_SIZE_MAX,
   ITEM_SIZE_MIN,
   MAX_CASH_RATIO_BP,
+  MAX_CATEGORY_MULTIPLIER_BP,
   MIN_CASH_RATIO_BP,
+  MIN_CATEGORY_MULTIPLIER_BP,
+  DEFAULT_CATEGORY_MULTIPLIER_BP,
   RATE_TOTAL_BP,
   TRANSACTION_REASONS,
 } from "../../shared/game-constants";
@@ -103,9 +106,17 @@ export const itemCategories = sqliteTable(
     name: text("name").notNull(),
     /** Optional icon: an uploaded file ("/api/uploads/<file>") or an external http(s) URL. */
     iconUrl: text("icon_url"),
+    /** Value multiplier in basis points (10000 = ×1): an item's value is its rarity value × this. */
+    valueMultiplierBp: integer("value_multiplier_bp").notNull().default(DEFAULT_CATEGORY_MULTIPLIER_BP),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("item_categories_name_uq").on(sql`lower(${t.name})`)],
+  (t) => [
+    uniqueIndex("item_categories_name_uq").on(sql`lower(${t.name})`),
+    check(
+      "item_categories_multiplier_ck",
+      sql`${t.valueMultiplierBp} BETWEEN ${sql.raw(String(MIN_CATEGORY_MULTIPLIER_BP))} AND ${sql.raw(String(MAX_CATEGORY_MULTIPLIER_BP))}`,
+    ),
+  ],
 );
 
 /**

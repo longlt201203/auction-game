@@ -59,7 +59,7 @@ The item catalog defines only what an item is: its name, category and picture. I
 | Name, category, picture | Item catalog |
 | Rarity | Generated per placement, using the configured rarity rates |
 | Size | Generated per placement |
-| Value | Generated per placement, within the configured value range for its rarity |
+| Value | Generated per placement: within the configured value range for its rarity, times its category's value multiplier |
 
 ### 4.1. Item Size
 
@@ -83,18 +83,24 @@ There are five rarity tiers, listed from lowest to highest. Each tier has a conf
 
 ### 4.3. Item Categories
 
-Each catalog item belongs to one category. Categories are managed by admins: each has a name and an optional icon, which is also shown for its items that have no picture. When an item is drawn for a box, every category that has at least one item has an equal chance of being chosen.
+Each catalog item belongs to one category. Categories are managed by admins: each has a name, an optional icon (also shown for its items that have no picture) and a **value multiplier**. When an item is drawn for a box, every category that has at least one item has an equal chance of being chosen.
 
-The starting categories (from the sample seed) are:
+The value multiplier (×0.1 to ×5, default ×1) scales the value of every item in the category (section 4.4). It is public: players see each category's multiplier and its items in the in-game item catalog. This makes clues that name a category useful for valuing the box.
 
-- Food
-- Jewelry
-- Household Goods
-- Electronics
+The starting categories (from the sample seed) and their multipliers are:
+
+| Category | Multiplier |
+| --- | --- |
+| Jewelry | ×1.5 |
+| Electronics | ×1.2 |
+| Household Goods | ×0.9 |
+| Food | ×0.6 |
+
+These multipliers are placeholders for balancing.
 
 ### 4.4. Item Value
 
-Each placed item has a monetary value that contributes to the total value of the mystery box. The value is drawn from a configurable value range (minimum and maximum) for the item's rarity.
+Each placed item has a monetary value that contributes to the total value of the mystery box. A base value is drawn uniformly from a configurable value range (minimum and maximum) for the item's rarity, then multiplied by the category's value multiplier and rounded to a whole number. For example, a base value of 1,000 in a ×1.5 category gives 1,500. The value stored for a placement is the final value, so later multiplier changes don't affect past boxes.
 
 ### 4.5. Clues
 
@@ -223,7 +229,8 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 - Balances are private.
 - During play, each player sees their own view of the box. The 12×12 grid starts empty, so its layout, item count and sizes are never given away for free. Clues that name a place are drawn on it: a revealed item (its full footprint when the size is known, otherwise a pin on its top-left cell), a scanned region with its item count, and the most valuable quarter. Next to the grid, a fact sheet groups every other answer (value, cash, items, rarity, categories, layout). Value ranges for the same total are intersected.
 - Each player also sees an **estimated box value**, "min – max", computed from their own clues.
-  - **Likely range (the only one shown):** the clue facts, narrowed by what boxes generated with the game's settings usually hold (item count, rarity mix, item value). The server simulates these typical ranges at game start from public settings, not from the game's box. The real value falls inside it about 93% of the time with the default settings.
+  - **Likely range (the only one shown):** the clue facts, narrowed by what boxes generated with the game's settings usually hold (item count, rarity mix, items per category, item value). The server simulates these typical ranges at game start from public settings, not from the game's box. The real value falls inside it about 93% of the time with the default settings.
   - **Guaranteed range (not shown):** uses only clue facts and the rules, so the real value is always inside it. It is very wide early in the game, so players don't see it; it serves as the hard limits behind the likely range and is checked by `clues:check`.
+  - **Categories:** clues about categories count too. The estimate uses each category's value multiplier together with what the clues say about how many items it holds (exact counts, the top category, every category being present) and any category totals that are known exactly.
   - **Where it appears:** on the box view, and on the final box auction panel.
 - After the reveal, everyone sees the full box, every player's final money and what they spent on clues.

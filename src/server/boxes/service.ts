@@ -10,7 +10,7 @@ import { drawGameClues } from "@/server/clues/draw";
 import { buildClue, type ClueContext } from "@/server/clues/evaluate";
 import type { BoxPreview, GeneratedBox } from "@/shared/boxes";
 import type { ItemDefinition } from "@/shared/items";
-import type { BoxValueModel } from "@/shared/game";
+import type { BoxValueModel, CatalogCategory } from "@/shared/game";
 import { simulateEstimatePrior } from "./prior";
 import { BoxGenerationError, createRng, generateBox } from "./generate";
 
@@ -33,6 +33,20 @@ function generate(
 export function clueContext(box: GeneratedBox, catalog: ItemDefinition[]): ClueContext {
   const categories = new Map(catalog.map((i) => [i.category.id, i.category]));
   return { box, categories: [...categories.values()] };
+}
+
+/** The catalog as players see it: categories that have items, highest multiplier first, then by name. */
+export function catalogForPlayers(catalog: ItemDefinition[]): CatalogCategory[] {
+  const byId = new Map<string, CatalogCategory>();
+  for (const item of catalog) {
+    const { id, name, iconUrl, valueMultiplierBp } = item.category;
+    let entry = byId.get(id);
+    if (!entry) byId.set(id, (entry = { id, name, iconUrl, valueMultiplierBp, items: [] }));
+    entry.items.push({ id: item.id, name: item.name, imageUrl: item.imageUrl });
+  }
+  return [...byId.values()].sort(
+    (a, b) => b.valueMultiplierBp - a.valueMultiplierBp || a.name.localeCompare(b.name),
+  );
 }
 
 /** Players simulated in the preview's sample game. The player count per game is not decided yet. */
@@ -99,5 +113,9 @@ export function createBoxForGame(
         .run();
     }
     });
-  return { box, clueContext: clueContext(box, catalog), valueModel: { valueRanges, prior } };
+  return {
+    box,
+    clueContext: clueContext(box, catalog),
+    valueModel: { valueRanges, catalog: catalogForPlayers(catalog), prior },
+  };
 }

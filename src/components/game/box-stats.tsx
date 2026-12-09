@@ -12,6 +12,7 @@ import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { GeneratedBox, PlacedItem } from "@/shared/boxes";
 import type { CategorySummary } from "@/shared/categories";
+import { MultiplierBadge } from "./catalog-card";
 import { ITEM_RARITIES } from "@/shared/game-constants";
 import { formatRateBp } from "@/shared/rarity-rates";
 
@@ -136,6 +137,7 @@ export function BoxStatsCard({ box }: { box: GeneratedBox }) {
                       <span className="flex items-center gap-2">
                         <CategoryIcon category={c.category} className="size-5" iconClassName="size-4 text-muted-foreground" />
                         {c.category.name}
+                        <MultiplierBadge bp={c.category.valueMultiplierBp} />
                       </span>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{c.count}</TableCell>

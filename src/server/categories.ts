@@ -10,6 +10,7 @@ const columns = {
   id: itemCategories.id,
   name: itemCategories.name,
   iconUrl: itemCategories.iconUrl,
+  valueMultiplierBp: itemCategories.valueMultiplierBp,
 };
 
 type Db = ReturnType<typeof getDb>;

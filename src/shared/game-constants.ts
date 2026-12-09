@@ -44,6 +44,18 @@ export const TRANSACTION_REASONS = [
 export type TransactionReason = (typeof TRANSACTION_REASONS)[number];
 
 /** CashValue = round(TotalItemValue × CashRatio). */
+/**
+ * Category value multiplier, in basis points (10_000 = ×1). A placed item is worth its rarity's value × its
+ * category's multiplier (applyCategoryMultiplier). Bounds: ×0.1 to ×5.
+ */
+export const DEFAULT_CATEGORY_MULTIPLIER_BP = 10_000;
+export const MIN_CATEGORY_MULTIPLIER_BP = 1_000;
+export const MAX_CATEGORY_MULTIPLIER_BP = 50_000;
+
+export function applyCategoryMultiplier(baseValue: number, multiplierBp: number): number {
+  return Math.round((baseValue * multiplierBp) / 10_000);
+}
+
 export function computeCashValue(totalItemValue: number, cashRatioBp: number): number {
   return Math.round((totalItemValue * cashRatioBp) / 10_000);
 }

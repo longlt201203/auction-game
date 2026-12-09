@@ -265,7 +265,8 @@ export const vi: Messages = {
       {
         title: "Hộp bí ẩn",
         points: [
-          `Một lưới ${p.boxWidth}×${p.boxHeight} chứa các vật phẩm ẩn. Mỗi vật phẩm chiếm từ 1×1 đến 4×4 ô, có danh mục, hạng (C < B < A < S < Z) và giá trị nằm trong khoảng của hạng đó (xem "Giá trị vật phẩm theo hạng").`,
+          `Một lưới ${p.boxWidth}×${p.boxHeight} chứa các vật phẩm ẩn. Mỗi vật phẩm chiếm từ 1×1 đến 4×4 ô, có danh mục, hạng (C < B < A < S < Z) và giá trị.`,
+          `Giá trị vật phẩm là giá trị gốc nằm trong khoảng của hạng (xem "Giá trị vật phẩm theo hạng"), nhân với hệ số của danh mục (xem "Danh mục vật phẩm"). Ví dụ, danh mục ×1,5 khiến vật phẩm của nó có giá trị cao hơn 50%.`,
           "Hộp cũng có thể chứa tiền mặt: từ 1% đến 40% tổng giá trị vật phẩm. Giá trị hộp là vật phẩm cộng tiền mặt.",
         ],
       },
@@ -307,7 +308,15 @@ export const vi: Messages = {
   },
   rarityReference: {
     title: "Giá trị vật phẩm theo hạng",
-    description: "Mỗi vật phẩm có giá trị nằm trong khoảng của hạng đó.",
+    description: "Giá trị gốc của vật phẩm nằm trong khoảng của hạng đó, rồi được nhân với hệ số của danh mục (xem \"Danh mục vật phẩm\").",
+  },
+  catalog: {
+    title: "Danh mục vật phẩm",
+    description: "Các vật phẩm mà mỗi danh mục có thể chứa, và hệ số giá trị của danh mục: vật phẩm có giá trị bằng giá trị theo hạng × hệ số.",
+    showItems: "Hiện vật phẩm",
+    hideItems: "Ẩn vật phẩm",
+    itemCount: (n: number) => `${n} vật phẩm`,
+    multiplierHint: (x: string) => `Vật phẩm thuộc danh mục này có giá trị ×${x} so với giá trị theo hạng`,
   },
   estimate: {
     title: "Ước tính giá trị hộp của bạn",

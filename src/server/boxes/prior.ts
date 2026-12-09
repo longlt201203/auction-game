@@ -34,16 +34,22 @@ export function simulateEstimatePrior({
 }): EstimatePrior {
   const itemCounts: number[] = [];
   const itemValues: number[] = [];
+  const categoryNames = [...new Set(catalog.map((i) => i.category.name))];
+  const categoryCounts = Object.fromEntries(categoryNames.map((name) => [name, [] as number[]]));
   const rarityCounts = Object.fromEntries(ITEM_RARITIES.map((r) => [r, [] as number[]])) as Record<ItemRarity, number[]>;
   for (let i = 0; i < samples; i++) {
     const box = generateBox({ catalog, rates, valueRanges, seed: firstSeed + i });
     itemCounts.push(box.items.length);
     itemValues.push(box.totalItemValue);
     for (const r of ITEM_RARITIES) rarityCounts[r].push(box.items.filter((item) => item.rarity === r).length);
+    for (const name of categoryNames) {
+      categoryCounts[name].push(box.items.filter((item) => item.category.name === name).length);
+    }
   }
   return {
     itemCount: central(itemCounts),
     itemValue: central(itemValues),
+    categoryCounts: Object.fromEntries(categoryNames.map((name) => [name, central(categoryCounts[name])])),
     rarityCounts: Object.fromEntries(ITEM_RARITIES.map((r) => [r, central(rarityCounts[r])])) as Record<
       ItemRarity,
       Range

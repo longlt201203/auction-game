@@ -294,7 +294,8 @@ export const en = {
       {
         title: "The mystery box",
         points: [
-          `A ${p.boxWidth}×${p.boxHeight} grid of hidden items. Each item covers 1×1 to 4×4 cells, has a category, a rarity (C < B < A < S < Z) and a value within its rarity's range (see "Item values by rarity").`,
+          `A ${p.boxWidth}×${p.boxHeight} grid of hidden items. Each item covers 1×1 to 4×4 cells, has a category, a rarity (C < B < A < S < Z) and a value.`,
+          `An item's value is a base value within its rarity's range (see "Item values by rarity"), multiplied by its category's bonus (see "Item catalog"). For example, a ×1.5 category makes its items worth 50% more.`,
           "The box may also hold cash: 1% to 40% of the total item value. The box's value is its items plus its cash.",
         ],
       },
@@ -336,7 +337,15 @@ export const en = {
   },
   rarityReference: {
     title: "Item values by rarity",
-    description: "Every item is worth an amount within its rarity's range.",
+    description: "An item's base value is within its rarity's range, then multiplied by its category's bonus (see \"Item catalog\").",
+  },
+  catalog: {
+    title: "Item catalog",
+    description: "The items each category can hold, and the category's value bonus: an item is worth its rarity value × the bonus.",
+    showItems: "Show items",
+    hideItems: "Hide items",
+    itemCount: (n: number) => (n === 1 ? "1 item" : `${n} items`),
+    multiplierHint: (x: string) => `Items in this category are worth ×${x} their rarity value`,
   },
   estimate: {
     title: "Your estimate of the box value",

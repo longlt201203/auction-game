@@ -10,9 +10,18 @@ import { ImageUrlField } from "@/components/images/image-url-field";
 import { CategoryIcon } from "@/components/items/item-image";
 import { ApiRequestError, categoriesApi } from "@/lib/api";
 import { categoryInputSchema, type ItemCategory } from "@/shared/categories";
+import {
+  DEFAULT_CATEGORY_MULTIPLIER_BP,
+  MAX_CATEGORY_MULTIPLIER_BP,
+  MIN_CATEGORY_MULTIPLIER_BP,
+} from "@/shared/game-constants";
 
-type FormState = { name: string; iconUrl: string };
+/** multiplier: as typed, e.g. "1.5" (stored as basis points). */
+type FormState = { name: string; iconUrl: string; multiplier: string };
 type FieldErrors = Partial<Record<keyof FormState, string>>;
+
+/** API field name → form field. */
+const FIELD_OF: Record<string, keyof FormState> = { valueMultiplierBp: "multiplier" };
 
 export function CategoryFormDialog({
   open,
@@ -51,7 +60,11 @@ function CategoryForm({
   category: ItemCategory | null;
   onSaved: (category: ItemCategory) => void;
 }) {
-  const [form, setForm] = useState<FormState>({ name: category?.name ?? "", iconUrl: category?.iconUrl ?? "" });
+  const [form, setForm] = useState<FormState>({
+    name: category?.name ?? "",
+    iconUrl: category?.iconUrl ?? "",
+    multiplier: String((category?.valueMultiplierBp ?? DEFAULT_CATEGORY_MULTIPLIER_BP) / 10_000),
+  });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -62,10 +75,18 @@ function CategoryForm({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const parsed = categoryInputSchema.safeParse({ name: form.name, iconUrl: form.iconUrl.trim() || null });
+    const multiplier = Number(form.multiplier.trim());
+    const parsed = categoryInputSchema.safeParse({
+      name: form.name,
+      iconUrl: form.iconUrl.trim() || null,
+      valueMultiplierBp: form.multiplier.trim() && Number.isFinite(multiplier) ? Math.round(multiplier * 10_000) : NaN,
+    });
     if (!parsed.success) {
       const next: FieldErrors = {};
-      for (const issue of parsed.error.issues) next[issue.path[0] as keyof FormState] ??= issue.message;
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0]);
+        next[FIELD_OF[key] ?? (key as keyof FormState)] ??= issue.message;
+      }
       setErrors(next);
       return;
     }
@@ -79,7 +100,11 @@ function CategoryForm({
       onSaved(saved);
     } catch (err) {
       if (err instanceof ApiRequestError) {
-        if (err.fields) setErrors(err.fields as FieldErrors);
+        if (err.fields) {
+          const next: FieldErrors = {};
+          for (const [key, message] of Object.entries(err.fields)) next[FIELD_OF[key] ?? (key as keyof FormState)] = message;
+          setErrors(next);
+        }
         else if (err.status === 409) setErrors({ name: err.message });
       }
       toast.error(err instanceof Error ? err.message : "Could not save the category");
@@ -107,6 +132,26 @@ function CategoryForm({
           autoFocus
         />
         {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="category-multiplier">Value multiplier</Label>
+        <Input
+          id="category-multiplier"
+          inputMode="decimal"
+          value={form.multiplier}
+          onChange={(e) => set("multiplier", e.target.value)}
+          aria-invalid={!!errors.multiplier}
+          className="w-32"
+        />
+        {errors.multiplier ? (
+          <p className="text-xs text-destructive">{errors.multiplier}</p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Items in this category are worth their rarity value × this, e.g. 1.5 = +50%, 0.6 = −40%. Between{" "}
+            {MIN_CATEGORY_MULTIPLIER_BP / 10_000} and {MAX_CATEGORY_MULTIPLIER_BP / 10_000}. Players see it.
+          </p>
+        )}
       </div>
 
       <ImageUrlField

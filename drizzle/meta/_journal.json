@@ -43,6 +43,13 @@
       "when": 1796803870809,
       "tag": "0005_box_loss_share",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796816250602,
+      "tag": "0006_category_multiplier",
+      "breakpoints": true
     }
   ]
 }

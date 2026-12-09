@@ -15,7 +15,12 @@ function selectItems() {
       name: itemDefinitions.name,
       categoryId: itemDefinitions.categoryId,
       imageUrl: itemDefinitions.imageUrl,
-      category: { id: itemCategories.id, name: itemCategories.name, iconUrl: itemCategories.iconUrl },
+      category: {
+        id: itemCategories.id,
+        name: itemCategories.name,
+        iconUrl: itemCategories.iconUrl,
+        valueMultiplierBp: itemCategories.valueMultiplierBp,
+      },
     })
     .from(itemDefinitions)
     .innerJoin(itemCategories, eq(itemCategories.id, itemDefinitions.categoryId));

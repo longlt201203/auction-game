@@ -12,7 +12,15 @@ export function useBoxEstimate(view: GameView | null): BoxEstimate | null {
   const knownClues = view?.knownClues;
   const valueModel = view?.valueModel;
   return useMemo(
-    () => (knownClues && valueModel ? estimateBoxValue(knownClues, valueModel.valueRanges, valueModel.prior) : null),
+    () =>
+      knownClues && valueModel
+        ? estimateBoxValue(
+            knownClues,
+            valueModel.valueRanges,
+            valueModel.catalog.map((c) => ({ name: c.name, multiplierBp: c.valueMultiplierBp })),
+            valueModel.prior,
+          )
+        : null,
     [knownClues, valueModel],
   );
 }

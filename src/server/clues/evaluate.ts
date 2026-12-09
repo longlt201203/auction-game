@@ -250,7 +250,8 @@ const EVALUATORS: { [K in ClueKind]: Evaluator<K> } = {
     const first = totals.get(top[0])!;
     return {
       variant: top.length > 1 ? "tie" : "single",
-      values: { category: top.join(", "), count: first.count, value: first.value },
+      // count and value are the first tied category's; `by` is for the value estimate, not a placeholder.
+      values: { category: top.join(", "), count: first.count, value: first.value, by },
     };
   },
 

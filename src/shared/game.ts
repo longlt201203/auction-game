@@ -111,10 +111,22 @@ export interface GameView {
 }
 
 /**
- * What a player's value estimate (src/shared/estimate.ts) works from besides their clues: the value range per
- * rarity the box was generated with, and typical-box ranges simulated from the same settings.
+ * Public settings the game's box was generated with, snapshotted at game start: the value range per rarity, the
+ * catalog (categories with their value multipliers and items), and typical-box ranges simulated from the same
+ * settings. The players' value estimate (src/shared/estimate.ts) and reference cards work from these.
  */
 export interface BoxValueModel {
   valueRanges: RarityValueRanges;
+  /** Categories box generation could draw from (those with items), highest multiplier first. */
+  catalog: CatalogCategory[];
   prior: EstimatePrior;
+}
+
+export interface CatalogCategory {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  /** 10000 = ×1. */
+  valueMultiplierBp: number;
+  items: { id: string; name: string; imageUrl: string | null }[];
 }

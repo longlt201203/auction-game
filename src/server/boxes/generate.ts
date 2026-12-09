@@ -6,7 +6,7 @@
 //      - rarity: weighted by the rarity rates;
 //      - category: uniform among categories that have catalog items; item: uniform within that category;
 //      - size: width and height each uniform in [ITEM_SIZE_MIN, ITEM_SIZE_MAX];
-//      - value: uniform integer in the rarity's value range.
+//      - value: uniform integer in the rarity's value range, times the category's value multiplier.
 //   3. Put it at a uniformly random free position. A size that fits nowhere counts as a failure;
 //      stop at the target fill or after too many consecutive failures.
 //   4. Cash, if any: ratio uniform in [1%, 40%] of the total item value.
@@ -19,6 +19,7 @@ import {
   ITEM_SIZE_MIN,
   MAX_CASH_RATIO_BP,
   MIN_CASH_RATIO_BP,
+  applyCategoryMultiplier,
   computeCashValue,
   type ItemRarity,
 } from "@/shared/game-constants";
@@ -108,7 +109,7 @@ export function generateBox({ catalog, rates, valueRanges, seed = randomSeed() }
     const width = randInt(rng, ITEM_SIZE_MIN, ITEM_SIZE_MAX);
     const height = randInt(rng, ITEM_SIZE_MIN, ITEM_SIZE_MAX);
     const range = valueRanges[rarity];
-    const value = randInt(rng, range.min, range.max);
+    const value = applyCategoryMultiplier(randInt(rng, range.min, range.max), def.category.valueMultiplierBp);
 
     const positions: [number, number][] = [];
     for (let y = 0; y + height <= BOX_HEIGHT; y++) {
