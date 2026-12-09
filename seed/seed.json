@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "name": "Electronics",
+      "iconUrl": null,
+      "valueMultiplierBp": 12000
+    },
+    {
+      "name": "Food",
+      "iconUrl": null,
+      "valueMultiplierBp": 6000
+    },
+    {
+      "name": "Household Goods",
+      "iconUrl": null,
+      "valueMultiplierBp": 9000
+    },
+    {
+      "name": "Jewelry",
+      "iconUrl": null,
+      "valueMultiplierBp": 15000
+    }
+  ],
+  "items": [
+    {
+      "name": "4K Television",
+      "category": "Electronics",
+      "imageUrl": "https://tse3.mm.bing.net/th/id/OIP.psNaOX1JwhkHxtorEVZscAHaEk?r=0&rs=1&pid=ImgDetMain&o=7&rm=3"
+    },
+    {
+      "name": "Gaming Console",
+      "category": "Electronics",
+      "imageUrl": null
+    },
+    {
+      "name": "Laptop",
+      "category": "Electronics",
+      "imageUrl": null
+    },
+    {
+      "name": "Prototype Quantum Chip",
+      "category": "Electronics",
+      "imageUrl": null
+    },
+    {
+      "name": "Smartphone",
+      "category": "Electronics",
+      "imageUrl": null
+    },
+    {
+      "name": "USB Flash Drive",
+      "category": "Electronics",
+      "imageUrl": null
+    },
+    {
+      "name": "Wireless Earbuds",
+      "category": "Electronics",
+      "imageUrl": null
+    },
+    {
+      "name": "Aged Cheddar Wheel",
+      "category": "Food",
+      "imageUrl": null
+    },
+    {
+      "name": "Canned Beans",
+      "category": "Food",
+      "imageUrl": null
+    },
+    {
+      "name": "Instant Noodle Crate",
+      "category": "Food",
+      "imageUrl": null
+    },
+    {
+      "name": "Olive Oil Tin",
+      "category": "Food",
+      "imageUrl": null
+    },
+    {
+      "name": "Premium Tea Chest",
+      "category": "Food",
+      "imageUrl": null
+    },
+    {
+      "name": "Vintage Red Wine",
+      "category": "Food",
+      "imageUrl": null
+    },
+    {
+      "name": "Wagyu Beef Box",
+      "category": "Food",
+      "imageUrl": null
+    },
+    {
+      "name": "White Truffle Case",
+      "category": "Food",
+      "imageUrl": null
+    },
+    {
+      "name": "Antique Clock",
+      "category": "Household Goods",
+      "imageUrl": null
+    },
+    {
+      "name": "Cast Iron Skillet",
+      "category": "Household Goods",
+      "imageUrl": null
+    },
+    {
+      "name": "Ceramic Mug Set",
+      "category": "Household Goods",
+      "imageUrl": null
+    },
+    {
+      "name": "Persian Carpet",
+      "category": "Household Goods",
+      "imageUrl": null
+    },
+    {
+      "name": "Porcelain Vase",
+      "category": "Household Goods",
+      "imageUrl": null
+    },
+    {
+      "name": "Toolbox",
+      "category": "Household Goods",
+      "imageUrl": null
+    },
+    {
+      "name": "Wool Rug",
+      "category": "Household Goods",
+      "imageUrl": null
+    },
+    {
+      "name": "Diamond Tiara",
+      "category": "Jewelry",
+      "imageUrl": null
+    },
+    {
+      "name": "Gold Chain",
+      "category": "Jewelry",
+      "imageUrl": null
+    },
+    {
+      "name": "Jade Bracelet",
+      "category": "Jewelry",
+      "imageUrl": null
+    },
+    {
+      "name": "Pearl Earrings",
+      "category": "Jewelry",
+      "imageUrl": null
+    },
+    {
+      "name": "Sapphire Necklace",
+      "category": "Jewelry",
+      "imageUrl": null
+    },
+    {
+      "name": "Silver Ring",
+      "category": "Jewelry",
+      "imageUrl": null
+    }
+  ],
+  "rarityRates": {
+    "C": 3500,
+    "B": 3000,
+    "A": 2000,
+    "S": 1000,
+    "Z": 500
+  },
+  "rarityValueRanges": null
+}

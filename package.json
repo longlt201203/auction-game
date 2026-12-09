@@ -12,6 +12,7 @@
     "db:migrate": "bun src/server/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "db:seed": "bun src/server/db/seed.ts",
+    "db:export-seed": "bun src/server/db/export-seed.ts",
     "clues:check": "bun src/server/clues/check.ts"
   },
   "dependencies": {

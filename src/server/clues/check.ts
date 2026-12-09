@@ -43,7 +43,7 @@ if (definitions.length < largestDraw) {
 }
 
 // A stand-in catalog with the seeded category names (category_count params refer to names).
-// Multipliers as seeded (src/server/db/seed.ts), so the estimate check covers them.
+// Multipliers as in the admin seed (seed/seed.json), so the estimate check covers them.
 const categories = (
   [
     ["Food", 6_000],

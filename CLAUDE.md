@@ -24,7 +24,8 @@ bun run typecheck  # next typegen && tsc --noEmit (typegen gives the global Layo
 bun run db:generate -- --name <change>  # after editing src/server/db/schema.ts; commit drizzle/ output
 bun run db:migrate # apply migrations to data/auction-game.db (the server also does this, but only on startup)
 bun run db:studio  # browse the DB with Drizzle Studio
-bun run db:seed    # insert sample categories and items (src/server/db/seed.ts); skips names that already exist
+bun run db:seed    # load the admin seed (seed/) into the DB: for a new machine; only adds, skips names that exist
+bun run db:export-seed  # write the DB's admin data (categories, items, rarity rates/ranges, uploaded images) to seed/
 bun run clues:check  # validate src/config/clues.json, regenerate clues.schema.json, try every clue on generated boxes
 ```
 
@@ -74,7 +75,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - `/admin/rarity-rates`: drop rate per rarity.
   - `/admin/rarity-values`: min and max value per rarity.
   - `/admin/boxes`: box generator preview.
-- **Categories are data, not an enum:** they live in `item_categories` (API `src/server/categories.ts`, `/api/categories`), and items reference them by `category_id`. Item responses embed `category: { id, name, iconUrl, valueMultiplierBp }`, and so does `PlacedItem`. A category's value multiplier (basis points, ×0.1–×5, `applyCategoryMultiplier` in `game-constants.ts`) scales its items' values and is public to players. `bun run db:seed` creates the sample categories by name, then the items.
+- **Categories are data, not an enum:** they live in `item_categories` (API `src/server/categories.ts`, `/api/categories`), and items reference them by `category_id`. Item responses embed `category: { id, name, iconUrl, valueMultiplierBp }`, and so does `PlacedItem`. A category's value multiplier (basis points, ×0.1–×5, `applyCategoryMultiplier` in `game-constants.ts`) scales its items' values and is public to players. `bun run db:seed` creates the seed's categories by name, then the items.
 - **Items vs placements (business rule):** a catalog item (`item_definitions`) is only a name, category and image. Rarity, size and value belong to a placement (`PlacedItem` and `box_items`) and are generated during box generation. Don't add them back to the catalog.
 - **Box generation:** `src/server/boxes/generate.ts` is a pure, seedable function; the same seed, catalog, rates and value ranges always give the same box.
   - **Drawing a placement:**
@@ -86,6 +87,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - **Stopping:** at a random target fill, or after too many draws that fit nowhere.
   - **Tuning:** fill and cash odds are in `BOX_GENERATION` in `src/shared/game-constants.ts`; they are placeholders.
   - **Service:** `src/server/boxes/service.ts` exposes `previewBox()` (unsaved, used by `POST /api/boxes/preview`) and `createBoxForGame()`, which saves the box and is meant for gameplay.
+- **Admin seed (`seed/`, committed):** `seed/seed.json` (format: `seedFileSchema` in `src/server/db/seed-file.ts`) holds categories, items by category name, and the saved rarity rates and value ranges (null = defaults). `seed/uploads/` holds the uploaded images they use; external image URLs stay URLs. `db:export-seed` replaces it from the current database, and `db:seed` loads it. Loading never overwrites: existing names are skipped, and rates and ranges load only into empty tables. Nothing runs it automatically. After changing admin data that should ship, export and commit `seed/`.
 - **Item images and category icons:** `item_definitions.image_url` and `item_categories.icon_url` each hold either an uploaded file (`/api/uploads/<uuid>.<ext>`) or an external http(s) URL.
   - **Uploads:** `POST /api/uploads` (multipart, field `file`) stores the file in `UPLOAD_DIR` (default `data/uploads`, gitignored) and returns `{ url }`. The format is detected from the file's bytes; PNG, JPEG, WebP, GIF and AVIF are accepted, up to 5 MB, and SVG never is. `GET /api/uploads/[name]` serves the file with an immutable cache header.
   - **Form field:** `ImageUrlField` (`src/components/images/image-url-field.tsx`) is the shared upload-or-link input.

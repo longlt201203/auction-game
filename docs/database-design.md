@@ -70,4 +70,4 @@ These are undecided in the concept doc. The schema has room for each of them wit
   - **Final balances:** they are the score; `game_players.balance` holds each player's final money.
   - **Live games:** games run in server memory. On startup, games left in `lobby` or `in_progress` are marked `abandoned`.
 - **Starting balance and other balancing parameters:** the starting balance (100,000) is written as an `initial_balance` transaction when the game starts. Clue prices are set per clue in `src/config/clues.json`.
-- **Balancing.** `bun run db:seed` loads 28 sample catalog items. The default rarity rates, value ranges and size distribution are placeholders, not balanced numbers.
+- **Balancing.** `bun run db:seed` loads the admin seed in `seed/` (exported with `bun run db:export-seed`), currently 28 catalog items. The default rarity rates, value ranges and size distribution are placeholders, not balanced numbers.
