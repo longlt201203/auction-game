@@ -22,6 +22,7 @@ import {
   BOX_LOSS_SHARE_BP,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  BOX_LIVE_BID_LIMIT,
   MIN_RAISE,
   PERSONAL_PURCHASE_LIMIT,
 } from "@/shared/game-constants";
@@ -479,7 +480,9 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
   const { t, n } = useI18n();
   const passed = stage.passedIds.includes(view.you.id);
   const canAfford = view.you.balance >= stage.minNextBid;
-  const canBid = !isLeader && !passed && canAfford;
+  const bidsLeft = stage.bidsLeft?.[view.you.id] ?? null;
+  const outOfBids = bidsLeft === 0;
+  const canBid = !isLeader && !passed && canAfford && !outOfBids;
   const quick = [stage.minNextBid, stage.minNextBid + 4 * step, stage.minNextBid + 9 * step].filter(
     (a) => a <= view.you.balance,
   );
@@ -507,6 +510,14 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
             {stage.leaderId ? nameOf(view, stage.leaderId, t) : t.auction.noBids}
           </div>
         </div>
+        {bidsLeft !== null && (
+          <div>
+            <div className="text-xs text-muted-foreground">{t.auction.yourBidsLeft}</div>
+            <div className={cn("text-lg font-semibold tabular-nums", bidsLeft <= 1 && "text-amber-400", outOfBids && "text-red-400")}>
+              {bidsLeft} / {BOX_LIVE_BID_LIMIT}
+            </div>
+          </div>
+        )}
       </div>
 
       {isLeader ? (
@@ -515,6 +526,8 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
         </MotionIn>
       ) : passed ? (
         <p className="text-sm text-muted-foreground">{t.auction.youDroppedOut}</p>
+      ) : outOfBids ? (
+        <p className="text-sm text-muted-foreground">{t.auction.outOfBids(BOX_LIVE_BID_LIMIT)}</p>
       ) : !canAfford ? (
         <p className="text-sm text-muted-foreground">{t.auction.cantAfford(n(stage.minNextBid))}</p>
       ) : (
@@ -570,10 +583,17 @@ function SealedBidsTable({ view, stage, highlight }: { view: GameView; stage: Au
             <TableRow key={b.playerId}>
               <TableCell>
                 {nameOf(view, b.playerId, t)}
-                {stage.passedIds.includes(b.playerId) && (
+                {stage.passedIds.includes(b.playerId) ? (
                   <Badge variant="outline" className="ml-2">
                     {t.auction.droppedOut}
                   </Badge>
+                ) : (
+                  stage.step === "live" &&
+                  stage.bidsLeft && (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      {t.auction.bidsLeft(stage.bidsLeft[b.playerId] ?? 0)}
+                    </span>
+                  )
                 )}
               </TableCell>
               <TableCell className="text-right">

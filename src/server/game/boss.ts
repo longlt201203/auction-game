@@ -74,6 +74,13 @@ export function chooseBossAction(
   // jump while there is room under our ceiling to make the next raise more expensive.
   const aggressive = rivalOpen >= cap * 0.55 || stage.price - rivalOpen >= increment * 3;
   const canPressure = stage.lot.kind === "box" && stage.leaderId && stage.minNextBid + increment * 2 <= cap * 0.75;
-  const amount = stage.minNextBid + (canPressure && !aggressive ? increment * 2 : 0);
+  let amount = stage.minNextBid + (canPressure && !aggressive ? increment * 2 : 0);
+  // With a limited number of live bids, don't waste them on minimum raises: split the room up to our
+  // ceiling over the bids left, so the last one goes to the ceiling.
+  const bidsLeft = stage.bidsLeft?.[you.id];
+  if (bidsLeft) {
+    const share = Math.floor((cap - stage.minNextBid) / bidsLeft / increment) * increment;
+    amount = Math.min(cap, Math.max(amount, stage.minNextBid + share));
+  }
   return { type: "raise", amount };
 }

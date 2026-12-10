@@ -55,7 +55,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
 - **Socket handlers (`src/server/socket.ts`):** they validate input and call `GameRoom` methods. After every change, each socket in the room gets its own `GameView` (`src/shared/game.ts`) from `room.viewFor(playerId)`. Views are personalized: never put another player's clue answers, or sealed bids before the reveal, into a view.
 - **Identity:** a random player id plus name in `localStorage` (`src/lib/player-identity.ts`). Rejoining with the same id returns the player to their seat, so reconnects and refreshes work mid-game.
 - **Rule constants:** these are in `game-constants.ts`:
-  - timings and raise steps (`GAME_TIMINGS`, `MIN_RAISE`);
+  - timings and raise steps (`GAME_TIMINGS`, `MIN_RAISE`), and the live bids per player in the box auction (`BOX_LIVE_BID_LIMIT`, sealed bid not counted);
   - player limits and the starting balance (`MIN_PLAYERS`, `MAX_PLAYERS`, `STARTING_BALANCE`);
   - the purchase limit per round, clues and buffs together (`PERSONAL_PURCHASE_LIMIT`), and the buff offers per player (`BUFF_OFFER_COUNT`);
   - the share of a box loss that goes to the other players (`BOX_LOSS_SHARE_BP`);

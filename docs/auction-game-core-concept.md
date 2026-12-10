@@ -213,7 +213,7 @@ The clue auction in each round and the final mystery box auction work the same w
 
 1. **Sealed bids:** every player secretly submits an opening bid, or passes (bids 0). A bid can be changed until the step ends.
 2. **Reveal:** all sealed bids are shown to everyone.
-3. **Live auction:** it opens at the highest sealed bid, with that player leading. Ties go to whoever bid first. Players raise by at least 100 (clue) or 1,000 (box), and every raise resets the countdown. A player can drop out, and can't bid again after dropping out.
+3. **Live auction:** it opens at the highest sealed bid, with that player leading. Ties go to whoever bid first. Players raise by at least 100 (clue) or 1,000 (box), and every raise resets the countdown. A player can drop out, and can't bid again after dropping out. In the final (box) auction each player may bid at most 3 times in the live step (`BOX_LIVE_BID_LIMIT`); the sealed opening bid doesn't count. A player out of bids can't raise again, so they count as done for the early finish. Clue auctions have no limit.
 4. **Result:** when the countdown ends, the leader wins and pays their last bid. If nobody bid, the lot goes unsold.
 
 Nobody can bid more than the money they have.

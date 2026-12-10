@@ -31,6 +31,7 @@ import {
   GAME_TIMINGS,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  BOX_LIVE_BID_LIMIT,
   MIN_RAISE,
   PERSONAL_PURCHASE_LIMIT,
   STARTING_BALANCE,
@@ -123,6 +124,8 @@ interface AuctionState {
   price: number;
   leaderId: string | null;
   passed: Set<string>;
+  /** Live bids placed per player id (limited to BOX_LIVE_BID_LIMIT in the box auction). */
+  liveBids: Map<string, number>;
   result: { winnerId: string | null; amount: number } | null;
 }
 
@@ -541,6 +544,7 @@ export class GameRoom {
       price: 0,
       leaderId: null,
       passed: new Set(),
+      liveBids: new Map(),
       result: null,
     };
     this.schedule(kind === "clue" ? GAME_TIMINGS.clueSealedBidMs : GAME_TIMINGS.boxSealedBidMs, () => this.revealBids());
@@ -871,8 +875,18 @@ export class GameRoom {
     return a.leaderId ? a.price + MIN_RAISE[a.kind] : MIN_RAISE[a.kind];
   }
 
+  /** Live bids the player has left, or null when the auction has no limit (clue auctions). */
+  private bidsLeft(a: AuctionState, playerId: string): number | null {
+    return a.kind === "box" ? Math.max(0, BOX_LIVE_BID_LIMIT - (a.liveBids.get(playerId) ?? 0)) : null;
+  }
+
   private canRaise(a: AuctionState, p: RoomPlayer): boolean {
-    return a.leaderId !== p.id && !a.passed.has(p.id) && p.balance >= this.minNextBid(a);
+    return (
+      a.leaderId !== p.id &&
+      !a.passed.has(p.id) &&
+      p.balance >= this.minNextBid(a) &&
+      this.bidsLeft(a, p.id) !== 0
+    );
   }
 
   raise(playerId: string, amount: number) {
@@ -881,11 +895,13 @@ export class GameRoom {
     if (a.step !== "live") throw new GameError("live_not_running");
     if (a.leaderId === playerId) throw new GameError("already_leader");
     if (a.passed.has(playerId)) throw new GameError("dropped_out");
+    if (this.bidsLeft(a, playerId) === 0) throw new GameError("no_bids_left", { limit: BOX_LIVE_BID_LIMIT });
     const min = this.minNextBid(a);
     if (!Number.isInteger(amount) || amount < min) throw new GameError("bid_too_low", { min });
     if (amount > p.balance) throw new GameError("bid_over_balance");
     a.price = amount;
     a.leaderId = playerId;
+    a.liveBids.set(playerId, (a.liveBids.get(playerId) ?? 0) + 1);
     db.insertBids(a.auctionId, [{ gamePlayerId: p.gamePlayerId!, amount }]);
     this.scheduleLiveCountdown();
     this.checkEarlyFinish();
@@ -960,6 +976,10 @@ export class GameRoom {
           leaderId: s.leaderId,
           minNextBid: this.minNextBid(s),
           passedIds: [...s.passed],
+          bidsLeft:
+            s.kind === "box"
+              ? Object.fromEntries(this.seated().map((p) => [p.id, this.bidsLeft(s, p.id)!]))
+              : null,
           result: s.result,
         };
       case "finished": {

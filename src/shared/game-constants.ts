@@ -150,6 +150,12 @@ export const GAME_TIMINGS = {
 export const MIN_RAISE = { clue: 100, box: 1_000 } as const;
 
 /**
+ * Bids each player may place in the final (box) auction's live step; the sealed opening bid doesn't count.
+ * Clue auctions have no limit.
+ */
+export const BOX_LIVE_BID_LIMIT = 3;
+
+/**
  * Purchases a player may make in each personal purchase phase: clues and buffs together (one clue or one buff
  * with the default of 1), out of their CLUE_DRAW_COUNTS.personal_purchase clue offers and BUFF_OFFER_COUNT buff offers.
  */

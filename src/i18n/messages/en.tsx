@@ -16,6 +16,8 @@ export interface RuleParams {
   boxSize: { width: number; height: number } | null;
   minRaiseClue: string;
   minRaiseBox: string;
+  /** Live bids per player in the box auction (the sealed bid doesn't count). */
+  boxBidLimit: number;
   lossShare: string;
   /** Seconds. */
   purchaseSec: number;
@@ -166,6 +168,9 @@ export const en = {
     noBids: "No bids yet",
     youLead: "You're the highest bidder.",
     youDroppedOut: "You dropped out of this auction.",
+    yourBidsLeft: "Your bids left",
+    bidsLeft: (left: number) => (left === 0 ? "no bids left" : `${left} ${left === 1 ? "bid" : "bids"} left`),
+    outOfBids: (limit: number) => `You have used all ${limit} of your bids. Wait for the result.`,
     cantAfford: (amount: string) => `You can't afford the next bid (${amount}).`,
     bid: (amount: string) => `Bid ${amount}`,
     dropOut: "Drop out",
@@ -364,7 +369,10 @@ export const en = {
       },
       {
         title: "The final box auction",
-        points: [`The winner gets the box's value. If they overpaid, ${p.lossShare} of the loss goes to the other players.`],
+        points: [
+          `In the live step, each player can bid at most ${p.boxBidLimit} times (the sealed bid doesn't count).`,
+          `The winner gets the box's value. If they overpaid, ${p.lossShare} of the loss goes to the other players.`,
+        ],
       },
       {
         title: "What you can see",

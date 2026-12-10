@@ -25,6 +25,7 @@ export interface GameErrorParams {
   live_not_running: Record<string, never>;
   already_leader: Record<string, never>;
   dropped_out: Record<string, never>;
+  no_bids_left: { limit: number };
   bid_too_low: { min: number };
   leader_cannot_drop: Record<string, never>;
   final_already_called: Record<string, never>;
@@ -70,6 +71,7 @@ const MESSAGES: Record<Locale, ErrorMessages> = {
     live_not_running: () => "The live auction isn't running",
     already_leader: () => "You are already the highest bidder",
     dropped_out: () => "You dropped out of this auction",
+    no_bids_left: ({ limit }) => `You have used all ${limit} of your bids in this auction`,
     bid_too_low: ({ min }, n) => `Bid at least ${n(min)}`,
     leader_cannot_drop: () => "The highest bidder can't drop out",
     final_already_called: () => "The final auction has already been called",
@@ -111,6 +113,7 @@ const MESSAGES: Record<Locale, ErrorMessages> = {
     live_not_running: () => "Phiên đấu giá trực tiếp không diễn ra",
     already_leader: () => "Bạn đang là người trả giá cao nhất",
     dropped_out: () => "Bạn đã rút khỏi phiên đấu giá này",
+    no_bids_left: ({ limit }) => `Bạn đã dùng hết ${limit} lượt trả giá trong phiên này`,
     bid_too_low: ({ min }, n) => `Hãy đặt ít nhất ${n(min)}`,
     leader_cannot_drop: () => "Người trả giá cao nhất không thể rút lui",
     final_already_called: () => "Đã có người tranh đấu giá rồi",

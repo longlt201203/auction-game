@@ -124,6 +124,9 @@ export const vi: Messages = {
     noBids: "Chưa có ai trả giá",
     youLead: "Bạn đang trả giá cao nhất.",
     youDroppedOut: "Bạn đã rút khỏi phiên đấu giá này.",
+    yourBidsLeft: "Lượt trả giá còn lại",
+    bidsLeft: (left: number) => (left === 0 ? "hết lượt" : `còn ${left} lượt`),
+    outOfBids: (limit: number) => `Bạn đã dùng hết ${limit} lượt trả giá. Hãy chờ kết quả.`,
     cantAfford: (amount) => `Bạn không đủ tiền cho mức giá tiếp theo (${amount}).`,
     bid: (amount) => `Trả ${amount}`,
     dropOut: "Rút lui",
@@ -321,7 +324,10 @@ export const vi: Messages = {
       },
       {
         title: "Đấu giá hộp chung kết",
-        points: [`Người thắng nhận giá trị hộp. Nếu trả quá cao, ${p.lossShare} khoản lỗ được chia cho những người chơi khác.`],
+        points: [
+          `Ở vòng đấu giá trực tiếp, mỗi người chỉ được trả giá tối đa ${p.boxBidLimit} lần (không tính giá kín).`,
+          `Người thắng nhận giá trị hộp. Nếu trả quá cao, ${p.lossShare} khoản lỗ được chia cho những người chơi khác.`,
+        ],
       },
       {
         title: "Những gì bạn thấy",
