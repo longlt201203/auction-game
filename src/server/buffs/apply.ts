@@ -103,16 +103,34 @@ export interface AppliedBuffs {
   bonus: number;
 }
 
+export interface ApplyBuffsOptions {
+  /** Items to start from (e.g. already changed by another player's buffs); default: the box's own. */
+  items?: readonly PlacedItem[];
+  /** Only these items can be picked (e.g. the halves the buyer won); default: every item. */
+  eligible?: (item: PlacedItem, index: number) => boolean;
+}
+
 /**
  * Applies buffs to a box in order (later buffs see earlier ones' changes, e.g. an upgraded item can then be the
- * most valuable). Only items change; the box's cash stays as it was.
+ * most valuable). Only items change; the box's cash stays as it was. Effects and `items` use the box's item
+ * indices. A result's `bonus` is the items' value gain; what gets paid for it depends on the sale (room.ts).
  */
-export function applyBuffs(box: GeneratedBox, buffs: BuffContent[], ranges: RarityValueRanges, rng: Rng): AppliedBuffs {
-  const items = box.items.map((i) => ({ ...i }));
+export function applyBuffs(
+  box: GeneratedBox,
+  buffs: BuffContent[],
+  ranges: RarityValueRanges,
+  rng: Rng,
+  { items: start = box.items, eligible }: ApplyBuffsOptions = {},
+): AppliedBuffs {
+  const items = start.map((i) => ({ ...i }));
+  // The pool is fixed up front: a buff never moves an item, so the same items stay eligible.
+  const pool = items.map((_, i) => i).filter((i) => !eligible || eligible(items[i], i));
   const results = buffs.map((buff): BuffResult => {
     const apply = KINDS[buff.kind] as Apply<BuffKind>;
-    const effects: BuffEffect[] = apply(buff.params as BuffParams<BuffKind>, items, ranges, rng).map(
-      ({ index, rarity, value }) => {
+    const sub = pool.map((i) => items[i]);
+    const effects: BuffEffect[] = apply(buff.params as BuffParams<BuffKind>, sub, ranges, rng).map(
+      ({ index: subIndex, rarity, value }) => {
+        const index = pool[subIndex];
         const before = { rarity: items[index].rarity, value: items[index].value };
         items[index] = { ...items[index], rarity, value };
         return { itemIndex: index, before, after: { rarity, value } };

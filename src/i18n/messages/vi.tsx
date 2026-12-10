@@ -1,6 +1,23 @@
 // Vietnamese UI text for the game screens: the same keys as en.tsx.
 import type { ReactNode } from "react";
 import type { Messages } from "./en";
+import type { BoxPart } from "@/shared/game-constants";
+
+/** Các phần hộp được bán ở vòng chung kết (mục 7.9): làm nhãn, và trong câu. */
+const PART_NAMES: Record<BoxPart, string> = {
+  whole: "Cả hộp",
+  top: "Nửa trên",
+  bottom: "Nửa dưới",
+  left: "Nửa trái",
+  right: "Nửa phải",
+};
+const PART_LOWER: Record<BoxPart, string> = {
+  whole: "cả hộp",
+  top: "nửa trên",
+  bottom: "nửa dưới",
+  left: "nửa trái",
+  right: "nửa phải",
+};
 
 export const vi: Messages = {
   common: {
@@ -11,6 +28,12 @@ export const vi: Messages = {
     nobody: "Không ai",
     you: "Bạn",
     unknownPlayer: "Người chơi không rõ",
+  },
+  sound: {
+    label: "Âm thanh",
+    effects: "Hiệu ứng âm thanh",
+    hint: "Trả giá, đồng hồ đếm ngược và lúc mở hộp.",
+    volume: "Âm lượng",
   },
   theme: {
     label: "Giao diện",
@@ -121,6 +144,17 @@ export const vi: Messages = {
     boxTitle: "Vòng chung kết: đấu giá hộp bí ẩn",
     clueLabel: "Đang đấu giá",
     boxDescription: "Người thắng nhận tổng giá trị của hộp.",
+    boxPartTitle: (part, index, count) => `Vòng chung kết: ${PART_LOWER[part]} (${index}/${count})`,
+    boxPartDescription: (part) =>
+      `Thắng ${PART_LOWER[part]} và một nửa tiền mặt. Vật phẩm bị cắt mất giá. Trả tiền khi mở hộp.`,
+    estimateWholeBox: "Cho cả hộp.",
+    earlierSale: (p): ReactNode => (
+      <>
+        {PART_NAMES[p.part]}: {p.name} với giá {p.amount}.
+      </>
+    ),
+    earlierUnsold: (part) => `${PART_NAMES[part]}: không bán được.`,
+    nobodyBidPart: (part) => `Không ai đặt giá. ${PART_NAMES[part]} không được bán.`,
     result: (p): ReactNode => (
       <>
         {p.name} thắng với giá {p.amount}.
@@ -159,6 +193,14 @@ export const vi: Messages = {
     finalMoney: "Tiền cuối cùng",
     gainLoss: "Lãi / lỗ",
     boxBadge: "hộp",
+    partName: (part) => PART_NAMES[part],
+    partBadge: (part) => (part === "whole" ? "hộp" : PART_LOWER[part]),
+    saleWorth: (p): ReactNode => (
+      <>
+        {PART_NAMES[p.part]}, trị giá {p.worth}:
+      </>
+    ),
+    partUnsold: (part) => `${PART_NAMES[part]}: không ai mua.`,
     newGame: "Trò chơi mới",
     boxTitle: "Hộp bí ẩn",
     boxWorth: (p): ReactNode => (
@@ -185,7 +227,7 @@ export const vi: Messages = {
     buffApplying: (title) => `Buff: ${title}`,
     buffAdded: (amount): ReactNode => <>Thêm {amount}</>,
     buffNoTarget: "Không có vật phẩm nào để áp dụng",
-    buffWasted: "Không có tác dụng: không thắng hộp",
+    buffWasted: "Không có tác dụng: không thắng hộp hay nửa hộp nào",
     buffBonus: (p): ReactNode => (
       <>
         Buff của {p.name} đã thêm {p.amount}.
@@ -215,7 +257,8 @@ export const vi: Messages = {
   finalCall: {
     title: "Tranh đấu giá",
     button: "Tranh đấu giá",
-    description: (percent) => `Vào thẳng đấu giá hộp sau giai đoạn này. Phạt ${percent} giá trị hộp, trả khi mở hộp.`,
+    description: (percent) =>
+      `Vào thẳng đấu giá hộp sau giai đoạn này; khi đó cả hộp được bán một lần thay vì chia đôi. Phạt ${percent} giá trị hộp, trả khi mở hộp.`,
     notYet: (round) => `Có thể tranh đấu giá từ vòng ${round}.`,
     confirmTitle: "Tranh đấu giá ngay bây giờ?",
     confirmBody: (percent) => `Bạn sẽ trả ${percent} giá trị hộp khi mở hộp. Không thể hoàn tác.`,
@@ -340,7 +383,9 @@ export const vi: Messages = {
         title: "Đấu giá hộp chung kết",
         points: [
           `Ở vòng đấu giá trực tiếp, mỗi người chỉ được trả giá tối đa ${p.boxBidLimit} lần (không tính giá kín).`,
-          `Người thắng nhận giá trị hộp. Nếu trả quá cao, ${p.lossShare} khoản lỗ được chia cho những người chơi khác.`,
+          "Hộp được cắt làm đôi (ngang hoặc dọc, ngẫu nhiên) và từng nửa được đấu giá lần lượt. Nếu có người tranh đấu giá, cả hộp được bán một lần.",
+          "Vật phẩm bị đường cắt đi qua có giá trị = giá trị ÷ (rộng + cao) × số hàng hoặc cột của nó trong nửa đó. Tiền mặt chia đều.",
+          `Mỗi người thắng nhận giá trị nửa hộp của mình khi mở hộp, sau phiên đấu giá cuối. Nếu trả quá cao, ${p.lossShare} khoản lỗ được chia cho những người chơi khác.`,
         ],
       },
       {

@@ -7,6 +7,7 @@ import type { ClueKind, ClueMark, ClueValues } from "./clues";
 import type { Localized } from "./i18n";
 import type { EstimatePrior } from "./estimate";
 import type { BoxSize } from "./box-size";
+import type { BoxPart } from "./game-constants";
 import type { RarityValueRanges } from "./rarity-value-ranges";
 
 export interface PlayerSummary {
@@ -51,7 +52,17 @@ export interface ClueOffer {
   bought: boolean;
 }
 
-export type AuctionLot = { kind: "clue"; round: number; title: Localized } | { kind: "box" };
+export type AuctionLot =
+  | { kind: "clue"; round: number; title: Localized }
+  | {
+      kind: "box";
+      /** The whole box (after a final call) or the half being sold (section 7.9). */
+      part: BoxPart;
+      /** Every part sold in this final auction, in order: ["whole"] or the two halves. */
+      parts: BoxPart[];
+      /** Parts already sold, in order (their values stay hidden until the reveal). */
+      earlier: { part: BoxPart; winnerId: string | null; amount: number }[];
+    };
 
 export type AuctionStep = "sealed" | "reveal" | "live" | "result";
 
@@ -86,12 +97,16 @@ export interface Standing {
   clueCount: number;
 }
 
-export interface BoxResult {
+/** One box auction's outcome: the whole box, or one half (section 7.9). Settled at the reveal. */
+export interface BoxSale {
+  part: BoxPart;
   winnerId: string | null;
   amount: number;
-  /** When the winner lost money on the box: what each other player received from that loss (BOX_LOSS_SHARE_BP). */
+  /** What the part is worth without buffs: its items (cut items by the cut formula) plus its share of the cash. */
+  value: number;
+  /** When the winner lost money on the part: what each other player received from that loss (BOX_LOSS_SHARE_BP). */
   lossShare: { each: number; total: number } | null;
-  /** Extra value the winner's buffs added, paid to them at the reveal (0 without buffs or a winner). */
+  /** Extra value buffs added to this part, paid to its winner at the reveal (0 without buffs or a winner). */
   buffBonus: number;
 }
 
@@ -111,13 +126,17 @@ export type StageView =
   | {
       type: "finished";
       box: GeneratedBox;
-      boxResult: BoxResult;
+      /** One sale for the whole box, or two for the halves, in the order sold. */
+      boxSales: BoxSale[];
       /** Sorted by final balance, richest first. */
       standings: Standing[];
       winnerIds: string[];
       /** The final call and the penalty its caller paid at the reveal (included in their final money). */
       finalCall: (FinalCall & { amount: number }) | null;
-      /** Every buff bought in the game (secret until now), in purchase order. Only the box winner's applied. */
+      /**
+       * Every buff bought in the game (secret until now). Applied ones (box or half winners') come first, in the
+       * order they were applied; then the rest, by player and purchase order.
+       */
       buffs: RevealedBuff[];
     }
   | { type: "abandoned" };

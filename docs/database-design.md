@@ -44,7 +44,7 @@ erDiagram
 | `box_items` | An item placed on the box grid, with the rarity, size and value generated for that placement (the final value, category multiplier included). | Rarity is one of the known values; the footprint lies inside the largest allowed grid (24×24); the app keeps it inside its own box; each side is between 1 and 4; value ≥ 0. |
 | `clues` | A clue offered in a given round (1–4) and phase. | Phase is one of the 3 clue phases. |
 | `clue_grants` | Which game player knows which clue, and what they paid for it. | Primary key is (clue, game player); price ≥ 0. |
-| `auctions` | A clue auction (one per round) or the final box auction (one per game). | A clue auction must name a clue and a round; a box auction must name neither. Uniqueness is enforced per game and round. |
+| `auctions` | A clue auction (one per round) or a final box auction: the whole box, or one of its two halves (`part`, section 7.9 of the concept doc). | A clue auction must name a clue and a round; a box auction must name neither. One clue auction per game and round, one box auction per game and part. `part` is null for clue auctions and for box auctions recorded before halves (whole box); it has no CHECK, because adding one would rebuild the table. |
 | `bids` | Every bid placed in an auction. | Amount > 0. |
 | `transactions` | An append-only ledger of every balance change. | Reason is one of the known values. |
 | `buff_purchases` | A buff a game player bought in a personal purchase phase: the round, the buff as offered (`content`, JSON), the price paid, and at the reveal what it did (`result`, JSON; null for buffs whose buyer didn't win the box). Offers that weren't bought aren't stored. | Round between 1 and 4; price ≥ 0. |

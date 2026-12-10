@@ -6,6 +6,7 @@ import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } fro
 import {
   AUCTION_STATUSES,
   AUCTION_TYPES,
+  BOX_PARTS,
   CLUE_PHASES,
   CLUE_ROUNDS,
   GAME_PHASES,
@@ -355,6 +356,11 @@ export const auctions = sqliteTable(
     round: integer("round"),
     /** Lot being sold when type = 'clue'. */
     clueId: text("clue_id").references(() => clues.id, { onDelete: "cascade" }),
+    /**
+     * Box auctions: the whole box or the half sold (BOX_PARTS, section 7.9). Null for clue auctions, and for box
+     * auctions recorded before halves existed (they sold the whole box). No CHECK: adding one would rebuild the table.
+     */
+    part: text("part", { enum: BOX_PARTS }),
     status: text("status", { enum: AUCTION_STATUSES }).notNull().default("pending"),
     winnerGamePlayerId: text("winner_game_player_id").references(() => gamePlayers.id, { onDelete: "set null" }),
     winningAmount: integer("winning_amount"),
@@ -363,10 +369,10 @@ export const auctions = sqliteTable(
   },
   (t) => [
     index("auctions_game_idx").on(t.gameId),
-    // At most one box auction per game and one clue auction per round.
+    // At most one clue auction per round, and one box auction per part (whole, or each half).
     uniqueIndex("auctions_game_round_type_uq").on(t.gameId, t.type, t.round),
-    uniqueIndex("auctions_box_per_game_uq")
-      .on(t.gameId)
+    uniqueIndex("auctions_box_part_uq")
+      .on(t.gameId, t.part)
       .where(sql`${t.type} = 'box'`),
     check("auctions_type_ck", sql`${t.type} IN (${inList(AUCTION_TYPES)})`),
     check("auctions_status_ck", sql`${t.status} IN (${inList(AUCTION_STATUSES)})`),

@@ -92,7 +92,11 @@ export interface BuffEffect {
   after: { rarity: ItemRarity; value: number };
 }
 
-/** What a buff did at the reveal: the items it changed and the value it added (0 when nothing qualified). */
+/**
+ * What a buff did at the reveal: the items it changed and the money it added to the parts its changes landed in
+ * (0 when nothing qualified). A cut item counts at its share in each sold half (section 7.9), so that can be less
+ * than the items' value gain, and part of it can go to the other half's winner.
+ */
 export interface BuffResult {
   effects: BuffEffect[];
   bonus: number;
@@ -114,9 +118,9 @@ export interface OwnedBuff {
   pricePaid: number;
 }
 
-/** Every buff bought in the game, shown at the reveal. Only the box winner's buffs apply (`result`). */
+/** Every buff bought in the game, shown at the reveal. Only box winners' buffs apply (`result`). */
 export interface RevealedBuff extends OwnedBuff {
   playerId: string;
-  /** Null for buffs of players who didn't win the box. */
+  /** Null for buffs of players who didn't win the box or a half of it. */
   result: BuffResult | null;
 }

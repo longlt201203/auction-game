@@ -11,6 +11,7 @@ import { useSocket } from "@/hooks/use-socket";
 import { usePlayerIdentity } from "@/lib/player-identity";
 import { LanguageSwitcher, useI18n, type I18n } from "@/i18n";
 import { ThemePicker } from "@/components/theme/theme-picker";
+import { SoundToggle } from "@/components/sound/sound-toggle";
 import { ACK_TIMEOUT_MS, type GameClientSocket } from "@/lib/socket";
 import { cn } from "@/lib/utils";
 import { alarm, pop, useAnimateOnChange } from "@/lib/motion";
@@ -26,6 +27,9 @@ import { BoxIntelCard, type ClueFocus } from "./box-intel";
 import { RoomTools } from "./room-tools";
 import { FinishedBox, StagePanel } from "./stage-panels";
 import { FinalCallCard } from "./final-call";
+import { useGameSounds } from "./use-game-sounds";
+import type { BoxSplitView } from "@/components/boxes/split-overlay";
+import type { Messages } from "@/i18n/messages/en";
 
 /** Player actions; failures are shown as toasts. */
 export type GameActions = ReturnType<typeof makeActions>;
@@ -73,6 +77,7 @@ export function GameRoom({ code }: { code: string }) {
           <div className="flex items-start justify-between gap-2">
             <CardTitle>{t.room.joinTitle(code.toUpperCase())}</CardTitle>
             <div className="flex items-center gap-1.5">
+              <SoundToggle />
               <ThemePicker />
               <LanguageSwitcher />
             </div>
@@ -120,6 +125,7 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
   }, [socket, connected, code, playerId, name]);
 
   const secondsLeft = useSecondsLeft(state?.endsAt ?? null);
+  useGameSounds(state?.view ?? null, secondsLeft);
   const estimate = useBoxEstimate(state?.view ?? null);
   // The last seconds tick with a pulse and a shake.
   const timerRef = useAnimateOnChange<HTMLDivElement>(
@@ -163,7 +169,13 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
 
       <div className="order-3 flex min-w-0 flex-col gap-4 lg:order-none">
         {showIntel ? (
-          <BoxIntelCard clues={view.knownClues} focus={focus} estimate={estimate} valueModel={view.valueModel} />
+          <BoxIntelCard
+            clues={view.knownClues}
+            focus={focus}
+            estimate={estimate}
+            valueModel={view.valueModel}
+            split={auctionSplit(view, t)}
+          />
         ) : finished ? (
           // Results: the opened box takes the grid's place; standings go in the side column.
           <FinishedBox view={view} />
@@ -196,6 +208,19 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
       </aside>
     </div>
   );
+}
+
+/** The box being sold in halves (section 7.9): the cut, the half on sale, and who bought the earlier half. */
+function auctionSplit(view: GameView, t: Messages): BoxSplitView | undefined {
+  const { stage } = view;
+  if (stage.type !== "auction" || stage.lot.kind !== "box" || stage.lot.parts.length < 2) return undefined;
+  const { lot } = stage;
+  const labels: BoxSplitView["labels"] = { [lot.part]: t.results.partName(lot.part) };
+  for (const sale of lot.earlier) {
+    const name = sale.winnerId ? view.players.find((p) => p.id === sale.winnerId)?.name : null;
+    labels[sale.part] = `${t.results.partName(sale.part)} · ${name ?? "—"}`;
+  }
+  return { parts: lot.parts, active: lot.part, labels };
 }
 
 /** Room code, round, phase and the countdown, plus language and leave. */
@@ -231,6 +256,7 @@ function RoundCard({
               <WifiOffIcon /> {t.room.reconnecting}
             </Badge>
           )}
+          <SoundToggle />
           <ThemePicker />
           <LanguageSwitcher />
           {/* Leaving is explicit (not an unmount effect, which Strict Mode would fire on mount in dev). */}

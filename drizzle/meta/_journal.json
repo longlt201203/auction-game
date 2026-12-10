@@ -78,6 +78,13 @@
       "when": 1796875632220,
       "tag": "0010_buffs",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796889944285,
+      "tag": "0011_box_halves",
+      "breakpoints": true
     }
   ]
 }

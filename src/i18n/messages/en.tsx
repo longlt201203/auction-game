@@ -2,6 +2,23 @@
 // Entries are strings, or functions for text with numbers or embedded elements (amounts are passed in
 // already formatted, often as <Money> elements). Clue titles and answers are not here: see src/config/clues.json.
 import type { ReactNode } from "react";
+import type { BoxPart } from "@/shared/game-constants";
+
+/** Box parts sold in the final auction (section 7.9): as a label, and inside a sentence. */
+const PART_NAMES: Record<BoxPart, string> = {
+  whole: "Whole box",
+  top: "Top half",
+  bottom: "Bottom half",
+  left: "Left half",
+  right: "Right half",
+};
+const PART_LOWER: Record<BoxPart, string> = {
+  whole: "whole box",
+  top: "top half",
+  bottom: "bottom half",
+  left: "left half",
+  right: "right half",
+};
 
 /** Rule numbers the rules text is built from (see src/components/game/rules-card.tsx). Amounts come formatted. */
 export interface RuleParams {
@@ -52,6 +69,12 @@ export const en = {
     nobody: "Nobody",
     you: "You",
     unknownPlayer: "Unknown player",
+  },
+  sound: {
+    label: "Sound",
+    effects: "Sound effects",
+    hint: "Bids, timers and the box opening.",
+    volume: "Volume",
   },
   theme: {
     label: "Theme",
@@ -164,6 +187,17 @@ export const en = {
     boxTitle: "Final auction: the mystery box",
     clueLabel: "Up for auction",
     boxDescription: "The winner gets the box's total value.",
+    boxPartTitle: (part: BoxPart, index: number, count: number) => `Final auction: ${PART_LOWER[part]} (${index}/${count})`,
+    boxPartDescription: (part: BoxPart) =>
+      `Win the ${PART_LOWER[part]} and half the cash. Cut items are worth less. Paid when the box opens.`,
+    estimateWholeBox: "For the whole box.",
+    earlierSale: (p: { part: BoxPart; name: ReactNode; amount: ReactNode }): ReactNode => (
+      <>
+        {PART_NAMES[p.part]}: {p.name} for {p.amount}.
+      </>
+    ),
+    earlierUnsold: (part: BoxPart) => `${PART_NAMES[part]}: unsold.`,
+    nobodyBidPart: (part: BoxPart) => `Nobody bid. The ${PART_LOWER[part]} goes unsold.`,
     result: (p: { name: ReactNode; you: boolean; amount: ReactNode }): ReactNode => (
       <>
         {p.name} {p.you ? "win" : "wins"} for {p.amount}.
@@ -203,6 +237,14 @@ export const en = {
     finalMoney: "Final money",
     gainLoss: "Gain / loss",
     boxBadge: "box",
+    partName: (part: BoxPart) => PART_NAMES[part],
+    partBadge: (part: BoxPart) => (part === "whole" ? "box" : PART_LOWER[part]),
+    saleWorth: (p: { part: BoxPart; worth: ReactNode }): ReactNode => (
+      <>
+        {PART_NAMES[p.part]}, worth {p.worth}:
+      </>
+    ),
+    partUnsold: (part: BoxPart) => `${PART_NAMES[part]}: nobody bought it.`,
     newGame: "New game",
     boxTitle: "The mystery box",
     boxWorth: (p: { total: ReactNode; count: number; items: string; cash: string | null }): ReactNode => (
@@ -229,7 +271,7 @@ export const en = {
     buffApplying: (title: string) => `Buff: ${title}`,
     buffAdded: (amount: ReactNode): ReactNode => <>Added {amount}</>,
     buffNoTarget: "Nothing to apply it to",
-    buffWasted: "No effect: didn't win the box",
+    buffWasted: "No effect: didn't win the box or a half of it",
     buffBonus: (p: { name: string; amount: ReactNode }): ReactNode => (
       <>
         {p.name}&apos;s buffs added {p.amount}.
@@ -259,7 +301,8 @@ export const en = {
   finalCall: {
     title: "Call the final auction",
     button: "Call the final auction",
-    description: (percent: string) => `Skip to the box auction after this phase. Penalty: ${percent} of the box's value, paid at the reveal.`,
+    description: (percent: string) =>
+      `Skip to the box auction after this phase. The box is then sold whole instead of in halves. Penalty: ${percent} of the box's value, paid at the reveal.`,
     notYet: (round: number) => `The final auction can be called from round ${round}.`,
     confirmTitle: "Call the final auction now?",
     confirmBody: (percent: string) => `You'll pay ${percent} of the box's value at the reveal. This can't be undone.`,
@@ -385,7 +428,9 @@ export const en = {
         title: "The final box auction",
         points: [
           `In the live step, each player can bid at most ${p.boxBidLimit} times (the sealed bid doesn't count).`,
-          `The winner gets the box's value. If they overpaid, ${p.lossShare} of the loss goes to the other players.`,
+          "The box is cut in half (across or down, at random) and each half is auctioned in turn. If someone called the final auction, the whole box is sold at once.",
+          "An item the cut goes through is worth value ÷ (width + height) × its rows or columns in that half. Cash is split evenly.",
+          `Each winner gets their half's value when the box opens, after the last auction. If they overpaid, ${p.lossShare} of the loss goes to the other players.`,
         ],
       },
       {

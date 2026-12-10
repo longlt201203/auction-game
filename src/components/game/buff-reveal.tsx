@@ -1,6 +1,6 @@
 "use client";
 
-// Buffs at the end of the game (section 7.8 of the concept doc). Once the box is fully open, the winner's buffs
+// Buffs at the end of the game (section 7.8 of the concept doc). Once the box is fully open, the winners' buffs
 // apply one buff at a time on the grid (useBuffReveal); then BuffsCard lists every buff bought in the game,
 // which were secret until now.
 import { useEffect, useMemo, useState } from "react";
@@ -83,7 +83,7 @@ export function useBuffReveal(items: PlacedItem[], buffs: RevealedBuff[], start:
 }
 
 /** Every buff bought in the game and what it did; nothing when nobody bought one. */
-export function BuffsCard({ view, buffs, winnerId }: { view: GameView; buffs: RevealedBuff[]; winnerId: string | null }) {
+export function BuffsCard({ view, buffs }: { view: GameView; buffs: RevealedBuff[] }) {
   const { t, text } = useI18n();
   if (buffs.length === 0) return null;
   const nameOf = (id: string) => view.players.find((p) => p.id === id)?.name ?? "?";
@@ -97,7 +97,8 @@ export function BuffsCard({ view, buffs, winnerId }: { view: GameView; buffs: Re
       <CardContent>
         <ul className="flex flex-col gap-2 text-sm">
           {buffs.map((b) => {
-            const applied = b.playerId === winnerId && b.result !== null;
+            // Only buffs of players who won the box, or a half of it, have a result.
+            const applied = b.result !== null;
             return (
               <li
                 key={b.buffId}

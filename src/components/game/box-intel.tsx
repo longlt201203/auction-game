@@ -17,6 +17,7 @@ import { useI18n } from "@/i18n";
 import { ITEM_TOOLTIP_DELAY_MS, ItemTooltipBody, usePinnableTooltip } from "@/components/boxes/item-tooltip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ValueEstimate } from "./value-estimate";
+import { SplitOverlay, type BoxSplitView } from "@/components/boxes/split-overlay";
 import { estimateItemValue, type BoxEstimate, type Range } from "@/shared/estimate";
 
 export interface ClueFocus {
@@ -58,12 +59,15 @@ export function BoxIntelCard({
   focus,
   estimate,
   valueModel,
+  split,
 }: {
   clues: KnownClue[];
   focus: ClueFocus;
   estimate: BoxEstimate | null;
   /** Public generation settings, for each revealed item's possible value. */
   valueModel: BoxValueModel | null;
+  /** In the final auction, when the box is sold in halves: the cut and the half being sold. */
+  split?: BoxSplitView;
 }) {
   const numbers = useMemo(() => clueNumbers(clues), [clues]);
   const { t, locale } = useI18n();
@@ -78,7 +82,7 @@ export function BoxIntelCard({
       </CardHeader>
       {/* The grid first (the room's centre), then the estimate and facts in columns underneath. */}
       <CardContent className="flex flex-col gap-4">
-        <KnownBoxGrid clues={clues} numbers={numbers} focus={focus} valueModel={valueModel} />
+        <KnownBoxGrid clues={clues} numbers={numbers} focus={focus} valueModel={valueModel} split={split} />
         {estimate && <ValueEstimate estimate={estimate} />}
         <div className="gap-x-6 text-sm sm:columns-2 xl:columns-3 [&>section]:mb-3 [&>section]:break-inside-avoid">
           {facts.length === 0 ? (
@@ -236,11 +240,13 @@ function KnownBoxGrid({
   numbers,
   focus,
   valueModel,
+  split,
 }: {
   clues: KnownClue[];
   numbers: Map<string, number>;
   focus: ClueFocus;
   valueModel: BoxValueModel | null;
+  split?: BoxSplitView;
 }) {
   const drawn = collectMarks(clues);
   const categories = useMemo(
@@ -309,6 +315,7 @@ function KnownBoxGrid({
           />
         );
       })}
+      {split && <SplitOverlay split={split} size={{ width: BOX_WIDTH, height: BOX_HEIGHT }} />}
     </div>
     </TooltipProvider>
   );

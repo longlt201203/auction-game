@@ -34,6 +34,13 @@ export type GameStatus = (typeof GAME_STATUSES)[number];
 export const AUCTION_TYPES = ["clue", "box"] as const;
 export type AuctionType = (typeof AUCTION_TYPES)[number];
 
+/**
+ * What a box auction sells: the whole box (after a final call) or one half of it (section 7.9 of the concept doc).
+ * Halves come in pairs: top + bottom (horizontal cut) or left + right (vertical cut). Rules: src/shared/box-split.ts.
+ */
+export const BOX_PARTS = ["whole", "top", "bottom", "left", "right"] as const;
+export type BoxPart = (typeof BOX_PARTS)[number];
+
 export const AUCTION_STATUSES = ["pending", "open", "closed", "cancelled"] as const;
 export type AuctionStatus = (typeof AUCTION_STATUSES)[number];
 

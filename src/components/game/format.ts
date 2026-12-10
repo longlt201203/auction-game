@@ -12,7 +12,8 @@ export function stageLabel(stage: StageView, t: Messages): string {
     case "shared_reveal":
       return s.shared_reveal;
     case "auction":
-      return `${stage.lot.kind === "clue" ? s.clueAuction : s.boxAuction} · ${s.steps[stage.step]}`;
+      if (stage.lot.kind === "clue") return `${s.clueAuction} · ${s.steps[stage.step]}`;
+      return `${s.boxAuction}${stage.lot.part === "whole" ? "" : ` (${t.results.partBadge(stage.lot.part)})`} · ${s.steps[stage.step]}`;
     case "finished":
       return s.finished;
     case "abandoned":

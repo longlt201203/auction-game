@@ -5,6 +5,8 @@
 // and everyone keeps their money (docs/auction-game-core-concept.md, section 7.7). Each game is its own DB record.
 // From round 2 a player may call the final auction ("tranh đấu giá", callFinal): the box auction then follows
 // the phase in progress, and the caller pays a share of the box's value at the reveal.
+// The final auction sells the box in two halves, one auction each, with the cut picked at random (section 7.9);
+// after a final call it sells the whole box. Box parts are paid out only at the reveal, all at once.
 // Auctions (clue and box) run in steps: sealed opening bids → reveal of all bids → live ascending auction
 // (each raise resets the countdown) → result. See docs/auction-game-core-concept.md, section 7.
 //
@@ -20,6 +22,7 @@ import { buffContent, getBuffDefinitions } from "@/server/buffs/definitions";
 import type { GeneratedBox } from "@/shared/boxes";
 import type { BuffContent, RevealedBuff } from "@/shared/buffs";
 import type { ClueContent } from "@/shared/clues";
+import { itemInPart, itemShare, partValue, SPLIT_HALVES } from "@/shared/box-split";
 import {
   BOX_LOSS_SHARE_BP,
   BUFF_OFFER_COUNT,
@@ -35,13 +38,14 @@ import {
   MIN_RAISE,
   PERSONAL_PURCHASE_LIMIT,
   STARTING_BALANCE,
+  type BoxPart,
   type CluePhase,
   type GamePhase,
 } from "@/shared/game-constants";
 import type {
   Standing,
   AuctionStep,
-  BoxResult,
+  BoxSale,
   BoxValueModel,
   ClueSource,
   FinalCall,
@@ -112,12 +116,21 @@ interface OwnedBuffState {
   content: BuffContent;
 }
 
+interface BoxSaleState {
+  part: BoxPart;
+  auctionId: string;
+  winnerId: string | null;
+  amount: number;
+}
+
 interface AuctionState {
   type: "auction";
   kind: "clue" | "box";
   auctionId: string;
   /** The clue being sold (clue auctions). */
   clue: { id: string; content: ClueContent } | null;
+  /** The box part being sold (box auctions). */
+  part: BoxPart | null;
   step: AuctionStep;
   /** Sealed bids by player id; `at` breaks ties (earliest wins). */
   sealed: Map<string, { amount: number; at: number }>;
@@ -143,7 +156,7 @@ type Stage =
   | AuctionState
   | {
       type: "finished";
-      boxResult: BoxResult;
+      boxSales: BoxSale[];
       finalCall: (FinalCall & { amount: number }) | null;
       /** Frozen when the game ends, so players leaving afterwards don't change the results. */
       standings: Standing[];
@@ -164,7 +177,10 @@ export class GameRoom {
   private drawer: GameClueDrawer | null = null;
   /** Buff offers and buff effects, seeded from the box like the clue draws. */
   private buffRng: (() => number) | null = null;
-  private boxResult: BoxResult | null = null;
+  /** The final auction's parts, in the order sold: ["whole"] after a final call, otherwise the two halves. */
+  private boxParts: BoxPart[] = [];
+  /** Box parts sold so far: winners have paid, but get the parts' value only at the reveal. */
+  private boxSales: BoxSaleState[] = [];
   /** Public generation settings for the players' value estimate (never this game's box itself). */
   private valueModel: BoxValueModel | null = null;
   /** Set once someone called the final auction: the next transition goes to the box auction. */
@@ -441,7 +457,8 @@ export class GameRoom {
     // Clue draws are seeded from the box so a game is reproducible from its box seed.
     this.drawer = new GameClueDrawer(getClueDefinitions(), clueContext, createRng((box.seed ^ 0x9e3779b9) >>> 0));
     this.buffRng = createRng((box.seed ^ 0x5bd1e995) >>> 0);
-    this.boxResult = null;
+    this.boxParts = [];
+    this.boxSales = [];
     this.finalCall = null;
     this.ready.clear();
     for (const p of seats) {
@@ -528,17 +545,29 @@ export class GameRoom {
     else this.enterFinalAuction();
   }
 
+  /**
+   * The final auction: the whole box after a final call, otherwise its two halves one after another, cut
+   * horizontally or vertically at random (seeded from the box, like the other draws). Section 7.9.
+   */
   private enterFinalAuction() {
     this.setPhase("final_auction");
-    this.startAuction("box", db.createAuction(this.gameId, "box", null, null), null);
+    const axis = createRng((this.box!.seed ^ 0x27d4eb2f) >>> 0)() < 0.5 ? "horizontal" : "vertical";
+    this.boxParts = this.finalCall ? ["whole"] : [...SPLIT_HALVES[axis]];
+    this.boxSales = [];
+    this.startBoxAuction(this.boxParts[0]);
   }
 
-  private startAuction(kind: "clue" | "box", auctionId: string, clue: AuctionState["clue"]) {
+  private startBoxAuction(part: BoxPart) {
+    this.startAuction("box", db.createAuction(this.gameId, "box", null, null, part), null, part);
+  }
+
+  private startAuction(kind: "clue" | "box", auctionId: string, clue: AuctionState["clue"], part: BoxPart | null = null) {
     this.stage = {
       type: "auction",
       kind,
       auctionId,
       clue,
+      part,
       step: "sealed",
       sealed: new Map(),
       price: 0,
@@ -587,41 +616,28 @@ export class GameRoom {
   private finishAuction() {
     const a = this.auction();
     const winner = a.leaderId ? this.players.get(a.leaderId)! : null;
-    // Box sold at a loss: part of the loss goes to the other players (section 7.4 of the concept doc).
-    const others = winner ? this.seated().filter((p) => p !== winner) : [];
-    const loss = winner && a.kind === "box" ? a.price - this.box!.totalValue : 0;
-    const shareEach = loss > 0 && others.length > 0 ? Math.floor((loss * BOX_LOSS_SHARE_BP) / 10_000 / others.length) : 0;
+    // A box part's winner pays now, but gets its value (and any loss is shared) only at the reveal.
     db.settleAuction({
       auctionId: a.auctionId,
       type: a.kind,
       clueId: a.clue?.id ?? null,
       winner: winner ? { gamePlayerId: winner.gamePlayerId!, amount: a.price } : null,
-      boxValue: this.box?.totalValue,
-      lossShares: shareEach > 0 ? others.map((p) => ({ gamePlayerId: p.gamePlayerId!, amount: shareEach })) : [],
     });
-    if (shareEach > 0) for (const p of others) p.balance += shareEach;
     if (winner) {
       winner.balance -= a.price;
       if (a.kind === "clue" && a.clue) {
         winner.spentOnClues += a.price;
         this.learn(winner, a.clue.id, a.clue.content, "auction", a.price);
-      } else {
-        winner.balance += this.box!.totalValue;
       }
     }
     a.step = "result";
     a.result = { winnerId: winner?.id ?? null, amount: winner ? a.price : 0 };
-    if (a.kind === "box") {
-      this.boxResult = {
-        ...a.result,
-        lossShare: shareEach > 0 ? { each: shareEach, total: shareEach * others.length } : null,
-        buffBonus: 0,
-      };
-    }
+    if (a.kind === "box") this.boxSales.push({ part: a.part!, auctionId: a.auctionId, ...a.result });
     // A won clue stays on screen a little longer so its winner can read the answer.
     const resultMs = GAME_TIMINGS.auctionResultMs + (a.kind === "clue" && winner ? GAME_TIMINGS.clueReadMs : 0);
+    const nextPart = a.kind === "box" ? this.boxParts[this.boxSales.length] : undefined;
     this.schedule(resultMs, () =>
-      a.kind === "clue" ? this.afterClueAuction() : this.finishGame(),
+      a.kind === "clue" ? this.afterClueAuction() : nextPart ? this.startBoxAuction(nextPart) : this.finishGame(),
     );
   }
 
@@ -636,8 +652,8 @@ export class GameRoom {
       caller.balance -= amount;
       finalCall = { ...this.finalCall, amount };
     }
-    const boxResult = this.boxResult ?? { winnerId: null, amount: 0, lossShare: null, buffBonus: 0 };
-    const buffs = this.settleBuffs(boxResult);
+    const boxSales = this.settleBoxSales();
+    const buffs = this.settleBuffs(boxSales);
     db.finishGame(this.gameId);
     const standings = this.seated()
       .map((p) => ({
@@ -652,7 +668,7 @@ export class GameRoom {
       .sort((a, b) => b.balance - a.balance);
     this.stage = {
       type: "finished",
-      boxResult,
+      boxSales,
       finalCall,
       standings,
       buffs,
@@ -664,38 +680,98 @@ export class GameRoom {
   }
 
   /**
-   * The reveal: the box winner's buffs are applied to the opened box, in the order bought, and what they add is
-   * paid to the winner. The box's own value (loss share, final call penalty) doesn't change. Every buff bought
-   * in the game is revealed; other players' buffs did nothing.
+   * The reveal pays every sold box part: its value (without buffs) to its winner, and when the winner paid more
+   * than that, BOX_LOSS_SHARE_BP of the loss split among the other players (section 7.4), part by part.
    */
-  private settleBuffs(boxResult: BoxResult): RevealedBuff[] {
-    const winner = boxResult.winnerId ? this.players.get(boxResult.winnerId) : undefined;
+  private settleBoxSales(): BoxSale[] {
+    const box = this.box!;
+    return this.boxSales.map((sale) => {
+      const value = partValue(box.items, box.cashValue, sale.part, box).total;
+      const winner = sale.winnerId ? this.players.get(sale.winnerId) : undefined;
+      if (!winner) return { part: sale.part, winnerId: null, amount: 0, value, lossShare: null, buffBonus: 0 };
+      const others = this.seated().filter((p) => p !== winner);
+      const loss = sale.amount - value;
+      const shareEach =
+        loss > 0 && others.length > 0 ? Math.floor((loss * BOX_LOSS_SHARE_BP) / 10_000 / others.length) : 0;
+      db.settleBoxSale({
+        auctionId: sale.auctionId,
+        winnerGamePlayerId: winner.gamePlayerId!,
+        value,
+        lossShares: shareEach > 0 ? others.map((p) => ({ gamePlayerId: p.gamePlayerId!, amount: shareEach })) : [],
+      });
+      winner.balance += value;
+      if (shareEach > 0) for (const p of others) p.balance += shareEach;
+      return {
+        part: sale.part,
+        winnerId: winner.id,
+        amount: sale.amount,
+        value,
+        lossShare: shareEach > 0 ? { each: shareEach, total: shareEach * others.length } : null,
+        buffBonus: 0,
+      };
+    });
+  }
+
+  /**
+   * The reveal: each part winner's buffs change the opened box, in the order bought (section 7.8), picking only
+   * items in the parts that player won. Winners go in sale order, so on an item cut between two winners both
+   * winners' buffs apply, the second half's winner's last (section 7.9). Then every sold part is valued again:
+   * each change pays its part's winner what it added to that part's value (cut items by the cut formula), which
+   * goes into `sales[].buffBonus`. The parts' own values (loss share, final call penalty) don't change. Every
+   * buff bought in the game is revealed; buffs of players who won nothing did nothing.
+   */
+  private settleBuffs(sales: BoxSale[]): RevealedBuff[] {
+    const box = this.box!;
+    const sold = sales.filter((s): s is BoxSale & { winnerId: string } => s.winnerId !== null);
+    const winners = [...new Set(sold.map((s) => s.winnerId))].map((id) => this.players.get(id)!);
     const results = new Map<string, RevealedBuff["result"]>();
-    if (winner && winner.buffs.length > 0) {
-      const applied = applyBuffs(
-        this.box!,
-        winner.buffs.map((b) => b.content),
-        this.valueModel!.valueRanges,
-        this.buffRng!,
-      );
-      winner.buffs.forEach((b, i) => results.set(b.buffId, applied.results[i]));
-      db.settleBuffs(
-        winner.gamePlayerId!,
-        winner.buffs.map((b, i) => ({ buffPurchaseId: b.buffId, result: applied.results[i] })),
-      );
-      winner.balance += applied.bonus;
-      boxResult.buffBonus = applied.bonus;
+    const settled: { buffPurchaseId: string; result: NonNullable<RevealedBuff["result"]> }[] = [];
+    const payouts: { gamePlayerId: string; buffPurchaseId: string; amount: number }[] = [];
+    let items = box.items;
+    for (const winner of winners) {
+      if (winner.buffs.length === 0) continue;
+      const parts = sold.filter((s) => s.winnerId === winner.id).map((s) => s.part);
+      const applied = applyBuffs(box, winner.buffs.map((b) => b.content), this.valueModel!.valueRanges, this.buffRng!, {
+        items,
+        eligible: (item) => parts.some((part) => itemInPart(item, part, box)),
+      });
+      items = applied.items;
+      winner.buffs.forEach((b, i) => {
+        const effects = applied.results[i].effects;
+        let bonus = 0;
+        for (const sale of sold) {
+          const gain = effects.reduce((sum, e) => {
+            const item = box.items[e.itemIndex];
+            return sum + itemShare(item, e.after.value, sale.part, box) - itemShare(item, e.before.value, sale.part, box);
+          }, 0);
+          if (gain <= 0) continue;
+          const owner = this.players.get(sale.winnerId)!;
+          owner.balance += gain;
+          sale.buffBonus += gain;
+          bonus += gain;
+          payouts.push({ gamePlayerId: owner.gamePlayerId!, buffPurchaseId: b.buffId, amount: gain });
+        }
+        const result = { effects, bonus };
+        results.set(b.buffId, result);
+        settled.push({ buffPurchaseId: b.buffId, result });
+      });
     }
-    return this.seated().flatMap((p) =>
-      p.buffs.map((b) => ({
-        buffId: b.buffId,
-        playerId: p.id,
-        round: b.round,
-        title: b.content.title,
-        pricePaid: b.content.price,
-        result: results.get(b.buffId) ?? null,
-      })),
-    );
+    if (settled.length > 0) db.settleBuffs(settled, payouts);
+    // Applied buffs first, in the order they were applied (the reveal replays them in list order), then the rest.
+    const order = new Map(settled.map((x, i) => [x.buffPurchaseId, i]));
+    const rank = (buffId: string) => order.get(buffId) ?? settled.length;
+    return this.seated()
+      .flatMap((p) =>
+        p.buffs.map((b) => ({
+          buffId: b.buffId,
+          playerId: p.id,
+          round: b.round,
+          title: b.content.title,
+          pricePaid: b.content.price,
+          result: results.get(b.buffId) ?? null,
+        })),
+      )
+      .sort((a, b) => rank(a.buffId) - rank(b.buffId));
   }
 
   /**
@@ -965,7 +1041,17 @@ export class GameRoom {
       case "auction":
         return {
           type: "auction",
-          lot: s.kind === "clue" ? { kind: "clue", round: this.round, title: s.clue!.content.title } : { kind: "box" },
+          lot:
+            s.kind === "clue"
+              ? { kind: "clue", round: this.round, title: s.clue!.content.title }
+              : {
+                  kind: "box",
+                  part: s.part!,
+                  parts: this.boxParts,
+                  earlier: this.boxSales
+                    .filter((sale) => sale.auctionId !== s.auctionId)
+                    .map(({ part, winnerId, amount }) => ({ part, winnerId, amount })),
+                },
           step: s.step,
           mySealedBid: s.sealed.get(viewer.id)?.amount ?? null,
           sealedBids:
@@ -988,7 +1074,7 @@ export class GameRoom {
         return {
           type: "finished",
           box: this.box!,
-          boxResult: s.boxResult,
+          boxSales: s.boxSales,
           standings,
           winnerIds: standings.filter((x) => x.balance === top).map((x) => x.playerId),
           finalCall: s.finalCall,

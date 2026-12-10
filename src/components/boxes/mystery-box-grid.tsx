@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { animate, stagger } from "animejs";
 import { prefersReducedMotion, settle } from "@/lib/motion";
 import { RarityAura } from "./rarity-aura";
+import { SplitOverlay, type BoxSplitView } from "./split-overlay";
 import { playBuffEffect, playItemReveal, RevealCharge } from "./reveal-effects";
 import type { BoxRevealState } from "./use-box-reveal";
 import type { PlacedItem } from "@/shared/boxes";
@@ -37,6 +38,7 @@ export function MysteryBoxGrid({
   reveal,
   buffEffect,
   effects = true,
+  split,
 }: {
   width: number;
   height: number;
@@ -58,6 +60,8 @@ export function MysteryBoxGrid({
   buffEffect?: { key: number; targets: { index: number; label: string }[] } | null;
   /** Glow, particles and light sweeps on items by rarity (RARITY_EFFECTS). */
   effects?: boolean;
+  /** A box sold in halves: the cut, and a label per half. */
+  split?: BoxSplitView;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const fxLayer = useRef<HTMLDivElement>(null);
@@ -195,6 +199,8 @@ export function MysteryBoxGrid({
           durationMs={reveal.chargeMs}
         />
       )}
+
+      {split && <SplitOverlay split={split} size={{ width, height }} />}
 
       {/* Reveal effects draw here, outside React's children (the layer itself has none). */}
       <div ref={fxLayer} aria-hidden className="pointer-events-none absolute inset-0 z-40" />

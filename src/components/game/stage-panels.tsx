@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { animate } from "animejs";
 import { burstConfetti, enter, pop, settle, useAnime, useAnimateOnChange } from "@/lib/motion";
 import { MotionIn } from "@/components/motion";
-import type { AuctionView, GameView, StageView } from "@/shared/game";
+import type { AuctionView, BoxSale, GameView, StageView } from "@/shared/game";
 import type { PlacedItem } from "@/shared/boxes";
 import type { RevealedBuff } from "@/shared/buffs";
 import {
@@ -34,6 +34,7 @@ import { BoxStatsCard } from "./box-stats";
 import { BuffsCard, useBuffReveal } from "./buff-reveal";
 import { Money } from "./money";
 import { useBoxEstimate, ValueEstimate } from "./value-estimate";
+import { useRevealSounds } from "./use-game-sounds";
 
 const LOSS_SHARE_PERCENT = `${BOX_LOSS_SHARE_BP / 100}%`;
 
@@ -46,7 +47,7 @@ type PanelProps<T extends StageView["type"]> = {
 export function StagePanel({ view, actions }: { view: GameView; actions: GameActions }) {
   const { stage } = view;
   // Keyed per phase so local input state resets, and the panel animates in, when the phase changes.
-  const key = `${view.round}-${stage.type}-${stage.type === "auction" ? stage.lot.kind : ""}`;
+  const key = `${view.round}-${stage.type}-${stage.type === "auction" ? auctionKey(stage) : ""}`;
   return (
     <MotionIn key={key}>
       <StageContent view={view} actions={actions} />
@@ -57,7 +58,7 @@ export function StagePanel({ view, actions }: { view: GameView; actions: GameAct
 function StageContent({ view, actions }: { view: GameView; actions: GameActions }) {
   const { stage } = view;
   const { t } = useI18n();
-  const key = `${view.round}-${stage.type}-${stage.type === "auction" ? stage.lot.kind : ""}`;
+  const key = `${view.round}-${stage.type}-${stage.type === "auction" ? auctionKey(stage) : ""}`;
   const inGame = stage.type === "personal_purchase" || stage.type === "shared_reveal" || stage.type === "auction";
   if (inGame && !view.you.playing) {
     return (
@@ -353,6 +354,11 @@ function SharedRevealPanel({ view, stage, actions }: PanelProps<"shared_reveal">
 // Auctions
 // ---------------------------------------------------------------------------------------------------------
 
+/** Tells auctions apart for remounting: each half of the box is its own auction. */
+function auctionKey(stage: Extract<StageView, { type: "auction" }>): string {
+  return stage.lot.kind === "box" ? `box-${stage.lot.part}` : "clue";
+}
+
 /** Parses a typed amount ("12,500" or "12.500" → 12500); null when not a whole non-negative number. */
 function parseAmount(input: string): number | null {
   const cleaned = input.replace(/[,.\s_]/g, "");
@@ -387,7 +393,11 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <GavelIcon ref={gavelRef} className="size-5 origin-bottom-left" aria-hidden />
-          {lot.kind === "clue" ? t.auction.clueTitle(lot.round) : t.auction.boxTitle}
+          {lot.kind === "clue"
+            ? t.auction.clueTitle(lot.round)
+            : lot.part === "whole"
+              ? t.auction.boxTitle
+              : t.auction.boxPartTitle(lot.part, lot.parts.indexOf(lot.part) + 1, lot.parts.length)}
         </CardTitle>
         {lot.kind === "clue" ? (
           <div className="mt-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3">
@@ -397,11 +407,30 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
             </p>
           </div>
         ) : (
-          <CardDescription>{t.auction.boxDescription}</CardDescription>
+          <CardDescription>
+            {lot.part === "whole" ? t.auction.boxDescription : t.auction.boxPartDescription(lot.part)}
+          </CardDescription>
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {lot.kind === "box" && estimate && <ValueEstimate estimate={estimate} />}
+        {lot.kind === "box" &&
+          lot.earlier.map((sale) => (
+            <p key={sale.part} className="rounded-lg border px-3 py-2 text-sm">
+              {sale.winnerId
+                ? t.auction.earlierSale({
+                    part: sale.part,
+                    name: <span className="font-semibold">{nameOf(view, sale.winnerId, t)}</span>,
+                    amount: <Money amount={sale.amount} tone="price" />,
+                  })
+                : t.auction.earlierUnsold(sale.part)}
+            </p>
+          ))}
+        {lot.kind === "box" && estimate && (
+          <div>
+            <ValueEstimate estimate={estimate} />
+            {lot.part !== "whole" && <p className="mt-1 text-xs text-muted-foreground">{t.auction.estimateWholeBox}</p>}
+          </div>
+        )}
         {stage.step === "sealed" && <SealedBidForm view={view} stage={stage} actions={actions} />}
         {stage.step === "live" && <LiveAuction view={view} stage={stage} actions={actions} />}
         {stage.step === "result" && stage.result && (
@@ -415,7 +444,9 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
                 })}
               </p>
             ) : (
-              <p className="text-lg">{t.auction.nobodyBid(lot.kind)}</p>
+              <p className="text-lg">
+                {lot.kind === "box" && lot.part !== "whole" ? t.auction.nobodyBidPart(lot.part) : t.auction.nobodyBid(lot.kind)}
+              </p>
             )}
             {/* The clue the viewer just won: its answer, to read before the next round. */}
             {wonClue && <p className="mt-2 font-medium">{text(wonClue.text)}</p>}
@@ -662,7 +693,6 @@ const NO_ITEMS: PlacedItem[] = [];
 const NO_BUFFS: RevealedBuff[] = [];
 
 function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
-  const { boxResult } = stage;
   const { t, n } = useI18n();
   const winners = stage.winnerIds.map((id) => nameOf(view, id, t));
   const youWon = stage.winnerIds.includes(view.you.id);
@@ -693,9 +723,13 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
                   <TableCell className="tabular-nums">{i + 1}</TableCell>
                   <TableCell className="font-medium">
                     {s.name}
-                    {s.playerId === boxResult.winnerId && (
-                      <Badge className="ml-2 bg-primary/15 text-primary">{t.results.boxBadge}</Badge>
-                    )}
+                    {stage.boxSales
+                      .filter((sale) => sale.winnerId === s.playerId)
+                      .map((sale) => (
+                        <Badge key={sale.part} className="ml-2 bg-primary/15 text-primary">
+                          {t.results.partBadge(sale.part)}
+                        </Badge>
+                      ))}
                   </TableCell>
                   <TableCell className="text-right">
                     {s.spentOnClues + s.spentOnBuffs > 0 ? (
@@ -747,8 +781,21 @@ export function FinishedBox({ view }: { view: GameView }) {
   const reveal = useBoxReveal(stage?.box.items ?? NO_ITEMS);
   // Then the winner's buffs change the opened box, one item at a time.
   const buffs = useBuffReveal(stage?.box.items ?? NO_ITEMS, stage?.buffs ?? NO_BUFFS, reveal.done);
+  useRevealSounds(stage?.box.items ?? NO_ITEMS, reveal, buffs.current?.key ?? null);
   if (!stage) return null;
-  const { box, boxResult } = stage;
+  const { box, boxSales } = stage;
+  const split =
+    boxSales.length > 1
+      ? {
+          parts: boxSales.map((sale) => sale.part),
+          labels: Object.fromEntries(
+            boxSales.map((sale) => [
+              sale.part,
+              `${t.results.partName(sale.part)} · ${sale.winnerId ? nameOf(view, sale.winnerId, t) : "—"}`,
+            ]),
+          ),
+        }
+      : undefined;
   return (
     <MotionIn stagger={150} className="flex flex-col gap-4">
       <Card>
@@ -762,38 +809,10 @@ export function FinishedBox({ view }: { view: GameView }) {
               count: box.items.length,
               items: n(box.totalItemValue),
               cash: box.cashValue > 0 ? `${n(box.cashValue)} (${formatRateBp(box.cashRatioBp)})` : null,
-            })}{" "}
-            {boxResult.winnerId ? (
-              <>
-                {t.results.boxPaid({
-                  name: nameOf(view, boxResult.winnerId, t),
-                  amount: <Money amount={boxResult.amount} tone="price" />,
-                  profit: box.totalValue >= boxResult.amount,
-                  diff: <Money amount={box.totalValue - boxResult.amount} tone="auto" signed />,
-                })}
-                {buffs.done && boxResult.buffBonus > 0 && (
-                  <>
-                    {" "}
-                    {t.results.buffBonus({
-                      name: nameOf(view, boxResult.winnerId, t),
-                      amount: <Money amount={boxResult.buffBonus} tone="gain" signed />,
-                    })}
-                  </>
-                )}
-                {boxResult.lossShare && (
-                  <>
-                    {" "}
-                    {t.results.lossShared({
-                      percent: LOSS_SHARE_PERCENT,
-                      total: <Money amount={boxResult.lossShare.total} tone="gain" />,
-                      each: <Money amount={boxResult.lossShare.each} tone="gain" signed />,
-                    })}
-                  </>
-                )}
-              </>
-            ) : (
-              t.results.nobodyBought
-            )}
+            })}
+            {boxSales.map((sale) => (
+              <SaleSummary key={sale.part} view={view} sale={sale} halves={boxSales.length > 1} buffsDone={buffs.done} />
+            ))}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -823,6 +842,7 @@ export function FinishedBox({ view }: { view: GameView }) {
             formatNumber={n}
             reveal={reveal}
             buffEffect={buffs.current}
+            split={split}
             className="mx-auto max-w-[min(48rem,calc(100dvh-7rem))]"
           />
         </CardContent>
@@ -831,11 +851,65 @@ export function FinishedBox({ view }: { view: GameView }) {
       {/* The statistics would give the box away, so they wait until it is fully open. */}
       {reveal.done && buffs.done && (
         <MotionIn stagger={150} className="flex flex-col gap-4">
-          <BuffsCard view={view} buffs={stage.buffs} winnerId={boxResult.winnerId} />
+          <BuffsCard view={view} buffs={stage.buffs} />
           <BoxStatsCard box={box} />
         </MotionIn>
       )}
     </MotionIn>
+  );
+}
+
+/**
+ * What one box sale came to at the reveal: price against the part's value, the buff bonus and any loss shared.
+ * The whole box reads as before; each half gets its own line, starting with the half and its value.
+ */
+function SaleSummary({
+  view,
+  sale,
+  halves,
+  buffsDone,
+}: {
+  view: GameView;
+  sale: BoxSale;
+  halves: boolean;
+  buffsDone: boolean;
+}) {
+  const { t } = useI18n();
+  if (!sale.winnerId) {
+    return <span className={halves ? "mt-1 block" : undefined}> {halves ? t.results.partUnsold(sale.part) : t.results.nobodyBought}</span>;
+  }
+  const name = nameOf(view, sale.winnerId, t);
+  return (
+    <span className={halves ? "mt-1 block" : undefined}>
+      {" "}
+      {halves && (
+        <>
+          {t.results.saleWorth({ part: sale.part, worth: <Money amount={sale.value} tone="gain" /> })}{" "}
+        </>
+      )}
+      {t.results.boxPaid({
+        name,
+        amount: <Money amount={sale.amount} tone="price" />,
+        profit: sale.value >= sale.amount,
+        diff: <Money amount={sale.value - sale.amount} tone="auto" signed />,
+      })}
+      {buffsDone && sale.buffBonus > 0 && (
+        <>
+          {" "}
+          {t.results.buffBonus({ name, amount: <Money amount={sale.buffBonus} tone="gain" signed /> })}
+        </>
+      )}
+      {sale.lossShare && (
+        <>
+          {" "}
+          {t.results.lossShared({
+            percent: LOSS_SHARE_PERCENT,
+            total: <Money amount={sale.lossShare.total} tone="gain" />,
+            each: <Money amount={sale.lossShare.each} tone="gain" signed />,
+          })}
+        </>
+      )}
+    </span>
   );
 }
 

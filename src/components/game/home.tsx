@@ -14,6 +14,7 @@ import { useSocket } from "@/hooks/use-socket";
 import { usePlayerIdentity } from "@/lib/player-identity";
 import { LanguageSwitcher, useI18n } from "@/i18n";
 import { ThemePicker } from "@/components/theme/theme-picker";
+import { SoundToggle } from "@/components/sound/sound-toggle";
 import { ACK_TIMEOUT_MS } from "@/lib/socket";
 import { MAX_PLAYERS, MIN_PLAYERS, STARTING_BALANCE } from "@/shared/game-constants";
 import { useAnime } from "@/lib/motion";
@@ -80,6 +81,7 @@ export function Home() {
             <span className="bg-linear-to-r from-[color-mix(in_oklch,var(--color-primary),white_40%)] to-primary bg-clip-text text-transparent">{t.home.title}</span>
           </CardTitle>
           <div className="flex items-center gap-1.5">
+            <SoundToggle />
             <ThemePicker />
             <LanguageSwitcher />
           </div>

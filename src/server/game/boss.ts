@@ -17,6 +17,12 @@ const clueQuality: Partial<Record<ClueKind, number>> = {
   rarity_at_least_count: 2,
 };
 
+/**
+ * What the boss takes one half of the box to be worth, as a share of its estimate for the whole box. With the
+ * default settings a half averages 48% of the box (cut items lose about 3% of its value).
+ */
+const HALF_SHARE = 0.48;
+
 type BossAction =
   | { type: "buy"; clueId: string }
   | { type: "done" | "pass" }
@@ -58,8 +64,10 @@ export function chooseBossAction(
   }
 
   const increment = MIN_RAISE[stage.lot.kind];
+  // A half is worth a bit under half the box: cut items lose value (section 7.9).
+  const share = stage.lot.kind === "box" && stage.lot.part !== "whole" ? HALF_SHARE : 1;
   const cap = Math.floor(Math.min(you.balance, stage.lot.kind === "box"
-    ? min + spread * 0.34 - increment
+    ? (min + spread * 0.34) * share - increment
     : Math.min(spread * 0.032, you.balance * 0.023)));
   if (stage.step === "sealed") {
     // Keep the opening small so rivals have little information about our ceiling.

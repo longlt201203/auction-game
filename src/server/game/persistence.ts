@@ -16,7 +16,7 @@ import {
 } from "@/server/db/schema";
 import type { BuffContent, BuffResult } from "@/shared/buffs";
 import type { ClueContent } from "@/shared/clues";
-import type { AuctionType, CluePhase, GamePhase, TransactionReason } from "@/shared/game-constants";
+import type { AuctionType, BoxPart, CluePhase, GamePhase, TransactionReason } from "@/shared/game-constants";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
@@ -143,20 +143,34 @@ export function purchaseBuff(gamePlayerId: string, round: number, content: BuffC
   });
 }
 
-/** At the reveal: what the box winner's buffs did, and the bonus paid for each. */
-export function settleBuffs(gamePlayerId: string, results: { buffPurchaseId: string; result: BuffResult }[]) {
+/**
+ * At the reveal: what each applied buff did, and the bonuses it paid. A buff on a cut item can pay both halves'
+ * winners (section 7.9), so payouts are listed separately from the buff they come from.
+ */
+export function settleBuffs(
+  results: { buffPurchaseId: string; result: BuffResult }[],
+  payouts: { gamePlayerId: string; buffPurchaseId: string; amount: number }[],
+) {
   getDb().transaction((tx) => {
     for (const { buffPurchaseId, result } of results) {
       tx.update(buffPurchases).set({ result }).where(eq(buffPurchases.id, buffPurchaseId)).run();
-      if (result.bonus > 0) applyMoneyTx(tx, gamePlayerId, result.bonus, "buff_bonus", { buffPurchaseId });
+    }
+    for (const { gamePlayerId, buffPurchaseId, amount } of payouts) {
+      if (amount > 0) applyMoneyTx(tx, gamePlayerId, amount, "buff_bonus", { buffPurchaseId });
     }
   });
 }
 
-export function createAuction(gameId: string, type: AuctionType, round: number | null, clueId: string | null): string {
+export function createAuction(
+  gameId: string,
+  type: AuctionType,
+  round: number | null,
+  clueId: string | null,
+  part: BoxPart | null = null,
+): string {
   return getDb()
     .insert(auctions)
-    .values({ gameId, type, round, clueId, status: "open", openedAt: new Date() })
+    .values({ gameId, type, round, clueId, part, status: "open", openedAt: new Date() })
     .returning({ id: auctions.id })
     .get().id;
 }
@@ -167,24 +181,19 @@ export function insertBids(auctionId: string, entries: { gamePlayerId: string; a
 }
 
 /**
- * Closes an auction and settles it: the winner pays, then gets the clue (clue auction) or the box's total
- * value (box auction).
+ * Closes an auction and charges the winner. A clue auction's winner gets the clue. A box auction's winner is paid
+ * the part's value only at the reveal (settleBoxSale), so nobody learns a half's value before the other is sold.
  */
 export function settleAuction({
   auctionId,
   type,
   clueId,
   winner,
-  boxValue,
-  lossShares = [],
 }: {
   auctionId: string;
   type: AuctionType;
   clueId: string | null;
   winner: { gamePlayerId: string; amount: number } | null;
-  boxValue?: number;
-  /** Box only: each other player's share of the winner's loss. */
-  lossShares?: { gamePlayerId: string; amount: number }[];
 }) {
   getDb().transaction((tx) => {
     tx.update(auctions)
@@ -206,7 +215,23 @@ export function settleAuction({
     if (type === "clue" && clueId) {
       tx.insert(clueGrants).values({ clueId, gamePlayerId: winner.gamePlayerId, pricePaid: winner.amount }).run();
     }
-    if (type === "box" && boxValue) applyMoneyTx(tx, winner.gamePlayerId, boxValue, "box_payout", { auctionId });
+  });
+}
+
+/** At the reveal: a sold box part pays its value to its winner, and each other player's share of any loss. */
+export function settleBoxSale({
+  auctionId,
+  winnerGamePlayerId,
+  value,
+  lossShares,
+}: {
+  auctionId: string;
+  winnerGamePlayerId: string;
+  value: number;
+  lossShares: { gamePlayerId: string; amount: number }[];
+}) {
+  getDb().transaction((tx) => {
+    if (value > 0) applyMoneyTx(tx, winnerGamePlayerId, value, "box_payout", { auctionId });
     for (const share of lossShares) {
       if (share.amount > 0) applyMoneyTx(tx, share.gamePlayerId, share.amount, "box_loss_share", { auctionId });
     }

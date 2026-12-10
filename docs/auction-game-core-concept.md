@@ -35,9 +35,9 @@ The same three-phase structure is repeated in all four clue rounds, resulting in
 
 ### 2.2. Final Mystery Box Auction
 
-After all four clue rounds are completed, all players enter the final auction. Players use the information they have gathered to estimate the value of the mystery box and submit bids to acquire it.
+After all four clue rounds are completed, all players enter the final auction. Players use the information they have gathered to estimate the value of the mystery box and submit bids to acquire it. The box is sold in two halves, one auction each, unless someone called the final auction early, in which case it is sold whole (section 7.9).
 
-After the auction concludes, the contents of the mystery box are revealed.
+After the last auction concludes, the contents of the mystery box are revealed, once.
 
 ## 3. Mystery Box
 
@@ -220,7 +220,7 @@ Nobody can bid more than the money they have.
 
 ### 7.4. Winning
 
-The box winner pays their bid and receives the box's total value (items plus cash).
+The box winner pays their bid and receives the box's total value (items plus cash). When the box is sold in halves (section 7.9), each half is its own sale: its winner receives the half's value, and everything below applies to each half separately, against that half's value. Winners pay their bid when their auction ends, but receive the value only at the reveal.
 
 If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE_BP`) is split equally among the other players, rounded down per player. The rest stays with the bank. The winner's own loss doesn't change: the shared money comes out of what they paid. Example: 4 players, Alice pays 60,000 for a box worth 40,000. She loses 20,000, and Bob, Carol and Dan each get 5,000. At the end, the player with the most money wins. Clue spending counts against you, and players with the same amount tie.
 
@@ -244,6 +244,7 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 - The phase in progress finishes normally (its timer, or everyone done). The final mystery box auction then replaces the rest of the clue rounds. Example: called during 3.1 (personal purchase of round 3), every player goes to the box auction where 3.2 would have been.
 - It can't be called during the clue auction of the last round (4.3), since the box auction comes next anyway.
 - Everyone sees who called it, in which round, and the penalty share.
+- The box is then sold whole in one auction, instead of in two halves (section 7.9).
 - The caller pays a penalty to the bank: a share of the box's total value (items plus cash), by the round it was called in. Round 2: 10%, round 3: 15%, round 4: 20% (`FINAL_CALL_PENALTY_BP`).
 - The penalty is charged at the reveal, not when the call is made, so the caller's balance never gives the box's value away. Their bidding limit in the box auction is their balance before the penalty, and their final money can go below zero.
 
@@ -259,7 +260,7 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 ### 7.8. Buffs
 
 - In the personal purchase phase of every round (x.1), each player also gets their own buff offers (`BUFF_OFFER_COUNT`, 2), drawn from `src/config/buffs.json`. The panel has a Clues tab and a Buffs tab. A buff takes the place of a clue: the round's one purchase is a clue or a buff (`PERSONAL_PURCHASE_LIMIT`).
-- A buff only counts for its buyer, and only if the buyer wins the final box auction. If someone else wins the box, or nobody does, the buff does nothing and its price is lost.
+- A buff only counts for its buyer, and only if the buyer wins the final box auction, or one of its halves (section 7.9). If the buyer wins nothing, the buff does nothing and its price is lost.
 - Buffs are secret until the reveal: other players don't see that a buff was bought, or which.
 - **When it applies:** at the reveal, once the box is open, the winner's buffs change it one at a time, in the order they were bought. A later buff sees the earlier ones' changes; for example, an upgraded item can then be the most valuable one. Random choices (which item, which category) are made at the reveal, seeded from the box.
 - **What the winner gets:** the extra value of the changed items, paid to the winner as a bonus (`buff_bonus` transaction) on top of the box's value. The box's own value doesn't change for anything else: the loss shared with the other players (section 7.4) and the final call penalty (section 7.6) use the value without buffs. Buffs only touch items; the cash stays as it was.
@@ -269,4 +270,17 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 - If no item qualifies (for example, no item worth 2,000 to 10,000), the buff does nothing.
 - Buffs don't change the estimated box value (section 7.5): it stays an estimate of the box itself, from clues only.
 - The results list every buff bought, by whom, and what each of the winner's buffs added.
+- **With halves** (section 7.9): a winner's buffs pick only from the items in the half or halves they won. An item the cut goes through is in both halves, so it can get the buffs of both halves' winners. The buffs are applied first, winners in the order the halves were sold, and then the cut formula splits the buffed value. Each half's winner is paid what the buffs added to their half's value. A buff on a cut item can therefore also raise the other half's value, which pays that half's winner.
 - Prices and offer count are placeholders. `bun run buffs:check` reports how often each buff applies and what it adds on average.
+
+### 7.9. Selling the Box in Halves
+
+Decided with the project owner. Implemented in `src/shared/box-split.ts` (the rules) and `src/server/game/room.ts` (the auctions and the reveal).
+
+- **When:** every final auction, unless someone called it early (section 7.6). A called final auction sells the whole box in one auction, as before.
+- **The cut:** horizontal (top and bottom halves) or vertical (left and right halves), at random, seeded from the box. Players learn which when the final auction starts. On an odd side, the first half (top or left) is one row or column smaller.
+- **Two auctions in a row:** the top or left half first, then the other. Each runs as in section 7.3, including the live bid limit (`BOX_LIVE_BID_LIMIT`) per auction. One player can win both halves. During the second auction everyone sees who won the first half and what they paid.
+- **A half's value:** the items inside it, plus half the cash (the odd unit goes to the second half). An item the cut goes through is split. Each half gets `value / (width + height) × k`, rounded down, where `k` is how many of the item's rows (horizontal cut) or columns (vertical cut) lie in that half. Example: a 2×4 item worth 6,000, cut with 2 rows on each side, gives each half 6,000 / 6 × 2 = 2,000. The two pieces add up to less than the item, so cutting destroys value. With the default settings, a half is worth 48% of the box on average, and cuts destroy about 3% of its value.
+- **One reveal:** a winner pays their bid when their half's auction ends. Values, loss shares (section 7.4) and buff bonuses (section 7.8) are paid together at the reveal, after the last auction, so nobody learns a half's value before the other half is sold.
+- **Estimate:** the estimated box value (section 7.5) stays an estimate of the whole box. The final auction panel says so while a half is on sale.
+- **Results:** the opened box shows the cut and each half's winner. Each sale lists the half's value, the price paid, the profit or loss, the buff bonus and any loss shared. The standings show which half or halves each player won.
