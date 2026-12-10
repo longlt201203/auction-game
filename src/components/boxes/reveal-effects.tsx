@@ -4,6 +4,7 @@
 // - RevealCharge: the place of the next rare item pulses in its color, faster and faster, until it appears.
 // - playItemReveal: the item springs in with a flash, shockwave rings and sparks; S and Z also shake the box
 //   and burst confetti.
+// - playBuffEffect: after the box is open, a buff of the winner changes an item (section 7.8 of the concept doc).
 import { animate, utils } from "animejs";
 import { RARITY_REVEAL, RARITY_RGB } from "@/components/items/item-visuals";
 import { burstConfetti, prefersReducedMotion, settle, useAnime } from "@/lib/motion";
@@ -224,4 +225,101 @@ export function RevealCharge({
       </div>
     </div>
   );
+}
+
+const BUFF_RGB = "196, 181, 253"; // violet-300, the buff color in the purchase panel
+
+/**
+ * A buff applied to a revealed item (after the box is open): violet rings and rising sparkles around the tile,
+ * which pops, and a floating label with what changed ("+4,200", "B → A"). Returns a cleanup.
+ */
+export function playBuffEffect({
+  layer,
+  tile,
+  label,
+}: {
+  layer: HTMLElement;
+  tile: HTMLElement;
+  label: string;
+}): () => void {
+  if (prefersReducedMotion()) return () => {};
+  animate(tile, {
+    scale: [{ to: 1.18, duration: 220, ease: "outQuad" }, { to: 1, duration: 700, ease: "outElastic(1, .5)" }],
+    onComplete: settle,
+  });
+  const created: HTMLElement[] = [];
+  const box = { left: tile.offsetLeft, top: tile.offsetTop, width: tile.offsetWidth, height: tile.offsetHeight };
+  const make = (style: Partial<CSSStyleDeclaration>, text?: string) => {
+    const el = document.createElement("div");
+    Object.assign(el.style, { position: "absolute", pointerEvents: "none" }, style);
+    if (text) el.textContent = text;
+    layer.appendChild(el);
+    created.push(el);
+    return el;
+  };
+  const overTile = {
+    left: `${box.left}px`,
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    borderRadius: "6px",
+  };
+  const glow = make({ ...overTile, background: `rgba(${BUFF_RGB}, 0.45)`, boxShadow: `0 0 28px 8px rgba(${BUFF_RGB}, 0.7)` });
+  animate(glow, { opacity: [0, 1, 0], duration: 900, ease: "inOutSine" });
+  for (let i = 0; i < 2; i++) {
+    const ring = make({ ...overTile, border: `2px solid rgba(${BUFF_RGB}, 0.95)` });
+    animate(ring, { opacity: [0.95, 0], scale: [1, 1.5 + i * 0.4], duration: 800, delay: i * 160, ease: "outExpo" });
+  }
+  // Sparkles rising from the tile.
+  for (let i = 0; i < 14; i++) {
+    const size = utils.random(3, 6);
+    const spark = make({
+      left: `${box.left + utils.random(0, box.width)}px`,
+      top: `${box.top + box.height * utils.random(0.3, 1, 2)}px`,
+      width: `${size}px`,
+      height: `${size}px`,
+      borderRadius: "9999px",
+      background: i % 3 === 0 ? "#fff" : `rgb(${BUFF_RGB})`,
+      boxShadow: `0 0 8px 2px rgba(${BUFF_RGB}, 0.9)`,
+    });
+    animate(spark, {
+      y: [0, -utils.random(30, 70)],
+      opacity: [{ from: 0, to: 1, duration: 150 }, { to: 0, duration: 700 }],
+      delay: utils.random(0, 300),
+      duration: 900,
+      ease: "outQuad",
+    });
+  }
+  // What changed, floating up from the tile's centre.
+  const text = make(
+    {
+      left: `${box.left + box.width / 2}px`,
+      top: `${box.top + box.height / 2}px`,
+      transform: "translate(-50%, -50%)",
+      whiteSpace: "nowrap",
+      padding: "2px 8px",
+      borderRadius: "9999px",
+      background: "rgba(46, 16, 101, 0.92)",
+      border: `1px solid rgba(${BUFF_RGB}, 0.9)`,
+      color: "#ede9fe",
+      fontSize: "13px",
+      fontWeight: "700",
+      boxShadow: `0 0 16px 2px rgba(${BUFF_RGB}, 0.6)`,
+      zIndex: "1",
+    },
+    label,
+  );
+  animate(text, {
+    translateY: ["-50%", "-180%"],
+    translateX: ["-50%", "-50%"],
+    opacity: [{ from: 0, to: 1, duration: 200 }, { to: 1, duration: 900 }, { to: 0, duration: 400 }],
+    scale: [{ from: 0.6, to: 1.1, duration: 220 }, { to: 1, duration: 300 }],
+    duration: 1500,
+    ease: "outQuad",
+  });
+  const timer = window.setTimeout(() => created.forEach((el) => el.remove()), 1700);
+  return () => {
+    window.clearTimeout(timer);
+    created.forEach((el) => el.remove());
+  };
 }

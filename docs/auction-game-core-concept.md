@@ -197,7 +197,7 @@ Every phase has a time limit, and ends early once every connected player has fin
 
 | Phase | Time limit | Ends early when |
 | --- | --- | --- |
-| Personal clue purchase | 45 s | 5 s after every player clicked "done" (time to read the clues just bought) |
+| Personal purchase (clues or buffs) | 45 s | 5 s after every player clicked "done" (time to read the clues just bought) |
 | Shared clue reveal | 12 s | Every player clicked "continue" |
 | Clue auction, sealed bids | 25 s | Every player bid or passed |
 | Box auction, sealed bids | 45 s | Every player bid or passed |
@@ -205,7 +205,7 @@ Every phase has a time limit, and ends early once every connected player has fin
 | Live auction countdown (clue / box) | 10 s / 15 s, reset by every bid | Nobody but the leader can still bid |
 | Auction result | 6 s, or 11 s for a clue auction with a winner (the winner sees the clue's answer) | Never |
 
-Personal purchase: every player gets their own 3 offers and can buy one of them per round, if they can afford it (`PERSONAL_CLUE_PURCHASE_LIMIT`). Buying it finishes the phase for that player, as if they had clicked "done".
+Personal purchase: every player gets their own 3 clue offers and 2 buff offers (section 7.8), and can buy one of them per round, a clue or a buff, if they can afford it (`PERSONAL_PURCHASE_LIMIT`). Buying it finishes the phase for that player, as if they had clicked "done".
 
 ### 7.3. Auctions
 
@@ -235,7 +235,8 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
   - **Guaranteed range (not shown):** uses only clue facts and the rules, so the real value is always inside it. It is very wide early in the game, so players don't see it; it serves as the hard limits behind the likely range and is checked by `clues:check`.
   - **Categories:** clues about categories count too. The estimate uses each category's value multiplier together with what the clues say about how many items it holds (exact counts, the top category, every category being present) and any category totals that are known exactly.
   - **Where it appears:** on the box view, and on the final box auction panel.
-- After the reveal, everyone sees the full box, every player's final money and what they spent on clues.
+- Buffs are private: nobody else sees that a player bought one, or which (section 7.8).
+- After the reveal, everyone sees the full box, every player's final money, what they spent on clues and buffs, and every buff bought.
 
 ### 7.6. Calling the Final Auction ("tranh đấu giá")
 
@@ -254,3 +255,18 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 - Between games, new players can join with the starting 100,000, and players can leave. Leaving between games gives up the player's seat and money.
 - Winning is judged as before: the most money at the end of a game. The results show each player's gain or loss against what they had at the start of that game.
 - Each game is its own record in the database (a room code can have several games), with its own seats and an `initial_balance` transaction for the money each player brought in.
+
+### 7.8. Buffs
+
+- In the personal purchase phase of every round (x.1), each player also gets their own buff offers (`BUFF_OFFER_COUNT`, 2), drawn from `src/config/buffs.json`. The panel has a Clues tab and a Buffs tab. A buff takes the place of a clue: the round's one purchase is a clue or a buff (`PERSONAL_PURCHASE_LIMIT`).
+- A buff only counts for its buyer, and only if the buyer wins the final box auction. If someone else wins the box, or nobody does, the buff does nothing and its price is lost.
+- Buffs are secret until the reveal: other players don't see that a buff was bought, or which.
+- **When it applies:** at the reveal, once the box is open, the winner's buffs change it one at a time, in the order they were bought. A later buff sees the earlier ones' changes; for example, an upgraded item can then be the most valuable one. Random choices (which item, which category) are made at the reveal, seeded from the box.
+- **What the winner gets:** the extra value of the changed items, paid to the winner as a bonus (`buff_bonus` transaction) on top of the box's value. The box's own value doesn't change for anything else: the loss shared with the other players (section 7.4) and the final call penalty (section 7.6) use the value without buffs. Buffs only touch items; the cash stays as it was.
+- **Kinds:**
+  - *Upgrade:* random items go up one rarity (Z items can't, so they're never picked). The value keeps its relative place in the new rarity's value range: the middle of B becomes the middle of A. It never goes down.
+  - *Value boost:* items chosen by a rule (most valuable, largest, random within a value range, a whole rarity or a random category, every item) are worth a percentage more; +100% doubles.
+- If no item qualifies (for example, no item worth 2,000 to 10,000), the buff does nothing.
+- Buffs don't change the estimated box value (section 7.5): it stays an estimate of the box itself, from clues only.
+- The results list every buff bought, by whom, and what each of the winner's buffs added.
+- Prices and offer count are placeholders. `bun run buffs:check` reports how often each buff applies and what it adds on average.

@@ -10,6 +10,7 @@ export interface RuleParams {
   start: string;
   rounds: number;
   offers: number;
+  buffOffers: number;
   purchaseLimit: number;
   /** The game's grid size; null outside a game. */
   boxSize: { width: number; height: number } | null;
@@ -82,13 +83,17 @@ export const en = {
   },
   stages: {
     lobby: "Lobby",
-    personal_purchase: "Personal clue purchase",
+    personal_purchase: "Personal purchase",
     shared_reveal: "Shared clue reveal",
     clueAuction: "Clue auction",
     boxAuction: "Mystery box auction",
     steps: { sealed: "sealed bids", reveal: "bids revealed", live: "live", result: "result" },
     finished: "Game over",
     abandoned: "Game abandoned",
+  },
+  buffs: {
+    mine: "Your buffs",
+    mineHint: "Applied only if you win the box",
   },
   players: {
     title: (n: number) => `Players (${n})`,
@@ -123,9 +128,13 @@ export const en = {
     movingOn: "Everyone's done. Next phase soon…",
   },
   purchase: {
-    title: (round: number) => `Round ${round}: buy clues`,
-    description: (limit: number) => `Private offers: buy ${limit === 1 ? "one" : `up to ${limit}`}.`,
+    title: (round: number) => `Round ${round}: buy a clue or a buff`,
+    description: (limit: number) =>
+      `Private offers: buy ${limit === 1 ? "one clue or one buff" : `up to ${limit}, clues and buffs together`}.`,
     noOffers: "No clues are left to offer you.",
+    tabs: { clues: "Clues", buffs: "Buffs" },
+    noBuffOffers: "No buffs to offer you.",
+    buffNote: "A buff only counts if you win the box: it applies when the box is opened. Nobody else knows you bought it.",
     paid: (amount: ReactNode): ReactNode => <>Paid {amount}</>,
     limitReached: "Limit reached",
     done: "I'm done buying",
@@ -170,7 +179,7 @@ export const en = {
     youWin: "You win!",
     othersWin: (names: string[]) => `${names.join(" and ")} ${names.length > 1 ? "tie" : "wins"}!`,
     player: "Player",
-    spentOnClues: "Spent on clues",
+    spentOnClues: "Spent",
     clues: "Clues",
     finalMoney: "Final money",
     gainLoss: "Gain / loss",
@@ -196,6 +205,17 @@ export const en = {
     revealDone: (total: number) => `All ${total} items revealed`,
     revealSkip: "Reveal all",
     nobodyBought: "Nobody bought it.",
+    buffsTitle: "Buffs",
+    buffsNone: "Nobody bought a buff.",
+    buffApplying: (title: string) => `Buff: ${title}`,
+    buffAdded: (amount: ReactNode): ReactNode => <>Added {amount}</>,
+    buffNoTarget: "Nothing to apply it to",
+    buffWasted: "No effect: didn't win the box",
+    buffBonus: (p: { name: string; amount: ReactNode }): ReactNode => (
+      <>
+        {p.name}&apos;s buffs added {p.amount}.
+      </>
+    ),
     finalCallPenalty: (p: FinalCallParams & { amount: ReactNode }): ReactNode => (
       <>
         {p.name} called the final auction (round {p.round}, {p.percent}): {p.amount}.
@@ -327,7 +347,8 @@ export const en = {
       {
         title: `${p.rounds} clue rounds`,
         points: [
-          `Personal purchase (${p.purchaseSec}s): ${p.offers} private offers, buy ${p.purchaseLimit === 1 ? "one" : `up to ${p.purchaseLimit}`}.`,
+          `Personal purchase (${p.purchaseSec}s): ${p.offers} private clue offers and ${p.buffOffers} buffs, buy ${p.purchaseLimit === 1 ? "one of them" : `up to ${p.purchaseLimit}`}.`,
+          "A buff makes the box worth more to you, but only if you win it. It's secret and applies when the box is opened.",
           "Shared clue: free for everyone.",
           "Clue auction: only the winner sees the answer.",
           `From round ${p.finalCallFirstRound}, anyone can call the final auction early. Penalty at the reveal: ${p.finalCallPenalties.map((x) => `${x.percent} (round ${x.round})`).join(", ")} of the box's value.`,

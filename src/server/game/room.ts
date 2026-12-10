@@ -15,10 +15,14 @@ import { createRng } from "@/server/boxes/generate";
 import { HttpError } from "@/server/errors";
 import { getClueDefinitions } from "@/server/clues/definitions";
 import { GameClueDrawer } from "@/server/clues/draw";
+import { applyBuffs, drawBuffOffers } from "@/server/buffs/apply";
+import { buffContent, getBuffDefinitions } from "@/server/buffs/definitions";
 import type { GeneratedBox } from "@/shared/boxes";
+import type { BuffContent, RevealedBuff } from "@/shared/buffs";
 import type { ClueContent } from "@/shared/clues";
 import {
   BOX_LOSS_SHARE_BP,
+  BUFF_OFFER_COUNT,
   CLUE_ROUNDS,
   canCallFinal,
   FINAL_CALL_FIRST_ROUND,
@@ -28,7 +32,7 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   MIN_RAISE,
-  PERSONAL_CLUE_PURCHASE_LIMIT,
+  PERSONAL_PURCHASE_LIMIT,
   STARTING_BALANCE,
   type CluePhase,
   type GamePhase,
@@ -80,7 +84,10 @@ interface RoomPlayer {
   sockets: Set<string>;
   balance: number;
   spentOnClues: number;
+  spentOnBuffs: number;
   known: KnownClue[];
+  /** Buffs bought in the current game, in purchase order. Secret until the reveal. */
+  buffs: OwnedBuffState[];
   lobbyRemovalTimer?: ReturnType<typeof setTimeout>;
 }
 
@@ -88,6 +95,20 @@ interface Offer {
   clueId: string;
   content: ClueContent;
   bought: boolean;
+}
+
+interface BuffOfferState {
+  /** Only identifies the offer; a bought buff gets its DB id (OwnedBuffState.buffId). */
+  offerId: string;
+  content: BuffContent;
+  bought: boolean;
+}
+
+interface OwnedBuffState {
+  /** buff_purchases.id */
+  buffId: string;
+  round: number;
+  content: BuffContent;
 }
 
 interface AuctionState {
@@ -110,6 +131,7 @@ type Stage =
   | {
       type: "personal_purchase";
       offers: Map<string, Offer[]>;
+      buffOffers: Map<string, BuffOfferState[]>;
       done: Set<string>;
       /** Everyone is done: the phase ends after a short pause to read the clues just bought. */
       closing?: boolean;
@@ -122,6 +144,7 @@ type Stage =
       finalCall: (FinalCall & { amount: number }) | null;
       /** Frozen when the game ends, so players leaving afterwards don't change the results. */
       standings: Standing[];
+      buffs: RevealedBuff[];
     }
   | { type: "abandoned" };
 
@@ -136,6 +159,8 @@ export class GameRoom {
   private abandonTimer: ReturnType<typeof setTimeout> | null = null;
   private box: GeneratedBox | null = null;
   private drawer: GameClueDrawer | null = null;
+  /** Buff offers and buff effects, seeded from the box like the clue draws. */
+  private buffRng: (() => number) | null = null;
   private boxResult: BoxResult | null = null;
   /** Public generation settings for the players' value estimate (never this game's box itself). */
   private valueModel: BoxValueModel | null = null;
@@ -188,7 +213,9 @@ export class GameRoom {
         sockets: new Set(),
         balance: lobby ? 0 : STARTING_BALANCE,
         spentOnClues: 0,
+        spentOnBuffs: 0,
         known: [],
+        buffs: [],
       };
       this.players.set(playerId, player);
       this.hostId ??= playerId;
@@ -410,6 +437,7 @@ export class GameRoom {
     this.valueModel = valueModel;
     // Clue draws are seeded from the box so a game is reproducible from its box seed.
     this.drawer = new GameClueDrawer(getClueDefinitions(), clueContext, createRng((box.seed ^ 0x9e3779b9) >>> 0));
+    this.buffRng = createRng((box.seed ^ 0x5bd1e995) >>> 0);
     this.boxResult = null;
     this.finalCall = null;
     this.ready.clear();
@@ -417,7 +445,9 @@ export class GameRoom {
       p.playing = true;
       p.startBalance = p.balance;
       p.spentOnClues = 0;
+      p.spentOnBuffs = 0;
       p.known = [];
+      p.buffs = [];
     }
     db.startGame(
       this.gameId,
@@ -446,7 +476,19 @@ export class GameRoom {
         })),
       );
     }
-    this.stage = { type: "personal_purchase", offers, done: new Set() };
+    const buffDefinitions = getBuffDefinitions();
+    const buffOffers = new Map<string, BuffOfferState[]>();
+    for (const p of this.seated()) {
+      buffOffers.set(
+        p.id,
+        drawBuffOffers(buffDefinitions, BUFF_OFFER_COUNT, this.buffRng!).map((def) => ({
+          offerId: crypto.randomUUID(),
+          content: buffContent(def),
+          bought: false,
+        })),
+      );
+    }
+    this.stage = { type: "personal_purchase", offers, buffOffers, done: new Set() };
     this.schedule(GAME_TIMINGS.personalPurchaseMs, () => this.enterSharedReveal());
     this.checkEarlyFinish();
   }
@@ -569,6 +611,7 @@ export class GameRoom {
       this.boxResult = {
         ...a.result,
         lossShare: shareEach > 0 ? { each: shareEach, total: shareEach * others.length } : null,
+        buffBonus: 0,
       };
     }
     // A won clue stays on screen a little longer so its winner can read the answer.
@@ -589,6 +632,8 @@ export class GameRoom {
       caller.balance -= amount;
       finalCall = { ...this.finalCall, amount };
     }
+    const boxResult = this.boxResult ?? { winnerId: null, amount: 0, lossShare: null, buffBonus: 0 };
+    const buffs = this.settleBuffs(boxResult);
     db.finishGame(this.gameId);
     const standings = this.seated()
       .map((p) => ({
@@ -597,19 +642,56 @@ export class GameRoom {
         balance: p.balance,
         startBalance: p.startBalance,
         spentOnClues: p.spentOnClues,
+        spentOnBuffs: p.spentOnBuffs,
         clueCount: p.known.length,
       }))
       .sort((a, b) => b.balance - a.balance);
     this.stage = {
       type: "finished",
-      boxResult: this.boxResult ?? { winnerId: null, amount: 0, lossShare: null },
+      boxResult,
       finalCall,
       standings,
+      buffs,
     };
     this.ready.clear();
     this.updateAbandonTimer();
     // Dropped if nobody starts another game for a while.
     this.disposeTimer = setTimeout(() => this.dispose(), FINISHED_ROOM_TTL_MS);
+  }
+
+  /**
+   * The reveal: the box winner's buffs are applied to the opened box, in the order bought, and what they add is
+   * paid to the winner. The box's own value (loss share, final call penalty) doesn't change. Every buff bought
+   * in the game is revealed; other players' buffs did nothing.
+   */
+  private settleBuffs(boxResult: BoxResult): RevealedBuff[] {
+    const winner = boxResult.winnerId ? this.players.get(boxResult.winnerId) : undefined;
+    const results = new Map<string, RevealedBuff["result"]>();
+    if (winner && winner.buffs.length > 0) {
+      const applied = applyBuffs(
+        this.box!,
+        winner.buffs.map((b) => b.content),
+        this.valueModel!.valueRanges,
+        this.buffRng!,
+      );
+      winner.buffs.forEach((b, i) => results.set(b.buffId, applied.results[i]));
+      db.settleBuffs(
+        winner.gamePlayerId!,
+        winner.buffs.map((b, i) => ({ buffPurchaseId: b.buffId, result: applied.results[i] })),
+      );
+      winner.balance += applied.bonus;
+      boxResult.buffBonus = applied.bonus;
+    }
+    return this.seated().flatMap((p) =>
+      p.buffs.map((b) => ({
+        buffId: b.buffId,
+        playerId: p.id,
+        round: b.round,
+        title: b.content.title,
+        pricePaid: b.content.price,
+        result: results.get(b.buffId) ?? null,
+      })),
+    );
   }
 
   /**
@@ -695,9 +777,9 @@ export class GameRoom {
     const offer = s.offers.get(playerId)?.find((o) => o.clueId === clueId);
     if (!offer) throw new GameError("clue_not_offered");
     if (offer.bought) throw new GameError("clue_already_bought");
-    const bought = s.offers.get(playerId)!.filter((o) => o.bought).length;
-    if (bought >= PERSONAL_CLUE_PURCHASE_LIMIT) {
-      throw new GameError("purchase_limit", { limit: PERSONAL_CLUE_PURCHASE_LIMIT });
+    const bought = this.purchasesThisRound(s, playerId);
+    if (bought >= PERSONAL_PURCHASE_LIMIT) {
+      throw new GameError("purchase_limit", { limit: PERSONAL_PURCHASE_LIMIT });
     }
     if (p.balance < offer.content.price) throw new GameError("cannot_afford_clue");
     db.purchaseClue(clueId, p.gamePlayerId!, offer.content.price);
@@ -706,7 +788,39 @@ export class GameRoom {
     p.spentOnClues += offer.content.price;
     this.learn(p, clueId, offer.content, "purchase", offer.content.price);
     // Nothing more to buy this round: the player is done with the phase.
-    if (bought + 1 >= PERSONAL_CLUE_PURCHASE_LIMIT) {
+    if (bought + 1 >= PERSONAL_PURCHASE_LIMIT) {
+      s.done.add(playerId);
+      this.checkEarlyFinish();
+    }
+    this.changed();
+  }
+
+  /** Clues and buffs bought this phase: they share PERSONAL_PURCHASE_LIMIT. */
+  private purchasesThisRound(s: Extract<Stage, { type: "personal_purchase" }>, playerId: string): number {
+    const clues = s.offers.get(playerId)?.filter((o) => o.bought).length ?? 0;
+    const buffs = s.buffOffers.get(playerId)?.filter((o) => o.bought).length ?? 0;
+    return clues + buffs;
+  }
+
+  /** Personal purchase: buy a buff instead of a clue (section 7.8). It only matters if this player wins the box. */
+  buyBuff(playerId: string, offerId: string) {
+    const p = this.seatedPlayer(playerId);
+    const s = this.stage;
+    if (s.type !== "personal_purchase") throw new GameError("not_purchase_phase");
+    const offer = s.buffOffers.get(playerId)?.find((o) => o.offerId === offerId);
+    if (!offer) throw new GameError("buff_not_offered");
+    if (offer.bought) throw new GameError("buff_already_bought");
+    const bought = this.purchasesThisRound(s, playerId);
+    if (bought >= PERSONAL_PURCHASE_LIMIT) {
+      throw new GameError("purchase_limit", { limit: PERSONAL_PURCHASE_LIMIT });
+    }
+    if (p.balance < offer.content.price) throw new GameError("cannot_afford_buff");
+    const buffId = db.purchaseBuff(p.gamePlayerId!, this.round, offer.content);
+    offer.bought = true;
+    p.balance -= offer.content.price;
+    p.spentOnBuffs += offer.content.price;
+    p.buffs.push({ buffId, round: this.round, content: offer.content });
+    if (bought + 1 >= PERSONAL_PURCHASE_LIMIT) {
       s.done.add(playerId);
       this.checkEarlyFinish();
     }
@@ -823,6 +937,12 @@ export class GameRoom {
             price: o.content.price,
             bought: o.bought,
           })),
+          buffOffers: (s.buffOffers.get(viewer.id) ?? []).map((o) => ({
+            buffId: o.offerId,
+            title: o.content.title,
+            price: o.content.price,
+            bought: o.bought,
+          })),
         };
       case "shared_reveal":
         return { type: "shared_reveal", round: this.round, clue: { title: s.clue.title, text: s.clue.text } };
@@ -852,6 +972,7 @@ export class GameRoom {
           standings,
           winnerIds: standings.filter((x) => x.balance === top).map((x) => x.playerId),
           finalCall: s.finalCall,
+          buffs: s.buffs,
         };
       }
     }
@@ -881,6 +1002,12 @@ export class GameRoom {
       stage: this.stageView(viewer),
       remainingMs: this.endsAt === null ? null : Math.max(0, this.endsAt - Date.now()),
       knownClues: viewer.known,
+      myBuffs: viewer.buffs.map((b) => ({
+        buffId: b.buffId,
+        round: b.round,
+        title: b.content.title,
+        pricePaid: b.content.price,
+      })),
       finalCall: this.finalCall,
       valueModel: this.valueModel,
     };

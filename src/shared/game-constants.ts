@@ -45,6 +45,8 @@ export const TRANSACTION_REASONS = [
   "box_payout",
   "box_loss_share",
   "final_call_penalty",
+  "buff_purchase",
+  "buff_bonus",
   "adjustment",
 ] as const;
 export type TransactionReason = (typeof TRANSACTION_REASONS)[number];
@@ -147,8 +149,14 @@ export const GAME_TIMINGS = {
 /** Smallest raise over the current price in a live auction. */
 export const MIN_RAISE = { clue: 100, box: 1_000 } as const;
 
-/** Clues a player may buy in each personal purchase phase (out of their CLUE_DRAW_COUNTS.personal_purchase offers). */
-export const PERSONAL_CLUE_PURCHASE_LIMIT = 1;
+/**
+ * Purchases a player may make in each personal purchase phase: clues and buffs together (one clue or one buff
+ * with the default of 1), out of their CLUE_DRAW_COUNTS.personal_purchase clue offers and BUFF_OFFER_COUNT buff offers.
+ */
+export const PERSONAL_PURCHASE_LIMIT = 1;
+
+/** Buffs offered to each player in each personal purchase phase (section 7.8). Placeholder value. */
+export const BUFF_OFFER_COUNT = 2;
 
 /**
  * When the box winner paid more than the box is worth, this share of their loss (basis points) is split

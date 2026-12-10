@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { CopyIcon, GavelIcon, PackageOpenIcon, PlayIcon, TrophyIcon } from "lucide-react";
+import { CopyIcon, GavelIcon, PackageOpenIcon, PlayIcon, SearchIcon, SparklesIcon, TrophyIcon } from "lucide-react";
 import { toast } from "sonner";
 import { MysteryBoxGrid } from "@/components/boxes/mystery-box-grid";
 import { useBoxReveal } from "@/components/boxes/use-box-reveal";
@@ -17,18 +17,20 @@ import { burstConfetti, enter, pop, settle, useAnime, useAnimateOnChange } from 
 import { MotionIn } from "@/components/motion";
 import type { AuctionView, GameView, StageView } from "@/shared/game";
 import type { PlacedItem } from "@/shared/boxes";
+import type { RevealedBuff } from "@/shared/buffs";
 import {
   BOX_LOSS_SHARE_BP,
   MAX_PLAYERS,
   MIN_PLAYERS,
   MIN_RAISE,
-  PERSONAL_CLUE_PURCHASE_LIMIT,
+  PERSONAL_PURCHASE_LIMIT,
 } from "@/shared/game-constants";
 import { formatRateBp } from "@/shared/rarity-rates";
 import { useI18n } from "@/i18n";
 import type { Messages } from "@/i18n/messages/en";
 import type { GameActions } from "./game-room";
 import { BoxStatsCard } from "./box-stats";
+import { BuffsCard, useBuffReveal } from "./buff-reveal";
 import { Money } from "./money";
 import { useBoxEstimate, ValueEstimate } from "./value-estimate";
 
@@ -173,62 +175,135 @@ function DoneFooter({ view, actions, label }: { view: GameView; actions: GameAct
 
 function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_purchase">) {
   const answers = new Map(view.knownClues.map((c) => [c.clueId, c.text]));
-  const boughtCount = stage.offers.filter((o) => o.bought).length;
-  const limitReached = boughtCount >= PERSONAL_CLUE_PURCHASE_LIMIT;
+  const boughtCount = stage.offers.filter((o) => o.bought).length + stage.buffOffers.filter((o) => o.bought).length;
+  const limitReached = boughtCount >= PERSONAL_PURCHASE_LIMIT;
+  const [tab, setTab] = useState<"clues" | "buffs">("clues");
   const { t, text } = useI18n();
+  const tabs = [
+    { id: "clues", label: t.purchase.tabs.clues, icon: SearchIcon },
+    { id: "buffs", label: t.purchase.tabs.buffs, icon: SparklesIcon },
+  ] as const;
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t.purchase.title(stage.round)}</CardTitle>
-        <CardDescription>{t.purchase.description(PERSONAL_CLUE_PURCHASE_LIMIT)}</CardDescription>
+        <CardDescription>{t.purchase.description(PERSONAL_PURCHASE_LIMIT)}</CardDescription>
       </CardHeader>
-      <CardContent>
-        {stage.offers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t.purchase.noOffers}</p>
-        ) : (
-          // Offers are dealt in like cards, one above the other: the question, then its price.
-          <MotionIn as="ul" variant="flip" stagger={110} delay={150} className="flex flex-col gap-2">
-            {stage.offers.map((offer) => {
-              const affordable = view.you.balance >= offer.price;
-              const blocked = !offer.bought && limitReached;
-              return (
-                <OfferCard
+      <CardContent className="flex flex-col gap-3">
+        {/* Clues or buffs: the same purchase, so switching back and forth keeps the limit. */}
+        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={cn(
+                "flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+                tab === id && "bg-card text-foreground shadow-sm",
+              )}
+            >
+              <Icon className="size-4" aria-hidden />
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === "clues" ? (
+          stage.offers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t.purchase.noOffers}</p>
+          ) : (
+            // Offers are dealt in like cards, one above the other: the question, then its price.
+            <MotionIn key="clues" as="ul" variant="flip" stagger={110} delay={150} className="flex flex-col gap-2">
+              {stage.offers.map((offer) => (
+                <OfferRow
                   key={offer.clueId}
+                  title={text(offer.title)}
+                  detail={offer.bought && answers.has(offer.clueId) ? text(answers.get(offer.clueId)!) : null}
+                  price={offer.price}
                   bought={offer.bought}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg border bg-card p-3",
-                    offer.bought && "border-emerald-500/50 bg-emerald-500/5",
-                    blocked && "opacity-60",
-                  )}
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="text-sm font-medium">{text(offer.title)}</p>
-                    {offer.bought && (
-                      <p className="text-sm text-emerald-300">{answers.has(offer.clueId) && text(answers.get(offer.clueId)!)}</p>
-                    )}
-                  </div>
-                  {offer.bought ? (
-                    <p className="shrink-0 text-xs text-muted-foreground">
-                      {t.purchase.paid(<Money amount={offer.price} tone="loss" />)}
-                    </p>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      className="shrink-0"
-                      onClick={() => actions.buyClue(offer.clueId)}
-                      disabled={!affordable || blocked}
-                    >
-                      {blocked ? t.purchase.limitReached : <Money amount={offer.price} tone="price" />}
-                    </Button>
-                  )}
-                </OfferCard>
-              );
-            })}
-          </MotionIn>
+                  blocked={!offer.bought && limitReached}
+                  affordable={view.you.balance >= offer.price}
+                  onBuy={() => actions.buyClue(offer.clueId)}
+                />
+              ))}
+            </MotionIn>
+          )
+        ) : (
+          <>
+            <p className="text-xs text-muted-foreground">{t.purchase.buffNote}</p>
+            {stage.buffOffers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t.purchase.noBuffOffers}</p>
+            ) : (
+              <MotionIn key="buffs" as="ul" variant="flip" stagger={110} delay={100} className="flex flex-col gap-2">
+                {stage.buffOffers.map((offer) => (
+                  <OfferRow
+                    key={offer.buffId}
+                    icon={<SparklesIcon className="size-4 shrink-0 text-violet-300" aria-hidden />}
+                    title={text(offer.title)}
+                    detail={null}
+                    price={offer.price}
+                    bought={offer.bought}
+                    blocked={!offer.bought && limitReached}
+                    affordable={view.you.balance >= offer.price}
+                    onBuy={() => actions.buyBuff(offer.buffId)}
+                  />
+                ))}
+              </MotionIn>
+            )}
+          </>
         )}
       </CardContent>
       <DoneFooter view={view} actions={actions} label={t.purchase.done} />
     </Card>
+  );
+}
+
+/** One clue or buff offer: what it is, then its price button (or what was paid once bought). */
+function OfferRow({
+  icon,
+  title,
+  detail,
+  price,
+  bought,
+  blocked,
+  affordable,
+  onBuy,
+}: {
+  icon?: ReactNode;
+  title: string;
+  /** Shown once bought (a clue's answer). */
+  detail: string | null;
+  price: number;
+  bought: boolean;
+  /** The round's purchase is used up. */
+  blocked: boolean;
+  affordable: boolean;
+  onBuy: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <OfferCard
+      bought={bought}
+      className={cn(
+        "flex items-center gap-3 rounded-lg border bg-card p-3",
+        bought && "border-emerald-500/50 bg-emerald-500/5",
+        blocked && "opacity-60",
+      )}
+    >
+      {icon}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-sm font-medium">{title}</p>
+        {detail && <p className="text-sm text-emerald-300">{detail}</p>}
+      </div>
+      {bought ? (
+        <p className="shrink-0 text-xs text-muted-foreground">{t.purchase.paid(<Money amount={price} tone="loss" />)}</p>
+      ) : (
+        <Button variant="outline" className="shrink-0" onClick={onBuy} disabled={!affordable || blocked}>
+          {blocked ? t.purchase.limitReached : <Money amount={price} tone="price" />}
+        </Button>
+      )}
+    </OfferCard>
   );
 }
 
@@ -564,6 +639,7 @@ function NextGameCard({ view, actions }: { view: GameView; actions: GameActions 
 }
 
 const NO_ITEMS: PlacedItem[] = [];
+const NO_BUFFS: RevealedBuff[] = [];
 
 function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
   const { boxResult } = stage;
@@ -602,7 +678,11 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {s.spentOnClues > 0 ? <Money amount={s.spentOnClues} tone="loss" signed /> : <Money amount={0} tone="auto" />}
+                    {s.spentOnClues + s.spentOnBuffs > 0 ? (
+                      <Money amount={s.spentOnClues + s.spentOnBuffs} tone="loss" signed />
+                    ) : (
+                      <Money amount={0} tone="auto" />
+                    )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{s.clueCount}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{n(s.balance)}</TableCell>
@@ -642,9 +722,11 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
  * during play, while FinishedPanel (standings, play again) is in the side column.
  */
 export function FinishedBox({ view }: { view: GameView }) {
-  const { t, n } = useI18n();
+  const { t, n, text } = useI18n();
   const stage = view.stage.type === "finished" ? view.stage : null;
   const reveal = useBoxReveal(stage?.box.items ?? NO_ITEMS);
+  // Then the winner's buffs change the opened box, one item at a time.
+  const buffs = useBuffReveal(stage?.box.items ?? NO_ITEMS, stage?.buffs ?? NO_BUFFS, reveal.done);
   if (!stage) return null;
   const { box, boxResult } = stage;
   return (
@@ -669,6 +751,15 @@ export function FinishedBox({ view }: { view: GameView }) {
                   profit: box.totalValue >= boxResult.amount,
                   diff: <Money amount={box.totalValue - boxResult.amount} tone="auto" signed />,
                 })}
+                {buffs.done && boxResult.buffBonus > 0 && (
+                  <>
+                    {" "}
+                    {t.results.buffBonus({
+                      name: nameOf(view, boxResult.winnerId, t),
+                      amount: <Money amount={boxResult.buffBonus} tone="gain" signed />,
+                    })}
+                  </>
+                )}
                 {boxResult.lossShare && (
                   <>
                     {" "}
@@ -688,9 +779,15 @@ export function FinishedBox({ view }: { view: GameView }) {
         <CardContent className="flex flex-col gap-3">
           <div className="mx-auto flex w-full max-w-[min(48rem,calc(100dvh-7rem))] flex-wrap items-center justify-between gap-2 text-sm">
             <span className="text-muted-foreground">
-              {reveal.done ? t.results.revealDone(box.items.length) : t.results.revealing(reveal.count, box.items.length)}
+              {buffs.current && !buffs.done ? (
+                <span className="font-medium text-violet-300">{t.results.buffApplying(text(buffs.current.title))}</span>
+              ) : reveal.done ? (
+                t.results.revealDone(box.items.length)
+              ) : (
+                t.results.revealing(reveal.count, box.items.length)
+              )}
               {" · "}
-              <Money amount={reveal.revealedValue} tone="gain" />
+              <Money amount={reveal.revealedValue + buffs.bonus} tone="gain" />
             </span>
             {!reveal.done && (
               <Button size="sm" variant="outline" onClick={reveal.skip}>
@@ -701,18 +798,20 @@ export function FinishedBox({ view }: { view: GameView }) {
           <MysteryBoxGrid
             width={box.width}
             height={box.height}
-            items={box.items}
+            items={buffs.items}
             tooltipLabels={t.itemTooltip}
             formatNumber={n}
             reveal={reveal}
+            buffEffect={buffs.current}
             className="mx-auto max-w-[min(48rem,calc(100dvh-7rem))]"
           />
         </CardContent>
       </Card>
 
       {/* The statistics would give the box away, so they wait until it is fully open. */}
-      {reveal.done && (
-        <MotionIn>
+      {reveal.done && buffs.done && (
+        <MotionIn stagger={150} className="flex flex-col gap-4">
+          <BuffsCard view={view} buffs={stage.buffs} winnerId={boxResult.winnerId} />
           <BoxStatsCard box={box} />
         </MotionIn>
       )}

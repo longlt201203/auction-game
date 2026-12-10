@@ -18,7 +18,8 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   MIN_RAISE,
-  PERSONAL_CLUE_PURCHASE_LIMIT,
+  PERSONAL_PURCHASE_LIMIT,
+  BUFF_OFFER_COUNT,
   STARTING_BALANCE,
 } from "@/shared/game-constants";
 
@@ -45,7 +46,8 @@ export function RulesCard({
     start: n(STARTING_BALANCE),
     rounds: CLUE_ROUNDS,
     offers: CLUE_DRAW_COUNTS.personal_purchase,
-    purchaseLimit: PERSONAL_CLUE_PURCHASE_LIMIT,
+    buffOffers: BUFF_OFFER_COUNT,
+    purchaseLimit: PERSONAL_PURCHASE_LIMIT,
     boxSize,
     minRaiseClue: n(MIN_RAISE.clue),
     minRaiseBox: n(MIN_RAISE.box),

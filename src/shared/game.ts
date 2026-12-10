@@ -2,6 +2,7 @@
 // Views are personalized: a player only ever receives the clue answers they know, and sealed bids stay hidden
 // until the reveal. Rules: docs/auction-game-core-concept.md (section 7 records the gameplay decisions).
 import type { GeneratedBox } from "./boxes";
+import type { BuffOffer, OwnedBuff, RevealedBuff } from "./buffs";
 import type { ClueKind, ClueMark, ClueValues } from "./clues";
 import type { Localized } from "./i18n";
 import type { EstimatePrior } from "./estimate";
@@ -79,6 +80,7 @@ export interface Standing {
   /** Money at the start of this game (money carries over between games in a room). */
   startBalance: number;
   spentOnClues: number;
+  spentOnBuffs: number;
   clueCount: number;
 }
 
@@ -87,6 +89,8 @@ export interface BoxResult {
   amount: number;
   /** When the winner lost money on the box: what each other player received from that loss (BOX_LOSS_SHARE_BP). */
   lossShare: { each: number; total: number } | null;
+  /** Extra value the winner's buffs added, paid to them at the reveal (0 without buffs or a winner). */
+  buffBonus: number;
 }
 
 /** Who called the final auction ("tranh đấu giá"), in which round, and the penalty share they owe (public). */
@@ -99,7 +103,7 @@ export interface FinalCall {
 
 export type StageView =
   | { type: "lobby" }
-  | { type: "personal_purchase"; round: number; offers: ClueOffer[] }
+  | { type: "personal_purchase"; round: number; offers: ClueOffer[]; buffOffers: BuffOffer[] }
   | { type: "shared_reveal"; round: number; clue: { title: Localized; text: Localized } }
   | AuctionView
   | {
@@ -111,6 +115,8 @@ export type StageView =
       winnerIds: string[];
       /** The final call and the penalty its caller paid at the reveal (included in their final money). */
       finalCall: (FinalCall & { amount: number }) | null;
+      /** Every buff bought in the game (secret until now), in purchase order. Only the box winner's applied. */
+      buffs: RevealedBuff[];
     }
   | { type: "abandoned" };
 
@@ -132,6 +138,8 @@ export interface GameView {
   /** Time left in the current step when this view was sent, or null when untimed. */
   remainingMs: number | null;
   knownClues: KnownClue[];
+  /** The viewing player's buffs in the current game. Nobody else sees them until the reveal. */
+  myBuffs: OwnedBuff[];
   /** Set once a player called the final auction: the clue rounds end after the phase in progress. */
   finalCall: FinalCall | null;
   /** Public settings for the value estimate; null before the game starts. */

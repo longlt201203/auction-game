@@ -29,6 +29,8 @@ export interface ClientToServerEvents {
   "game:ready": (payload: { ready: boolean }, ack: Ack<null>) => void;
   /** Personal purchase: buy one of your offered clues. */
   "game:buy-clue": (payload: { clueId: string }, ack: Ack<null>) => void;
+  /** Personal purchase: buy one of your offered buffs (instead of a clue; they share the purchase limit). */
+  "game:buy-buff": (payload: { buffId: string }, ack: Ack<null>) => void;
   /** Finish the personal purchase or shared reveal phase early. */
   "game:done": (ack: Ack<null>) => void;
   /** Call the final auction ("tranh đấu giá"): the box auction follows the phase in progress. Penalty at the reveal. */

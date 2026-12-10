@@ -15,6 +15,9 @@ export interface GameErrorParams {
   clue_already_bought: Record<string, never>;
   purchase_limit: { limit: number };
   cannot_afford_clue: Record<string, never>;
+  buff_not_offered: Record<string, never>;
+  buff_already_bought: Record<string, never>;
+  cannot_afford_buff: Record<string, never>;
   nothing_to_finish: Record<string, never>;
   sealed_over: Record<string, never>;
   invalid_sealed_bid: Record<string, never>;
@@ -53,8 +56,13 @@ const MESSAGES: Record<Locale, ErrorMessages> = {
     clue_not_offered: () => "That clue isn't offered to you",
     clue_already_bought: () => "You already bought that clue",
     purchase_limit: ({ limit }) =>
-      limit === 1 ? "You can only buy one clue per round" : `You can only buy ${limit} clues per round`,
+      limit === 1
+        ? "You can only buy one clue or buff per round"
+        : `You can only buy ${limit} clues or buffs per round`,
     cannot_afford_clue: () => "You can't afford that clue",
+    buff_not_offered: () => "That buff isn't offered to you",
+    buff_already_bought: () => "You already bought that buff",
+    cannot_afford_buff: () => "You can't afford that buff",
     nothing_to_finish: () => "Nothing to finish right now",
     sealed_over: () => "Sealed bidding is over",
     invalid_sealed_bid: () => "Bid a whole amount, or 0 to pass",
@@ -89,8 +97,13 @@ const MESSAGES: Record<Locale, ErrorMessages> = {
     clue_not_offered: () => "Manh mối này không được mời bán cho bạn",
     clue_already_bought: () => "Bạn đã mua manh mối này rồi",
     purchase_limit: ({ limit }) =>
-      limit === 1 ? "Mỗi vòng bạn chỉ được mua một manh mối" : `Mỗi vòng bạn chỉ được mua ${limit} manh mối`,
+      limit === 1
+        ? "Mỗi vòng bạn chỉ được mua một manh mối hoặc một buff"
+        : `Mỗi vòng bạn chỉ được mua tổng cộng ${limit} manh mối hoặc buff`,
     cannot_afford_clue: () => "Bạn không đủ tiền mua manh mối này",
+    buff_not_offered: () => "Buff này không được mời bán cho bạn",
+    buff_already_bought: () => "Bạn đã mua buff này rồi",
+    cannot_afford_buff: () => "Bạn không đủ tiền mua buff này",
     nothing_to_finish: () => "Hiện không có gì để hoàn tất",
     sealed_over: () => "Vòng đặt giá kín đã kết thúc",
     invalid_sealed_bid: () => "Hãy đặt một số tiền nguyên, hoặc 0 để bỏ qua",

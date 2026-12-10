@@ -6,6 +6,7 @@ import { getDb } from "@/server/db";
 import {
   auctions,
   bids,
+  buffPurchases,
   clueGrants,
   clues,
   gamePlayers,
@@ -13,6 +14,7 @@ import {
   players,
   transactions,
 } from "@/server/db/schema";
+import type { BuffContent, BuffResult } from "@/shared/buffs";
 import type { ClueContent } from "@/shared/clues";
 import type { AuctionType, CluePhase, GamePhase, TransactionReason } from "@/shared/game-constants";
 
@@ -57,7 +59,7 @@ function applyMoneyTx(
   gamePlayerId: string,
   amount: number,
   reason: TransactionReason,
-  refs: { clueId?: string; auctionId?: string } = {},
+  refs: { clueId?: string; auctionId?: string; buffPurchaseId?: string } = {},
 ) {
   tx.insert(transactions).values({ gamePlayerId, amount, reason, ...refs }).run();
   tx.update(gamePlayers)
@@ -71,7 +73,7 @@ export function applyMoney(
   gamePlayerId: string,
   amount: number,
   reason: TransactionReason,
-  refs: { clueId?: string; auctionId?: string } = {},
+  refs: { clueId?: string; auctionId?: string; buffPurchaseId?: string } = {},
 ) {
   getDb().transaction((tx) => applyMoneyTx(tx, gamePlayerId, amount, reason, refs));
 }
@@ -125,6 +127,29 @@ export function purchaseClue(clueId: string, gamePlayerId: string, price: number
   getDb().transaction((tx) => {
     tx.insert(clueGrants).values({ clueId, gamePlayerId, pricePaid: price }).run();
     if (price > 0) applyMoneyTx(tx, gamePlayerId, -price, "clue_purchase", { clueId });
+  });
+}
+
+/** Personal purchase: pay for a buff. Returns the purchase id. */
+export function purchaseBuff(gamePlayerId: string, round: number, content: BuffContent): string {
+  return getDb().transaction((tx) => {
+    const id = tx
+      .insert(buffPurchases)
+      .values({ gamePlayerId, round, content, pricePaid: content.price })
+      .returning({ id: buffPurchases.id })
+      .get().id;
+    if (content.price > 0) applyMoneyTx(tx, gamePlayerId, -content.price, "buff_purchase", { buffPurchaseId: id });
+    return id;
+  });
+}
+
+/** At the reveal: what the box winner's buffs did, and the bonus paid for each. */
+export function settleBuffs(gamePlayerId: string, results: { buffPurchaseId: string; result: BuffResult }[]) {
+  getDb().transaction((tx) => {
+    for (const { buffPurchaseId, result } of results) {
+      tx.update(buffPurchases).set({ result }).where(eq(buffPurchases.id, buffPurchaseId)).run();
+      if (result.bonus > 0) applyMoneyTx(tx, gamePlayerId, result.bonus, "buff_bonus", { buffPurchaseId });
+    }
   });
 }
 

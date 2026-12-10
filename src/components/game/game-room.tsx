@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type Ref } from "react";
 import Link from "next/link";
-import { CheckIcon, CrownIcon, LogOutIcon, TimerIcon, WifiOffIcon } from "lucide-react";
+import { CheckIcon, CrownIcon, LogOutIcon, SparklesIcon, TimerIcon, WifiOffIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -40,6 +40,7 @@ function makeActions(socket: GameClientSocket, i18n: I18n) {
     start: () => s().emit("game:start", onAck),
     setReady: (ready: boolean) => s().emit("game:ready", { ready }, onAck),
     buyClue: (clueId: string) => s().emit("game:buy-clue", { clueId }, onAck),
+    buyBuff: (buffId: string) => s().emit("game:buy-buff", { buffId }, onAck),
     done: () => s().emit("game:done", onAck),
     callFinal: () => s().emit("game:call-final", onAck),
     sealedBid: (amount: number) => s().emit("auction:sealed-bid", { amount }, onAck),
@@ -273,7 +274,7 @@ function PlayerInfoCard({
   balanceRef: Ref<HTMLDivElement>;
   className?: string;
 }) {
-  const { t, n } = useI18n();
+  const { t, n, text } = useI18n();
   const leaderId = view.stage.type === "auction" ? view.stage.leaderId : null;
   const inGame = ["personal_purchase", "shared_reveal", "auction"].includes(view.stage.type);
   const finished = view.stage.type === "finished";
@@ -288,6 +289,23 @@ function PlayerInfoCard({
             </div>
           </div>
           <Money amount={view.you.balance - view.you.startBalance} tone="auto" signed className="text-sm" />
+        </CardContent>
+      )}
+      {/* Only you see your buffs while the game runs; the results show everyone's. */}
+      {inGame && view.myBuffs.length > 0 && (
+        <CardContent className="flex flex-col gap-1.5 border-b pb-3">
+          <div className="flex items-baseline justify-between gap-2 text-xs">
+            <span className="font-medium text-violet-300">{t.buffs.mine}</span>
+            <span className="text-muted-foreground">{t.buffs.mineHint}</span>
+          </div>
+          <ul className="flex flex-col gap-1">
+            {view.myBuffs.map((b) => (
+              <MotionIn as="li" variant="pop" key={b.buffId} className="flex items-start gap-1.5 text-sm">
+                <SparklesIcon className="mt-0.5 size-3.5 shrink-0 text-violet-300" aria-hidden />
+                <span className="min-w-0 flex-1">{text(b.title)}</span>
+              </MotionIn>
+            ))}
+          </ul>
         </CardContent>
       )}
       <CardHeader>

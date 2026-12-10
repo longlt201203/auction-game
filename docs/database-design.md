@@ -24,6 +24,8 @@ erDiagram
     auctions ||--o{ bids : receives
     game_players ||--o{ bids : places
     game_players ||--o{ transactions : "balance changes"
+    game_players ||--o{ buff_purchases : buys
+    buff_purchases ||--o{ transactions : "paid / paid out"
 ```
 
 ## Tables
@@ -45,6 +47,7 @@ erDiagram
 | `auctions` | A clue auction (one per round) or the final box auction (one per game). | A clue auction must name a clue and a round; a box auction must name neither. Uniqueness is enforced per game and round. |
 | `bids` | Every bid placed in an auction. | Amount > 0. |
 | `transactions` | An append-only ledger of every balance change. | Reason is one of the known values. |
+| `buff_purchases` | A buff a game player bought in a personal purchase phase: the round, the buff as offered (`content`, JSON), the price paid, and at the reveal what it did (`result`, JSON; null for buffs whose buyer didn't win the box). Offers that weren't bought aren't stored. | Round between 1 and 4; price ≥ 0. |
 
 ## Design decisions
 

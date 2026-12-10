@@ -107,6 +107,7 @@ export function registerSocketHandlers(io: GameServer) {
     socket.on("game:start", (ack) => act(ack, (room, id) => room.start(id)));
     socket.on("game:ready", (payload, ack) => act(ack, (room, id) => room.setReady(id, payload?.ready === true)));
     socket.on("game:buy-clue", (payload, ack) => act(ack, (room, id) => room.buyClue(id, String(payload?.clueId))));
+    socket.on("game:buy-buff", (payload, ack) => act(ack, (room, id) => room.buyBuff(id, String(payload?.buffId))));
     socket.on("game:done", (ack) => act(ack, (room, id) => room.done(id)));
     socket.on("game:call-final", (ack) => act(ack, (room, id) => room.callFinal(id)));
     socket.on("auction:sealed-bid", (payload, ack) =>

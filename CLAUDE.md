@@ -33,6 +33,7 @@ bun run db:studio  # browse the DB with Drizzle Studio
 bun run db:seed    # load the admin seed (seed/) into the DB: for a new machine; only adds, skips names that exist
 bun run db:export-seed  # write the DB's admin data (categories, items, rarity rates/ranges, box size, uploaded images) to seed/
 bun run clues:check  # validate src/config/clues.json, regenerate clues.schema.json, try every clue on generated boxes
+bun run buffs:check  # validate src/config/buffs.json, apply every buff to generated boxes (hit rate, average bonus vs price)
 ```
 
 `server.ts` and everything it imports (`src/server/socket.ts`, `src/server/game/**`, clue code) are loaded once when the server starts and are **not** hot-reloaded; only Next pages and route handlers are. After changing socket or game code, restart `bun run dev`, or the browser keeps talking to the old handlers. Client socket requests time out with a "restart the dev server" toast when that happens.
@@ -56,7 +57,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
 - **Rule constants:** these are in `game-constants.ts`:
   - timings and raise steps (`GAME_TIMINGS`, `MIN_RAISE`);
   - player limits and the starting balance (`MIN_PLAYERS`, `MAX_PLAYERS`, `STARTING_BALANCE`);
-  - the clue purchase limit per round (`PERSONAL_CLUE_PURCHASE_LIMIT`);
+  - the purchase limit per round, clues and buffs together (`PERSONAL_PURCHASE_LIMIT`), and the buff offers per player (`BUFF_OFFER_COUNT`);
   - the share of a box loss that goes to the other players (`BOX_LOSS_SHARE_BP`);
   - calling the final auction early ("tranh đấu giá"): the penalty per round (`FINAL_CALL_PENALTY_BP`) and `canCallFinal`, used by both `GameRoom.callFinal` and the button in `src/components/game/final-call.tsx`. Rule: section 7.6 of the concept doc.
 - The client side is `src/lib/socket.ts`, a browser singleton that is not auto-connected, and `src/hooks/use-socket.ts`, which connects on mount and reports `connected`. Components that use sockets must be client components.
@@ -110,6 +111,14 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
   - A drawn clue is stored as `ClueContent` (rendered text included) in `clues.content`, so later JSON edits don't change past games.
   - To add a kind: add its params in `CLUE_KIND_PARAMS` and its evaluator in `EVALUATORS`, then run `bun run clues:check`. Always run `clues:check` after editing the JSON.
   - The box generator page (`POST /api/boxes/preview`) shows a sample game draw and every clue evaluated for the previewed box.
+- **Buffs (section 7.8 of the concept doc) are config like clues:** kinds are code, definitions are JSON.
+  - `src/shared/buffs.ts`: the file format (`BUFF_KIND_PARAMS`, kinds `upgrade_rarity` and `boost_value`) and the view types.
+  - `src/config/buffs.json`: the buffs (id, kind, params, title per language, price, weight). Run `bun run buffs:check` after editing it.
+  - `src/server/buffs/apply.ts`: `applyBuffs` (pure, seeded; applies buffs in order to a copy of the box's items, returns per-buff effects and the bonus) and `drawBuffOffers`.
+  - **In the room:** buff offers are drawn per player in each personal purchase phase and share `PERSONAL_PURCHASE_LIMIT` with clues (`buyBuff`). At `finishGame`, `settleBuffs` applies only the box winner's buffs and pays the extra value as a `buff_bonus` transaction; the box's own value (loss share, final call penalty) is unchanged. Buffs are stored in `buff_purchases`.
+  - **Not in the estimate:** the value estimate (and the AI opponent) never reads buffs; keep it that way.
+  - **Secrecy:** a player's buffs are only in their own view (`GameView.myBuffs`) until the game ends; the finished stage then lists all of them (`buffs`). Don't put other players' buffs, or a buff count, into a view before that.
+  - **UI:** the purchase panel's Clues / Buffs tabs; your buffs in the player card; at the results, `useBuffReveal` (`buff-reveal.tsx`) plays the winner's changes on the opened box (`MysteryBoxGrid`'s `buffEffect`, `playBuffEffect`) after the item reveal, then `BuffsCard` lists every buff.
 - **Box UI:** `MysteryBoxGrid` (`src/components/boxes/`) draws any `PlacedItem[]` on the grid. Each item has a tooltip (`ItemTooltipBody` in `item-tooltip.tsx`, shared with the player's box view, where attributes no clue revealed show as unknown). Game screens pass `tooltipLabels` and `formatNumber` in the player's language; the defaults are English for admin. `box-stats.tsx` shows the revealed box's statistics at the end of the game. Rarity colors live in `src/components/items/item-visuals.tsx`; reuse them rather than redefining them. The grid also draws rarity effects (glow, particles, light sweep) from `RARITY_EFFECTS` in the same file, through `RarityAura` (`src/components/boxes/rarity-aura.tsx`), a click-through layer over each item's area; `effects={false}` turns them off. At the end of the game the box opens one item at a time: `useBoxReveal` (`src/components/boxes/use-box-reveal.ts`) orders the items least rare first and times them, and the grid's `reveal` prop draws only revealed items and plays `playItemReveal` / `RevealCharge` (`reveal-effects.tsx`). Per-rarity timing and strength are `RARITY_REVEAL` in `item-visuals.tsx`.
 - **Box size is data:** `DEFAULT_BOX_SIZE`, `MIN_BOX_SIDE` and `MAX_BOX_SIDE` are in `game-constants.ts`, but the size in use comes from `getBoxSize()`. Never assume a fixed size: generation takes `size`, a box carries its own `width`/`height`, and players get it as `GameView.valueModel.boxSize`. `estimateBoxValue` takes the cell count. Clue areas wider than the box are cut to it, so "full row" clues use 24.
 - **Shared constants:** `src/shared/game-constants.ts` holds the fixed rules: item size limits, rarities, phases, cash-ratio bounds and the enum value lists. The database CHECK constraints are built from these lists, so add new enum values there.

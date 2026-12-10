@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { animate, stagger } from "animejs";
 import { prefersReducedMotion, settle } from "@/lib/motion";
 import { RarityAura } from "./rarity-aura";
-import { playItemReveal, RevealCharge } from "./reveal-effects";
+import { playBuffEffect, playItemReveal, RevealCharge } from "./reveal-effects";
 import type { BoxRevealState } from "./use-box-reveal";
 import type { PlacedItem } from "@/shared/boxes";
 import {
@@ -35,6 +35,7 @@ export function MysteryBoxGrid({
   tooltipLabels = EN_ITEM_TOOLTIP_LABELS,
   formatNumber = (v) => enNumber.format(v),
   reveal,
+  buffEffect,
   effects = true,
 }: {
   width: number;
@@ -53,6 +54,8 @@ export function MysteryBoxGrid({
    * rarity's effect, and the next rare one's place pulses. Omit to show every item.
    */
   reveal?: BoxRevealState;
+  /** Plays a buff's effect on one item (playBuffEffect) each time `key` changes. */
+  buffEffect?: { key: number; index: number; label: string } | null;
   /** Glow, particles and light sweeps on items by rarity (RARITY_EFFECTS). */
   effects?: boolean;
 }) {
@@ -91,6 +94,20 @@ export function MysteryBoxGrid({
     const stops = stopEffects.current;
     return () => stops.forEach((stop) => stop());
   }, []);
+
+  const buffKey = buffEffect?.key ?? null;
+  useLayoutEffect(() => {
+    const grid = ref.current;
+    const layer = fxLayer.current;
+    if (!buffEffect || !grid || !layer) return;
+    const tile = grid.querySelector<HTMLElement>(`[data-grid-item][data-index="${buffEffect.index}"]`);
+    if (!tile) return;
+    const stop = playBuffEffect({ layer, tile, label: buffEffect.label });
+    stopEffects.current.add(stop);
+    window.setTimeout(() => stopEffects.current.delete(stop), 2500);
+    // Once per key: a new view with the same step must not replay it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buffKey]);
 
   // A press anywhere other than an item of this grid (or an item tooltip) clears the selection. Presses on
   // items are left to their click handler, which selects that item or, on the selected one, clears it.

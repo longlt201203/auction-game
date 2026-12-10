@@ -13,7 +13,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "bun src/server/db/seed.ts",
     "db:export-seed": "bun src/server/db/export-seed.ts",
-    "clues:check": "bun src/server/clues/check.ts"
+    "clues:check": "bun src/server/clues/check.ts",
+    "buffs:check": "bun src/server/buffs/check.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

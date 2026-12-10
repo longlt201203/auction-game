@@ -312,6 +312,32 @@ export const clueGrants = sqliteTable(
   ],
 );
 
+/**
+ * A buff bought in a personal purchase phase (section 7.8 of the concept doc). Offers that weren't bought aren't
+ * stored. `result` is filled at the reveal for the box winner's buffs (the only ones that apply).
+ */
+export const buffPurchases = sqliteTable(
+  "buff_purchases",
+  {
+    id: id(),
+    gamePlayerId: text("game_player_id")
+      .notNull()
+      .references(() => gamePlayers.id, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    /** The buff as offered (BuffContent): JSON, typed in app code. */
+    content: text("content", { mode: "json" }).notNull(),
+    pricePaid: integer("price_paid").notNull(),
+    /** What it did at the reveal (BuffResult); null until then, and for buffs whose buyer didn't win the box. */
+    result: text("result", { mode: "json" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("buff_purchases_game_player_idx").on(t.gamePlayerId),
+    check("buff_purchases_round_ck", sql`${t.round} BETWEEN 1 AND ${sql.raw(String(CLUE_ROUNDS))}`),
+    check("buff_purchases_price_ck", sql`${t.pricePaid} >= 0`),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // Auctions & money
 // ---------------------------------------------------------------------------
@@ -390,6 +416,7 @@ export const transactions = sqliteTable(
     reason: text("reason", { enum: TRANSACTION_REASONS }).notNull(),
     clueId: text("clue_id").references(() => clues.id, { onDelete: "set null" }),
     auctionId: text("auction_id").references(() => auctions.id, { onDelete: "set null" }),
+    buffPurchaseId: text("buff_purchase_id").references(() => buffPurchases.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [

@@ -42,13 +42,17 @@ export const vi: Messages = {
   },
   stages: {
     lobby: "Phòng chờ",
-    personal_purchase: "Mua manh mối riêng",
+    personal_purchase: "Mua riêng",
     shared_reveal: "Manh mối chung",
     clueAuction: "Đấu giá manh mối",
     boxAuction: "Đấu giá hộp bí ẩn",
     steps: { sealed: "đặt giá kín", reveal: "công bố giá", live: "trực tiếp", result: "kết quả" },
     finished: "Kết thúc",
     abandoned: "Trò chơi bị bỏ",
+  },
+  buffs: {
+    mine: "Buff của bạn",
+    mineHint: "Chỉ áp dụng nếu bạn thắng hộp",
   },
   players: {
     title: (n) => `Người chơi (${n})`,
@@ -83,9 +87,13 @@ export const vi: Messages = {
     movingOn: "Mọi người đã xong. Sắp sang giai đoạn tiếp…",
   },
   purchase: {
-    title: (round) => `Vòng ${round}: mua manh mối`,
-    description: (limit) => `Manh mối riêng: được mua ${limit === 1 ? "một" : `tối đa ${limit}`}.`,
+    title: (round) => `Vòng ${round}: mua manh mối hoặc buff`,
+    description: (limit) =>
+      `Ưu đãi riêng: được mua ${limit === 1 ? "một manh mối hoặc một buff" : `tối đa ${limit}, tính cả manh mối và buff`}.`,
     noOffers: "Không còn manh mối nào để mời bạn.",
+    tabs: { clues: "Manh mối", buffs: "Buff" },
+    noBuffOffers: "Không có buff nào để mời bạn.",
+    buffNote: "Buff chỉ có tác dụng nếu bạn thắng hộp: nó được áp dụng khi mở hộp. Không ai khác biết bạn đã mua.",
     paid: (amount): ReactNode => <>Đã trả {amount}</>,
     limitReached: "Đã đủ lượt mua",
     done: "Tôi mua xong rồi",
@@ -129,7 +137,7 @@ export const vi: Messages = {
     youWin: "Bạn thắng!",
     othersWin: (names) => `${names.join(" và ")} ${names.length > 1 ? "đồng hạng nhất" : "thắng"}!`,
     player: "Người chơi",
-    spentOnClues: "Chi cho manh mối",
+    spentOnClues: "Đã chi",
     clues: "Manh mối",
     finalMoney: "Tiền cuối cùng",
     gainLoss: "Lãi / lỗ",
@@ -155,6 +163,17 @@ export const vi: Messages = {
     revealDone: (total) => `Đã mở hết ${total} món`,
     revealSkip: "Mở tất cả",
     nobodyBought: "Không ai mua hộp.",
+    buffsTitle: "Buff",
+    buffsNone: "Không ai mua buff.",
+    buffApplying: (title) => `Buff: ${title}`,
+    buffAdded: (amount): ReactNode => <>Thêm {amount}</>,
+    buffNoTarget: "Không có vật phẩm nào để áp dụng",
+    buffWasted: "Không có tác dụng: không thắng hộp",
+    buffBonus: (p): ReactNode => (
+      <>
+        Buff của {p.name} đã thêm {p.amount}.
+      </>
+    ),
     finalCallPenalty: (p): ReactNode => (
       <>
         {p.name} đã tranh đấu giá (vòng {p.round}, {p.percent}): {p.amount}.
@@ -285,7 +304,8 @@ export const vi: Messages = {
       {
         title: `${p.rounds} vòng manh mối`,
         points: [
-          `Mua riêng (${p.purchaseSec} giây): ${p.offers} manh mối riêng, được mua ${p.purchaseLimit === 1 ? "một" : `tối đa ${p.purchaseLimit}`}.`,
+          `Mua riêng (${p.purchaseSec} giây): ${p.offers} manh mối và ${p.buffOffers} buff riêng, được mua ${p.purchaseLimit === 1 ? "một trong số đó" : `tối đa ${p.purchaseLimit}`}.`,
+          "Buff làm hộp có giá trị hơn với bạn, nhưng chỉ khi bạn thắng hộp. Buff được giữ bí mật và áp dụng khi mở hộp.",
           "Manh mối chung: miễn phí cho mọi người.",
           "Đấu giá manh mối: chỉ người thắng thấy câu trả lời.",
           `Từ vòng ${p.finalCallFirstRound}, bất kỳ ai cũng có thể "tranh đấu giá" để vào chung kết sớm. Phạt khi mở hộp: ${p.finalCallPenalties.map((x) => `${x.percent} (vòng ${x.round})`).join(", ")} giá trị hộp.`,
