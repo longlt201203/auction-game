@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type Ref } from "react";
 import Link from "next/link";
 import { CheckIcon, CrownIcon, LogOutIcon, TimerIcon, WifiOffIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -22,10 +22,8 @@ import { Money } from "./money";
 import { useBoxEstimate } from "./value-estimate";
 import { NameForm } from "./name-form";
 import { BoxIntelCard, type ClueFocus } from "./box-intel";
-import { RarityReferenceCard } from "./rarity-reference";
-import { CatalogCard } from "./catalog-card";
-import { RulesCard } from "./rules-card";
-import { StagePanel } from "./stage-panels";
+import { RoomTools } from "./room-tools";
+import { FinishedBox, StagePanel } from "./stage-panels";
 import { FinalCallCard } from "./final-call";
 
 /** Player actions; failures are shown as toasts. */
@@ -88,7 +86,7 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
   const { socket, connected } = useSocket();
   const [state, setState] = useState<{ view: GameView; endsAt: number | null } | null>(null);
   const i18n = useI18n();
-  const { t, n } = i18n;
+  const { t } = i18n;
   // The join error is kept as a failure (or "no response") and worded at render time, so it follows the language.
   const [joinError, setJoinError] = useState<AckFailure | "no_response" | null>(null);
   const actions = useMemo(() => makeActions(socket, i18n), [socket, i18n]);
@@ -146,92 +144,152 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
   if (!state) return <p className="text-muted-foreground">{connected ? t.room.joining : t.room.connecting}</p>;
 
   const { view } = state;
-  const inGame = view.stage.type !== "lobby";
+  const finished = view.stage.type === "finished";
   // The box view is for deciding bids; once the game ends the real box is shown instead.
   // Players sitting the game out have nothing to bid with, so they only see the phase.
   const showIntel = view.you.playing && ["personal_purchase", "shared_reveal", "auction"].includes(view.stage.type);
 
   return (
-    <MotionIn stagger={90} className="flex w-full max-w-6xl flex-col gap-4">
-      {/* Sticky, so the timer and money stay in view while scrolling down to the box. Above the grid's rarity effects (z-30). */}
-      <header className="sticky top-2 z-40 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-card/90 px-4 py-3 shadow-lg shadow-black/30 backdrop-blur">
-        <div>
-          <div className="text-xs text-muted-foreground">{t.room.game}</div>
-          <div className="font-mono text-lg font-semibold tracking-widest">{view.code}</div>
-        </div>
-        {inGame && view.round > 0 && view.stage.type !== "finished" && (
-          <div>
-            <div className="text-xs text-muted-foreground">{t.room.round}</div>
-            <div className="text-lg font-semibold tabular-nums">
-              {view.stage.type === "auction" && view.stage.lot.kind === "box" ? t.room.final : `${view.round} / ${CLUE_ROUNDS}`}
-            </div>
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="text-xs text-muted-foreground">{t.room.phase}</div>
-          {/* Keyed by the label so each new phase slides in. */}
-          <MotionIn key={stageLabel(view.stage, t)} variant="slide" className="truncate text-lg font-semibold">
-            {stageLabel(view.stage, t)}
-          </MotionIn>
-        </div>
-        {secondsLeft !== null && (
-          <div
-            ref={timerRef}
-            className={cn("flex items-center gap-1.5 text-2xl font-semibold tabular-nums", secondsLeft <= 5 && "text-destructive")}
-          >
-            <TimerIcon className="size-5" aria-hidden />
-            {secondsLeft}s
-          </div>
-        )}
-        {inGame && (
-          <div className="text-right">
-            <div className="text-xs text-muted-foreground">{t.room.yourMoney}</div>
-            <div ref={balanceRef} className="origin-right text-lg font-semibold tabular-nums">
-              <AnimatedNumber value={view.you.balance} format={n} />
-            </div>
-            <Money amount={view.you.balance - view.you.startBalance} tone="auto" signed className="text-xs" />
-          </div>
-        )}
-        {!connected && (
-          <Badge variant="destructive">
-            <WifiOffIcon /> {t.room.reconnecting}
-          </Badge>
-        )}
-        {/* Leaving is explicit (not an unmount effect, which Strict Mode would fire on mount in dev). */}
-        <Link
-          href="/"
-          onClick={() => socket.emit("room:leave")}
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
-        >
-          <LogOutIcon /> {t.room.leave}
-        </Link>
-        <LanguageSwitcher />
-      </header>
+    // Large screens: tool rail | box grid | player info, round and timer, the phase's panel (the right column
+    // stays in view while the page scrolls). Smaller screens stack them: tools, round and timer (sticky),
+    // the phase's panel, the grid, then player info.
+    <div className="flex w-full max-w-[100rem] flex-col gap-4 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_minmax(20rem,26rem)] lg:items-start">
+      <RoomTools view={view} className="order-0 flex-row lg:sticky lg:top-4 lg:flex-col" />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="order-3 flex min-w-0 flex-col gap-4 lg:order-none">
+        {showIntel ? (
+          <BoxIntelCard clues={view.knownClues} focus={focus} estimate={estimate} valueModel={view.valueModel} />
+        ) : finished ? (
+          // Results: the opened box takes the grid's place; standings go in the side column.
+          <FinishedBox view={view} />
+        ) : (
+          // Lobby and sitting out: the phase's panel takes the centre.
           <StagePanel view={view} actions={actions} />
-          {view.you.playing && <FinalCallCard view={view} actions={actions} />}
-          {showIntel && <BoxIntelCard clues={view.knownClues} focus={focus} estimate={estimate} valueModel={view.valueModel} />}
-        </div>
-        <aside className="flex flex-col gap-4">
-          <RulesCard boxSize={view.valueModel?.boxSize ?? null} />
-          <PlayersCard view={view} />
-          {inGame && view.valueModel && <RarityReferenceCard valueRanges={view.valueModel.valueRanges} />}
-          {inGame && view.valueModel && <CatalogCard catalog={view.valueModel.catalog} />}
-        </aside>
+        )}
       </div>
-    </MotionIn>
+
+      {/* "contents" on small screens, so its cards are ordered with the rest of the page. */}
+      <aside className="contents lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto lg:pb-1">
+        <PlayerInfoCard view={view} balanceRef={balanceRef} className="order-4 lg:order-none" />
+        <RoundCard
+          view={view}
+          secondsLeft={secondsLeft}
+          timerRef={timerRef}
+          connected={connected}
+          onLeave={() => socket.emit("room:leave")}
+          className="sticky top-2 z-40 order-1 lg:static lg:order-none"
+        />
+        {(showIntel || finished) && (
+          <div className="order-2 flex flex-col gap-4 lg:order-none">
+            <StagePanel view={view} actions={actions} />
+            {view.you.playing && <FinalCallCard view={view} actions={actions} />}
+          </div>
+        )}
+        {!showIntel && view.you.playing && view.stage.type !== "lobby" && view.stage.type !== "finished" && (
+          <FinalCallCard view={view} actions={actions} />
+        )}
+      </aside>
+    </div>
   );
 }
 
-function PlayersCard({ view }: { view: GameView }) {
+/** Room code, round, phase and the countdown, plus language and leave. */
+function RoundCard({
+  view,
+  secondsLeft,
+  timerRef,
+  connected,
+  onLeave,
+  className,
+}: {
+  view: GameView;
+  secondsLeft: number | null;
+  timerRef: Ref<HTMLDivElement>;
+  connected: boolean;
+  onLeave: () => void;
+  className?: string;
+}) {
   const { t } = useI18n();
+  const inGame = view.stage.type !== "lobby";
+  const label = stageLabel(view.stage, t);
+  return (
+    // Above the grid's rarity effects (z-30) when it sticks on small screens.
+    <Card size="sm" className={cn("bg-card/90 shadow-lg shadow-black/30 backdrop-blur", className)}>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <div className="mr-auto">
+            <div className="text-xs text-muted-foreground">{t.room.game}</div>
+            <div className="font-mono text-lg font-semibold tracking-widest">{view.code}</div>
+          </div>
+          {!connected && (
+            <Badge variant="destructive">
+              <WifiOffIcon /> {t.room.reconnecting}
+            </Badge>
+          )}
+          <LanguageSwitcher />
+          {/* Leaving is explicit (not an unmount effect, which Strict Mode would fire on mount in dev). */}
+          <Link href="/" onClick={onLeave} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <LogOutIcon /> {t.room.leave}
+          </Link>
+        </div>
+        <div className="flex items-end gap-4">
+          {inGame && view.round > 0 && view.stage.type !== "finished" && (
+            <div>
+              <div className="text-xs text-muted-foreground">{t.room.round}</div>
+              <div className="text-lg font-semibold tabular-nums">
+                {view.stage.type === "auction" && view.stage.lot.kind === "box" ? t.room.final : `${view.round} / ${CLUE_ROUNDS}`}
+              </div>
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-muted-foreground">{t.room.phase}</div>
+            {/* Keyed by the label so each new phase slides in. */}
+            <MotionIn key={label} variant="slide" className="truncate text-lg font-semibold">
+              {label}
+            </MotionIn>
+          </div>
+          {secondsLeft !== null && (
+            <div
+              ref={timerRef}
+              className={cn("flex items-center gap-1.5 text-3xl font-bold tabular-nums", secondsLeft <= 5 && "text-destructive")}
+            >
+              <TimerIcon className="size-6" aria-hidden />
+              {secondsLeft}s
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Your money, then everyone in the room. */
+function PlayerInfoCard({
+  view,
+  balanceRef,
+  className,
+}: {
+  view: GameView;
+  balanceRef: Ref<HTMLDivElement>;
+  className?: string;
+}) {
+  const { t, n } = useI18n();
   const leaderId = view.stage.type === "auction" ? view.stage.leaderId : null;
   const inGame = ["personal_purchase", "shared_reveal", "auction"].includes(view.stage.type);
   const finished = view.stage.type === "finished";
   return (
-    <Card size="sm">
+    <Card size="sm" className={className}>
+      {view.stage.type !== "lobby" && (
+        <CardContent className="flex items-end justify-between gap-2 border-b pb-3">
+          <div>
+            <div className="text-xs text-muted-foreground">{t.room.yourMoney}</div>
+            <div ref={balanceRef} className="origin-left text-2xl font-bold tabular-nums">
+              <AnimatedNumber value={view.you.balance} format={n} />
+            </div>
+          </div>
+          <Money amount={view.you.balance - view.you.startBalance} tone="auto" signed className="text-sm" />
+        </CardContent>
+      )}
       <CardHeader>
         <CardTitle>{t.players.title(view.players.length)}</CardTitle>
       </CardHeader>

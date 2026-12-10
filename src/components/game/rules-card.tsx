@@ -25,14 +25,18 @@ import {
 /** `boxSize`: the game's grid size; outside a game (home screen) the rules don't name one, since admins can change it. */
 export function RulesCard({
   defaultOpen = false,
+  collapsible = true,
   className,
   boxSize = null,
 }: {
   defaultOpen?: boolean;
+  /** false: always open, with a plain title (e.g. inside a dialog). */
+  collapsible?: boolean;
   className?: string;
   boxSize?: BoxSize | null;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [toggled, setOpen] = useState(defaultOpen);
+  const open = !collapsible || toggled;
   const { t, n } = useI18n();
   const sec = (ms: number) => Math.round(ms / 1000);
   const sections = t.rules.sections({
@@ -62,6 +66,7 @@ export function RulesCard({
     <Card size="sm" className={className}>
       <CardHeader>
         <CardTitle>
+          {collapsible ? (
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
@@ -73,6 +78,12 @@ export function RulesCard({
             <span className="flex-1">{t.rules.title}</span>
             <ChevronDownIcon className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
           </button>
+          ) : (
+            <span className="flex items-center gap-2">
+              <BookOpenIcon className="size-4" aria-hidden />
+              {t.rules.title}
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
       {open && (

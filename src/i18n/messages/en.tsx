@@ -77,6 +77,8 @@ export const en = {
     yourMoney: "Your money",
     reconnecting: "Reconnecting",
     leave: "Leave",
+    /** Short labels of the side rail buttons. */
+    tools: { rules: "Rules", catalog: "Catalog", values: "Values" },
   },
   stages: {
     lobby: "Lobby",
@@ -126,7 +128,6 @@ export const en = {
     noOffers: "No clues are left to offer you.",
     paid: (amount: ReactNode): ReactNode => <>Paid {amount}</>,
     limitReached: "Limit reached",
-    buyFor: (amount: ReactNode): ReactNode => <>Buy for {amount}</>,
     done: "I'm done buying",
   },
   reveal: {

@@ -77,10 +77,11 @@ export function BoxIntelCard({
           <PackageSearchIcon className="size-5" aria-hidden /> {t.intel.title}
         </CardTitle>
       </CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-[minmax(0,1fr)_16rem]">
+      {/* The grid first (the room's centre), then the estimate and facts in columns underneath. */}
+      <CardContent className="flex flex-col gap-4">
         <KnownBoxGrid clues={marked} numbers={numbers} focus={focus} valueModel={valueModel} />
-        <div className="flex flex-col gap-3 text-sm">
-          {estimate && <ValueEstimate estimate={estimate} />}
+        {estimate && <ValueEstimate estimate={estimate} />}
+        <div className="gap-x-6 text-sm sm:columns-2 xl:columns-3 [&>section]:mb-3 [&>section]:break-inside-avoid">
           {facts.length === 0 ? (
             <p className="text-muted-foreground">{t.intel.noFacts}</p>
           ) : (
@@ -215,7 +216,7 @@ function KnownBoxGrid({
     <div
       role="grid"
       aria-label={t.intel.gridLabel(BOX_WIDTH, BOX_HEIGHT)}
-      className="@container mx-auto grid aspect-square w-full max-w-[40rem] rounded-lg border-2 border-foreground/20 bg-muted/40 p-1"
+      className="@container mx-auto grid aspect-square w-full max-w-[min(48rem,calc(100dvh-7rem))] rounded-lg border-2 border-foreground/20 bg-muted/40 p-1"
       style={{
         gridTemplateColumns: `repeat(${BOX_WIDTH}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${BOX_HEIGHT}, minmax(0, 1fr))`,

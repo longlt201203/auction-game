@@ -16,6 +16,7 @@ import { animate } from "animejs";
 import { burstConfetti, enter, pop, settle, useAnime, useAnimateOnChange } from "@/lib/motion";
 import { MotionIn } from "@/components/motion";
 import type { AuctionView, GameView, StageView } from "@/shared/game";
+import type { PlacedItem } from "@/shared/boxes";
 import {
   BOX_LOSS_SHARE_BP,
   MAX_PLAYERS,
@@ -185,8 +186,8 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
         {stage.offers.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.purchase.noOffers}</p>
         ) : (
-          // Offers are dealt in like cards.
-          <MotionIn as="ul" variant="flip" stagger={110} delay={150} className="grid gap-3 sm:grid-cols-3">
+          // Offers are dealt in like cards, one above the other: the question, then its price.
+          <MotionIn as="ul" variant="flip" stagger={110} delay={150} className="flex flex-col gap-2">
             {stage.offers.map((offer) => {
               const affordable = view.you.balance >= offer.price;
               const blocked = !offer.bought && limitReached;
@@ -195,26 +196,29 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
                   key={offer.clueId}
                   bought={offer.bought}
                   className={cn(
-                    "flex flex-col gap-3 rounded-lg border bg-card p-3",
+                    "flex items-center gap-3 rounded-lg border bg-card p-3",
                     offer.bought && "border-emerald-500/50 bg-emerald-500/5",
                     blocked && "opacity-60",
                   )}
                 >
-                  <p className="flex-1 text-sm font-medium">{text(offer.title)}</p>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="text-sm font-medium">{text(offer.title)}</p>
+                    {offer.bought && (
+                      <p className="text-sm text-emerald-300">{answers.has(offer.clueId) && text(answers.get(offer.clueId)!)}</p>
+                    )}
+                  </div>
                   {offer.bought ? (
-                    <>
-                      <p className="text-sm">{answers.has(offer.clueId) && text(answers.get(offer.clueId)!)}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {t.purchase.paid(<Money amount={offer.price} tone="loss" />)}
-                      </p>
-                    </>
+                    <p className="shrink-0 text-xs text-muted-foreground">
+                      {t.purchase.paid(<Money amount={offer.price} tone="loss" />)}
+                    </p>
                   ) : (
                     <Button
                       variant="outline"
+                      className="shrink-0"
                       onClick={() => actions.buyClue(offer.clueId)}
                       disabled={!affordable || blocked}
                     >
-                      {blocked ? t.purchase.limitReached : t.purchase.buyFor(<Money amount={offer.price} tone="price" />)}
+                      {blocked ? t.purchase.limitReached : <Money amount={offer.price} tone="price" />}
                     </Button>
                   )}
                 </OfferCard>
@@ -559,12 +563,13 @@ function NextGameCard({ view, actions }: { view: GameView; actions: GameActions 
   );
 }
 
+const NO_ITEMS: PlacedItem[] = [];
+
 function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
-  const { box, boxResult } = stage;
+  const { boxResult } = stage;
   const { t, n } = useI18n();
   const winners = stage.winnerIds.map((id) => nameOf(view, id, t));
   const youWon = stage.winnerIds.includes(view.you.id);
-  const reveal = useBoxReveal(box.items);
   return (
     <MotionIn stagger={150} className="flex flex-col gap-4">
       <Card>
@@ -628,7 +633,22 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
       </Card>
 
       <NextGameCard view={view} actions={actions} />
+    </MotionIn>
+  );
+}
 
+/**
+ * The opened mystery box at the end of the game: the room shows it in the centre, where the box grid is
+ * during play, while FinishedPanel (standings, play again) is in the side column.
+ */
+export function FinishedBox({ view }: { view: GameView }) {
+  const { t, n } = useI18n();
+  const stage = view.stage.type === "finished" ? view.stage : null;
+  const reveal = useBoxReveal(stage?.box.items ?? NO_ITEMS);
+  if (!stage) return null;
+  const { box, boxResult } = stage;
+  return (
+    <MotionIn stagger={150} className="flex flex-col gap-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -666,7 +686,7 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <div className="mx-auto flex w-full max-w-[42rem] flex-wrap items-center justify-between gap-2 text-sm">
+          <div className="mx-auto flex w-full max-w-[min(48rem,calc(100dvh-7rem))] flex-wrap items-center justify-between gap-2 text-sm">
             <span className="text-muted-foreground">
               {reveal.done ? t.results.revealDone(box.items.length) : t.results.revealing(reveal.count, box.items.length)}
               {" · "}
@@ -685,7 +705,7 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
             tooltipLabels={t.itemTooltip}
             formatNumber={n}
             reveal={reveal}
-            className="mx-auto max-w-[42rem]"
+            className="mx-auto max-w-[min(48rem,calc(100dvh-7rem))]"
           />
         </CardContent>
       </Card>

@@ -38,6 +38,7 @@ export const vi: Messages = {
     yourMoney: "Tiền của bạn",
     reconnecting: "Đang kết nối lại",
     leave: "Rời phòng",
+    tools: { rules: "Luật chơi", catalog: "Danh mục", values: "Giá trị" },
   },
   stages: {
     lobby: "Phòng chờ",
@@ -87,7 +88,6 @@ export const vi: Messages = {
     noOffers: "Không còn manh mối nào để mời bạn.",
     paid: (amount): ReactNode => <>Đã trả {amount}</>,
     limitReached: "Đã đủ lượt mua",
-    buyFor: (amount): ReactNode => <>Mua với giá {amount}</>,
     done: "Tôi mua xong rồi",
   },
   reveal: {

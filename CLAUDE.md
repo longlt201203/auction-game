@@ -116,7 +116,7 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
 - **Money conventions:** amounts are integers. The cash ratio is stored in basis points. Every balance change inserts a row into `transactions` and updates `game_players.balance` in the same database transaction.
 - **Game UI (`src/components/game/`):**
   - `home.tsx`: the start screen at `/`, to create or join a game.
-  - `game-room.tsx`: the `/room/[code]` page. It holds the socket join/rejoin, the header with countdown, and the players and clues sidebars.
+  - `game-room.tsx`: the `/room/[code]` page and its socket join/rejoin. Layout on large screens: a tool rail on the left (`room-tools.tsx`: rules, catalog and values by rarity open in dialogs), the box grid in the centre (`BoxIntelCard` while playing; `FinishedBox`, the opened box, at the results; the phase's panel in the lobby and when sitting out), and a sticky right column with player info (your money + players), the round/phase/timer card and the phase's panel. Small screens stack them, ordered with `order-*` (the right column is `display: contents` there).
   - `stage-panels.tsx`: one panel per phase.
   - `value-estimate.tsx`: the estimated box value (`useBoxEstimate`, `ValueEstimate`).
     - **The math** is in `src/shared/estimate.ts`: a guaranteed range from clue facts and the rules, and a likely range that also uses `EstimatePrior`.
