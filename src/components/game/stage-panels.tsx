@@ -339,7 +339,7 @@ function SharedRevealPanel({ view, stage, actions }: PanelProps<"shared_reveal">
       </CardHeader>
       <CardContent>
         {/* The shared clue is turned over like a card. */}
-        <MotionIn variant="flip" delay={200} className="rounded-lg border border-amber-400/40 bg-amber-400/5 p-4">
+        <MotionIn variant="flip" delay={200} className="rounded-lg border border-primary/40 bg-primary/5 p-4">
           <p className="text-sm text-muted-foreground">{text(stage.clue.title)}</p>
           <p className="text-lg font-semibold">{text(stage.clue.text)}</p>
         </MotionIn>
@@ -405,7 +405,7 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
         {stage.step === "sealed" && <SealedBidForm view={view} stage={stage} actions={actions} />}
         {stage.step === "live" && <LiveAuction view={view} stage={stage} actions={actions} />}
         {stage.step === "result" && stage.result && (
-          <MotionIn variant="pop" className="rounded-lg border border-amber-400/40 bg-amber-400/5 p-4 text-center">
+          <MotionIn variant="pop" className="rounded-lg border border-primary/40 bg-primary/5 p-4 text-center">
             {stage.result.winnerId ? (
               <p className="text-lg">
                 {t.auction.result({
@@ -575,7 +575,7 @@ function SealedBidsTable({ view, stage, highlight }: { view: GameView; stage: Au
     [highlight],
   );
   return (
-    <div ref={ref} className={cn("rounded-lg border", highlight && "ring-2 ring-amber-400")}>
+    <div ref={ref} className={cn("rounded-lg border", highlight && "ring-2 ring-primary")}>
       <div className="px-3 pt-3 text-sm font-medium">{t.auction.sealedBids}</div>
       <Table>
         <TableBody>
@@ -694,7 +694,7 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
                   <TableCell className="font-medium">
                     {s.name}
                     {s.playerId === boxResult.winnerId && (
-                      <Badge className="ml-2 bg-amber-400/15 text-amber-300">{t.results.boxBadge}</Badge>
+                      <Badge className="ml-2 bg-primary/15 text-primary">{t.results.boxBadge}</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-right">

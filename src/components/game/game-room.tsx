@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useSocket } from "@/hooks/use-socket";
 import { usePlayerIdentity } from "@/lib/player-identity";
 import { LanguageSwitcher, useI18n, type I18n } from "@/i18n";
+import { ThemePicker } from "@/components/theme/theme-picker";
 import { ACK_TIMEOUT_MS, type GameClientSocket } from "@/lib/socket";
 import { cn } from "@/lib/utils";
 import { alarm, pop, useAnimateOnChange } from "@/lib/motion";
@@ -71,7 +72,10 @@ export function GameRoom({ code }: { code: string }) {
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
             <CardTitle>{t.room.joinTitle(code.toUpperCase())}</CardTitle>
-            <LanguageSwitcher />
+            <div className="flex items-center gap-1.5">
+              <ThemePicker />
+              <LanguageSwitcher />
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -227,6 +231,7 @@ function RoundCard({
               <WifiOffIcon /> {t.room.reconnecting}
             </Badge>
           )}
+          <ThemePicker />
           <LanguageSwitcher />
           {/* Leaving is explicit (not an unmount effect, which Strict Mode would fire on mount in dev). */}
           <Link href="/" onClick={onLeave} className={buttonVariants({ variant: "ghost", size: "sm" })}>
@@ -332,7 +337,7 @@ function PlayerInfoCard({
               {p.isHost && <CrownIcon className="size-3.5 text-amber-500" aria-label={t.players.host} />}
               {leaderId === p.id && (
                 <MotionIn as="span" variant="pop" className="inline-flex">
-                  <Badge className="bg-amber-400/15 text-amber-300">{t.players.leading}</Badge>
+                  <Badge className="bg-primary/15 text-primary">{t.players.leading}</Badge>
                 </MotionIn>
               )}
               {view.stage.type !== "lobby" && (

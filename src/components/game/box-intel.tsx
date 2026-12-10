@@ -268,8 +268,9 @@ function KnownBoxGrid({
     <TooltipProvider delay={ITEM_TOOLTIP_DELAY_MS}>
     <div
       role="grid"
+      data-box-grid
       aria-label={t.intel.gridLabel(BOX_WIDTH, BOX_HEIGHT)}
-      className="@container mx-auto grid aspect-square w-full max-w-[min(48rem,calc(100dvh-7rem))] rounded-lg border-2 border-foreground/20 bg-muted/40 p-1"
+      className="@container relative mx-auto grid aspect-square w-full max-w-[min(48rem,calc(100dvh-7rem))] rounded-lg border-2 border-grid-frame bg-grid p-1"
       style={{
         gridTemplateColumns: `repeat(${BOX_WIDTH}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${BOX_HEIGHT}, minmax(0, 1fr))`,
@@ -279,7 +280,7 @@ function KnownBoxGrid({
         <div
           key={`cell-${i}`}
           aria-hidden
-          className="m-px rounded-[3px] border border-dashed border-foreground/10"
+          className="m-px rounded-[3px] border border-dashed border-grid-cell"
           style={{ gridColumn: (i % BOX_WIDTH) + 1, gridRow: Math.floor(i / BOX_WIDTH) + 1 }}
         />
       ))}

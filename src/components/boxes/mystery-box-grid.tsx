@@ -134,8 +134,9 @@ export function MysteryBoxGrid({
     <div
       ref={ref}
       role="grid"
+      data-box-grid
       aria-label={`Mystery box, ${width} by ${height} cells, ${visible?.length ?? items.length} items`}
-      className={cn("@container relative grid aspect-square w-full rounded-lg border-2 border-foreground/20 bg-muted/40 p-1", className)}
+      className={cn("@container relative grid aspect-square w-full rounded-lg border-2 border-grid-frame bg-grid p-1", className)}
       style={{
         gridTemplateColumns: `repeat(${width}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${height}, minmax(0, 1fr))`,
@@ -146,7 +147,7 @@ export function MysteryBoxGrid({
         <div
           key={`cell-${i}`}
           aria-hidden
-          className="m-px rounded-[3px] border border-dashed border-foreground/10"
+          className="m-px rounded-[3px] border border-dashed border-grid-cell"
           style={{ gridColumn: (i % width) + 1, gridRow: Math.floor(i / width) + 1 }}
         />
       ))}

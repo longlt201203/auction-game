@@ -1,0 +1,511 @@
+/*
+ * Themes (src/lib/theme.ts). Each one has:
+ *   1. a palette: base tokens on `[data-theme="…"]` (globals.css derives the rest). These blocks match any
+ *      element, so the theme picker previews a theme by setting data-theme on a tile;
+ *   2. surface decorations on cards and dialogs, primary buttons and the box grid (`[data-box-grid]`), keyed on
+ *      `:root[data-theme="…"]` so they follow the page's theme only;
+ *   3. a screen overlay (`.theme-overlay`, rendered by ThemeEffects next to its particles).
+ * Animations only run when the player hasn't turned effects off (`data-theme-fx="off"`) or asked for reduced
+ * motion. Decorations here are unlayered, so they win over utilities: keep them to background-image, box-shadow
+ * and pseudo-elements, which components don't set.
+ */
+
+/* ======================================================================================================= */
+/* Palettes. Besides the shadcn tokens: --grid (box grid surface), --grid-frame, --grid-cell (empty cell      */
+/* outlines), --glow-top and --glow-bottom (page backdrop).                                                 */
+/* ======================================================================================================= */
+
+/* Midnight: deep indigo with gold (auction / treasure). The default. */
+:root,
+[data-theme="midnight"] {
+  --background: oklch(0.155 0.025 275);
+  --foreground: oklch(0.96 0.01 275);
+  --card: oklch(0.205 0.03 275);
+  --popover: oklch(0.225 0.032 275);
+  --primary: oklch(0.82 0.15 82);
+  --primary-foreground: oklch(0.2 0.04 70);
+  --secondary: oklch(0.28 0.04 275);
+  --muted: oklch(0.26 0.035 275);
+  --muted-foreground: oklch(0.72 0.03 275);
+  --accent: oklch(0.3 0.045 275);
+  --border: oklch(0.85 0.05 275 / 13%);
+  --input: oklch(0.85 0.05 275 / 18%);
+  --sidebar: oklch(0.19 0.028 275);
+  --grid: oklch(0.26 0.035 275 / 40%);
+  --grid-frame: oklch(0.96 0.01 275 / 20%);
+  --grid-cell: oklch(0.96 0.01 275 / 10%);
+  --glow-top: oklch(0.82 0.15 82 / 9%);
+  --glow-bottom: oklch(0.6 0.2 300 / 10%);
+}
+
+/* Winter: frosted navy with white and ice blue. Lighter surfaces than the others, still dark enough for the
+   game's fixed colours (rarity, money). */
+[data-theme="winter"] {
+  --background: oklch(0.2 0.035 240);
+  --foreground: oklch(0.98 0.008 230);
+  --card: oklch(0.26 0.04 238);
+  --popover: oklch(0.28 0.042 238);
+  --primary: oklch(0.9 0.06 215);
+  --primary-foreground: oklch(0.25 0.06 245);
+  --secondary: oklch(0.33 0.045 238);
+  --muted: oklch(0.31 0.04 238);
+  --muted-foreground: oklch(0.8 0.035 225);
+  --accent: oklch(0.35 0.05 235);
+  --border: oklch(0.92 0.04 220 / 18%);
+  --input: oklch(0.92 0.04 220 / 24%);
+  --sidebar: oklch(0.24 0.04 238);
+  --grid: oklch(0.85 0.06 225 / 10%);
+  --grid-frame: oklch(0.93 0.05 215 / 45%);
+  --grid-cell: oklch(0.95 0.03 220 / 13%);
+  --glow-top: oklch(0.95 0.04 220 / 12%);
+  --glow-bottom: oklch(0.65 0.13 250 / 16%);
+}
+
+/* Casino: green felt with a gold rim. */
+[data-theme="casino"] {
+  --background: oklch(0.17 0.035 165);
+  --foreground: oklch(0.96 0.015 120);
+  --card: oklch(0.215 0.04 165);
+  --popover: oklch(0.235 0.042 165);
+  --primary: oklch(0.82 0.15 82);
+  --primary-foreground: oklch(0.2 0.04 70);
+  --secondary: oklch(0.29 0.045 165);
+  --muted: oklch(0.27 0.04 165);
+  --muted-foreground: oklch(0.74 0.035 150);
+  --accent: oklch(0.31 0.05 165);
+  --border: oklch(0.85 0.06 160 / 13%);
+  --input: oklch(0.85 0.06 160 / 18%);
+  --sidebar: oklch(0.195 0.038 165);
+  --grid: oklch(0.36 0.09 155 / 45%);
+  --grid-frame: oklch(0.82 0.15 82 / 35%);
+  --grid-cell: oklch(0.9 0.05 150 / 10%);
+  --glow-top: oklch(0.82 0.15 82 / 9%);
+  --glow-bottom: oklch(0.65 0.17 160 / 12%);
+}
+
+/* Velvet: burgundy with rose gold. */
+[data-theme="velvet"] {
+  --background: oklch(0.16 0.03 15);
+  --foreground: oklch(0.96 0.012 30);
+  --card: oklch(0.21 0.04 15);
+  --popover: oklch(0.23 0.042 15);
+  --primary: oklch(0.8 0.11 45);
+  --primary-foreground: oklch(0.22 0.05 30);
+  --secondary: oklch(0.285 0.05 15);
+  --muted: oklch(0.265 0.045 15);
+  --muted-foreground: oklch(0.74 0.035 20);
+  --accent: oklch(0.31 0.055 15);
+  --border: oklch(0.85 0.06 20 / 13%);
+  --input: oklch(0.85 0.06 20 / 18%);
+  --sidebar: oklch(0.195 0.037 15);
+  --grid: oklch(0.3 0.08 15 / 40%);
+  --grid-frame: oklch(0.8 0.11 45 / 30%);
+  --grid-cell: oklch(0.95 0.03 20 / 10%);
+  --glow-top: oklch(0.8 0.11 45 / 9%);
+  --glow-bottom: oklch(0.55 0.2 10 / 12%);
+}
+
+/* Abyss: deep sea blue with cyan. */
+[data-theme="abyss"] {
+  --background: oklch(0.155 0.03 235);
+  --foreground: oklch(0.96 0.01 220);
+  --card: oklch(0.205 0.038 235);
+  --popover: oklch(0.225 0.04 235);
+  --primary: oklch(0.82 0.12 195);
+  --primary-foreground: oklch(0.2 0.04 220);
+  --secondary: oklch(0.28 0.045 235);
+  --muted: oklch(0.26 0.04 235);
+  --muted-foreground: oklch(0.73 0.035 225);
+  --accent: oklch(0.3 0.05 235);
+  --border: oklch(0.85 0.05 225 / 13%);
+  --input: oklch(0.85 0.05 225 / 18%);
+  --sidebar: oklch(0.19 0.035 235);
+  --grid: oklch(0.3 0.06 225 / 40%);
+  --grid-frame: oklch(0.82 0.12 195 / 28%);
+  --grid-cell: oklch(0.9 0.04 210 / 11%);
+  --glow-top: oklch(0.82 0.12 195 / 9%);
+  --glow-bottom: oklch(0.55 0.16 260 / 12%);
+}
+
+/* Ember: charcoal with orange. */
+[data-theme="ember"] {
+  --background: oklch(0.15 0.006 50);
+  --foreground: oklch(0.96 0.006 70);
+  --card: oklch(0.2 0.008 50);
+  --popover: oklch(0.22 0.009 50);
+  --primary: oklch(0.76 0.16 55);
+  --primary-foreground: oklch(0.18 0.03 50);
+  --secondary: oklch(0.27 0.01 50);
+  --muted: oklch(0.25 0.009 50);
+  --muted-foreground: oklch(0.72 0.012 60);
+  --accent: oklch(0.29 0.012 50);
+  --border: oklch(0.9 0.01 60 / 12%);
+  --input: oklch(0.9 0.01 60 / 17%);
+  --sidebar: oklch(0.185 0.008 50);
+  --grid: oklch(0.24 0.01 50 / 50%);
+  --grid-frame: oklch(0.76 0.16 55 / 28%);
+  --grid-cell: oklch(0.95 0.01 60 / 9%);
+  --glow-top: oklch(0.76 0.16 55 / 9%);
+  --glow-bottom: oklch(0.6 0.19 30 / 10%);
+}
+
+/* ======================================================================================================= */
+/* Shared textures                                                                                          */
+/* ======================================================================================================= */
+
+:root {
+  /* White-blue specks (frost) and dark specks (felt, velvet), from SVG noise. */
+  --texture-frost: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.93  0 0 0 0 0.97  0 0 0 0 1  0 0 0 1.2 -0.8'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --texture-grain: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 -0.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  /* Snow lying along a top edge, and icicles hanging from a bottom edge. */
+  --texture-snowcap: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='10' viewBox='0 0 90 10'><path d='M0 0H90V4C82 9 74 5 66 7S50 10 42 6S26 9 18 6S6 8 0 5Z' fill='white' fill-opacity='0.88'/></svg>");
+  --texture-icicles: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='16' viewBox='0 0 64 16'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='white' stop-opacity='0.95'/><stop offset='1' stop-color='%23bfe3ff' stop-opacity='0.3'/></linearGradient></defs><path fill='url(%23g)' d='M0 0H64V2H0Z M2 2L5 10L8 2Z M12 2L14.5 7L17 2Z M21 2L25 15.5L29 2Z M34 2L36.5 8L39 2Z M44 2L47.5 12L51 2Z M56 2L58 5.5L60 2Z'/></svg>");
+}
+
+/* ======================================================================================================= */
+/* Overlays (ThemeEffects)                                                                                  */
+/* ======================================================================================================= */
+
+.theme-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.theme-overlay[data-layer="back"] {
+  z-index: -10;
+}
+/* Below the front particles (z-35), the box reveal effects (z-40) and dialogs (z-50). */
+.theme-overlay[data-layer="front"] {
+  z-index: 34;
+}
+.theme-overlay > span {
+  position: absolute;
+  display: block;
+}
+
+/* Midnight: two faint aurora bands across the top. */
+.theme-overlay[data-overlay="midnight"] > span {
+  top: -12vh;
+  left: calc(-10vw + var(--i) * 35vw);
+  width: 75vw;
+  height: 32vh;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, oklch(0.75 0.15 165 / 9%), oklch(0.65 0.18 300 / 9%), transparent);
+  filter: blur(40px);
+  rotate: calc(-6deg + var(--i) * 10deg);
+}
+
+/* Winter: frost creeping in from the edges of the screen, as on a cold window. */
+.theme-overlay[data-overlay="winter"] {
+  background:
+    radial-gradient(circle at 0 0, oklch(0.97 0.02 220 / 30%), transparent 28vmax),
+    radial-gradient(circle at 100% 0, oklch(0.97 0.02 220 / 22%), transparent 22vmax),
+    radial-gradient(circle at 0 100%, oklch(0.97 0.02 220 / 22%), transparent 22vmax),
+    radial-gradient(circle at 100% 100%, oklch(0.97 0.02 220 / 30%), transparent 28vmax),
+    var(--texture-frost);
+  box-shadow: inset 0 0 110px oklch(0.93 0.04 220 / 22%);
+  mask-image: radial-gradient(ellipse 80% 75% at center, transparent 62%, black 100%);
+}
+
+/* Casino: two spotlights swinging slowly from the ceiling. */
+.theme-overlay[data-overlay="casino"] > span {
+  top: -8vh;
+  left: calc(8vw + var(--i) * 52vw);
+  width: 40vw;
+  height: 120vh;
+  background: linear-gradient(180deg, oklch(0.95 0.08 90 / 11%), transparent 80%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  filter: blur(10px);
+  transform-origin: 50% 0;
+  rotate: calc(12deg - var(--i) * 24deg);
+}
+
+/* Velvet: darker, plush edges. */
+.theme-overlay[data-overlay="velvet"] {
+  background: radial-gradient(ellipse at center, transparent 45%, oklch(0.08 0.03 15 / 65%) 100%);
+}
+
+/* Abyss: light rays from the surface, and darker water below. */
+.theme-overlay[data-overlay="abyss"] {
+  background: linear-gradient(180deg, transparent 40%, oklch(0.1 0.04 245 / 55%));
+}
+.theme-overlay[data-overlay="abyss"] > span {
+  top: -15vh;
+  left: calc(4vw + var(--i) * 20vw);
+  width: calc(5vw + var(--i) * 0.8vw);
+  height: 115vh;
+  background: linear-gradient(180deg, oklch(0.88 0.1 195 / 15%), transparent 75%);
+  filter: blur(14px);
+  transform-origin: 50% 0;
+  rotate: calc(-16deg + var(--i) * 7deg);
+}
+
+/* Ember: heat glowing up from below. */
+.theme-overlay[data-overlay="ember"] {
+  background:
+    radial-gradient(110% 45% at 50% 112%, oklch(0.62 0.2 38 / 34%), transparent 70%),
+    radial-gradient(60% 25% at 20% 110%, oklch(0.75 0.17 60 / 18%), transparent 70%);
+}
+
+/* ======================================================================================================= */
+/* Surface decorations                                                                                      */
+/* ======================================================================================================= */
+
+/* --- Midnight --------------------------------------------------------------------------------------- */
+
+:root:is([data-theme="midnight"], :not([data-theme])) :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  background-image: linear-gradient(180deg, oklch(1 0 0 / 3%), transparent 40%);
+}
+:root:is([data-theme="midnight"], :not([data-theme])) [data-box-grid] {
+  box-shadow: 0 0 30px oklch(0.82 0.15 82 / 6%), inset 0 0 40px oklch(0.1 0.03 275 / 50%);
+}
+
+/* --- Winter ----------------------------------------------------------------------------------------- */
+
+/* Frosted glass with snow lying on top. */
+:root[data-theme="winter"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  background-image:
+    var(--texture-snowcap),
+    linear-gradient(180deg, oklch(0.95 0.03 220 / 10%), transparent 45%),
+    radial-gradient(120% 60% at 100% 100%, oklch(0.9 0.06 220 / 8%), transparent 60%),
+    var(--texture-frost);
+  background-repeat: repeat-x, no-repeat, no-repeat, repeat;
+  background-size: 90px 9px, auto, auto, 180px 180px;
+  background-position: top left, 0 0, 0 0, 0 0;
+}
+:root[data-theme="winter"] [data-slot="button"].bg-primary {
+  background-image: linear-gradient(180deg, oklch(1 0 0 / 45%), transparent 55%);
+  box-shadow: 0 0 14px oklch(0.88 0.07 215 / 35%);
+}
+/* A frozen box: icy rim, frost in the corners, icicles hanging below. */
+:root[data-theme="winter"] [data-box-grid] {
+  background-image: var(--texture-frost);
+  box-shadow:
+    0 0 0 1px oklch(0.97 0.02 220 / 25%),
+    0 0 28px oklch(0.85 0.08 220 / 25%),
+    inset 0 0 40px oklch(0.92 0.05 220 / 16%);
+}
+:root[data-theme="winter"] [data-box-grid]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 0 0, oklch(0.98 0.02 220 / 45%), transparent 22%),
+    radial-gradient(circle at 100% 0, oklch(0.98 0.02 220 / 35%), transparent 17%),
+    radial-gradient(circle at 0 100%, oklch(0.98 0.02 220 / 35%), transparent 17%),
+    radial-gradient(circle at 100% 100%, oklch(0.98 0.02 220 / 45%), transparent 22%),
+    var(--texture-frost);
+  mask-image: radial-gradient(ellipse at center, transparent 50%, black 100%);
+}
+:root[data-theme="winter"] [data-box-grid]::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 5%;
+  right: 5%;
+  height: 16px;
+  pointer-events: none;
+  background: var(--texture-icicles) repeat-x;
+  background-size: 64px 16px;
+  filter: drop-shadow(0 2px 4px oklch(0.9 0.08 220 / 45%));
+}
+
+/* --- Casino ------------------------------------------------------------------------------------------ */
+
+/* A gold hairline along the top of each card. */
+:root[data-theme="casino"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  background-image:
+    linear-gradient(90deg, transparent, oklch(0.82 0.15 82 / 55%), transparent),
+    linear-gradient(180deg, oklch(0.82 0.15 82 / 5%), transparent 35%);
+  background-repeat: no-repeat;
+  background-size: 100% 1px, auto;
+}
+/* Gold coin metal. */
+:root[data-theme="casino"] [data-slot="button"].bg-primary {
+  background-image: linear-gradient(180deg, oklch(0.94 0.1 92), oklch(0.78 0.16 78) 55%, oklch(0.7 0.15 70));
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 50%), inset 0 -1px 0 oklch(0.5 0.1 70 / 60%);
+}
+/* A felt table in a wooden, gold-trimmed frame. */
+:root[data-theme="casino"] [data-box-grid] {
+  background-image: var(--texture-grain), radial-gradient(ellipse at center, oklch(0.45 0.1 155 / 30%), transparent 75%);
+  box-shadow:
+    0 0 0 3px oklch(0.28 0.05 50),
+    0 0 0 4px oklch(0.82 0.15 82 / 60%),
+    0 10px 30px oklch(0 0 0 / 45%),
+    inset 0 0 50px oklch(0 0 0 / 40%);
+}
+/* A glint running round the gold rim (animated below). */
+:root[data-theme="casino"] [data-box-grid]::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  z-index: 5;
+  border-radius: 12px;
+  padding: 2px;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 40%, oklch(0.97 0.08 92 / 90%) 50%, transparent 60%) 200% 0 / 250% 100% no-repeat;
+  mask:
+    linear-gradient(black 0 0) content-box exclude,
+    linear-gradient(black 0 0);
+}
+
+/* --- Velvet ------------------------------------------------------------------------------------------ */
+
+/* The sheen of velvet: a soft diagonal highlight over a fine pile. */
+:root[data-theme="velvet"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  background-image:
+    linear-gradient(115deg, oklch(1 0 0 / 6%), transparent 35%, transparent 70%, oklch(0.8 0.11 45 / 5%)),
+    var(--texture-grain);
+  background-size: auto, 160px 160px;
+}
+:root[data-theme="velvet"] [data-slot="button"].bg-primary {
+  background-image: linear-gradient(180deg, oklch(0.9 0.08 50), oklch(0.75 0.12 40) 60%, oklch(0.68 0.12 35));
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 45%);
+}
+/* A cushioned jewel box. */
+:root[data-theme="velvet"] [data-box-grid] {
+  background-image: var(--texture-grain), radial-gradient(ellipse at 50% 30%, oklch(0.4 0.12 15 / 35%), transparent 70%);
+  box-shadow:
+    0 0 0 1px oklch(0.8 0.11 45 / 40%),
+    0 8px 26px oklch(0 0 0 / 40%),
+    inset 0 0 0 4px oklch(0.15 0.04 15 / 60%),
+    inset 0 0 40px oklch(0.08 0.03 15 / 70%);
+}
+
+/* --- Abyss ------------------------------------------------------------------------------------------- */
+
+/* Glass, lit from above, with a faint glow at the bottom. */
+:root[data-theme="abyss"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  background-image:
+    linear-gradient(180deg, oklch(0.9 0.08 195 / 7%), transparent 30%),
+    linear-gradient(0deg, oklch(0.75 0.12 190 / 6%), transparent 35%);
+}
+:root[data-theme="abyss"] [data-slot="button"].bg-primary {
+  background-image: linear-gradient(180deg, oklch(1 0 0 / 30%), transparent 60%);
+  box-shadow: 0 0 16px oklch(0.82 0.12 195 / 40%);
+}
+/* A sunken chest with a bioluminescent rim (it pulses, below). */
+:root[data-theme="abyss"] [data-box-grid] {
+  background-image: radial-gradient(ellipse at 50% 0%, oklch(0.6 0.1 200 / 18%), transparent 70%);
+  box-shadow:
+    0 0 22px oklch(0.82 0.12 195 / 22%),
+    inset 0 0 50px oklch(0.08 0.04 245 / 70%);
+}
+
+/* --- Ember ------------------------------------------------------------------------------------------- */
+
+/* Coal lit from below. */
+:root[data-theme="ember"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  background-image:
+    linear-gradient(0deg, oklch(0.65 0.2 40 / 10%), transparent 40%),
+    var(--texture-grain);
+  background-size: auto, 160px 160px;
+}
+:root[data-theme="ember"] [data-slot="button"].bg-primary {
+  background-image: linear-gradient(180deg, oklch(0.88 0.14 80), oklch(0.72 0.18 50) 60%, oklch(0.62 0.2 35));
+  box-shadow: 0 0 14px oklch(0.7 0.2 45 / 40%);
+}
+/* A hot iron box (the glow flickers, below). */
+:root[data-theme="ember"] [data-box-grid] {
+  background-image: var(--texture-grain), linear-gradient(0deg, oklch(0.55 0.2 35 / 22%), transparent 45%);
+  box-shadow:
+    0 0 26px oklch(0.68 0.2 42 / 28%),
+    inset 0 -18px 40px oklch(0.6 0.2 38 / 22%),
+    inset 0 0 0 1px oklch(0.76 0.16 55 / 25%);
+}
+
+/* ======================================================================================================= */
+/* Animations                                                                                               */
+/* ======================================================================================================= */
+
+@keyframes theme-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes theme-frost-in {
+  from {
+    opacity: 0;
+    scale: 1.08;
+  }
+}
+@keyframes theme-breathe {
+  50% {
+    opacity: 0.75;
+  }
+}
+@keyframes theme-aurora {
+  to {
+    translate: 12vw 3vh;
+    opacity: 0.55;
+  }
+}
+@keyframes theme-sway {
+  to {
+    rotate: calc(-12deg + var(--i) * 24deg);
+  }
+}
+@keyframes theme-ray {
+  50% {
+    opacity: 0.35;
+    translate: 3vw 0;
+  }
+}
+@keyframes theme-flicker {
+  0%, 100% { opacity: 1; }
+  23% { opacity: 0.82; }
+  41% { opacity: 0.95; }
+  64% { opacity: 0.74; }
+  80% { opacity: 0.92; }
+}
+@keyframes theme-glint {
+  0%, 70% { background-position: 200% 0; }
+  100% { background-position: -100% 0; }
+}
+@keyframes theme-pulse-rim {
+  50% {
+    box-shadow: 0 0 34px oklch(0.82 0.12 195 / 38%), inset 0 0 50px oklch(0.08 0.04 245 / 70%);
+  }
+}
+@keyframes theme-heat {
+  0%, 100% { box-shadow: 0 0 26px oklch(0.68 0.2 42 / 28%), inset 0 -18px 40px oklch(0.6 0.2 38 / 22%), inset 0 0 0 1px oklch(0.76 0.16 55 / 25%); }
+  40% { box-shadow: 0 0 34px oklch(0.7 0.2 45 / 38%), inset 0 -22px 46px oklch(0.62 0.2 40 / 30%), inset 0 0 0 1px oklch(0.76 0.16 55 / 35%); }
+  70% { box-shadow: 0 0 22px oklch(0.66 0.2 40 / 24%), inset 0 -16px 36px oklch(0.6 0.2 38 / 20%), inset 0 0 0 1px oklch(0.76 0.16 55 / 22%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-overlay {
+    animation: theme-fade-in 1.2s ease-out;
+  }
+  .theme-overlay[data-overlay="midnight"] > span {
+    animation: theme-aurora calc(16s + var(--i) * 5s) ease-in-out infinite alternate;
+  }
+  .theme-overlay[data-overlay="winter"] {
+    animation:
+      theme-frost-in 3s ease-out,
+      theme-breathe 9s ease-in-out 3s infinite;
+  }
+  .theme-overlay[data-overlay="casino"] > span {
+    animation: theme-sway calc(11s + var(--i) * 3s) ease-in-out infinite alternate;
+  }
+  .theme-overlay[data-overlay="abyss"] > span {
+    animation: theme-ray calc(7s + var(--i) * 1.7s) ease-in-out calc(var(--i) * -2.3s) infinite;
+  }
+  .theme-overlay[data-overlay="ember"] {
+    animation: theme-flicker 4s linear infinite;
+  }
+
+  :root[data-theme="casino"]:not([data-theme-fx="off"]) [data-box-grid]::after {
+    animation: theme-glint 6s ease-in-out infinite;
+  }
+  :root[data-theme="abyss"]:not([data-theme-fx="off"]) [data-box-grid] {
+    animation: theme-pulse-rim 5s ease-in-out infinite;
+  }
+  :root[data-theme="ember"]:not([data-theme-fx="off"]) [data-box-grid] {
+    animation: theme-heat 3.2s ease-in-out infinite;
+  }
+}

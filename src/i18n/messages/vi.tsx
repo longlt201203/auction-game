@@ -12,6 +12,20 @@ export const vi: Messages = {
     you: "Bạn",
     unknownPlayer: "Người chơi không rõ",
   },
+  theme: {
+    label: "Giao diện",
+    effects: "Hiệu ứng",
+    effectsHint: "Hạt bay và nền chuyển động.",
+    effectsReducedMotion: "Hệ thống của bạn yêu cầu giảm chuyển động nên hạt bay được tắt.",
+    names: {
+      midnight: { name: "Nửa đêm", tagline: "Chàm và vàng, sao và sao băng" },
+      winter: { name: "Mùa đông", tagline: "Tuyết rơi, băng giá và nhũ băng" },
+      casino: { name: "Sòng bài", tagline: "Nỉ xanh, vàng và đèn sân khấu" },
+      velvet: { name: "Nhung đỏ", tagline: "Đỏ rượu, vàng hồng, cánh hoa rơi" },
+      abyss: { name: "Biển sâu", tagline: "Đáy biển, tia sáng và bong bóng" },
+      ember: { name: "Than hồng", tagline: "Than đen và tàn lửa bay" },
+    },
+  },
   home: {
     title: "Đấu Giá Hộp Bí Ẩn",
     description: (p) => `${p.min}–${p.max} người chơi. Thu thập manh mối, đấu giá hộp bí ẩn, ai nhiều tiền nhất sẽ thắng.`,

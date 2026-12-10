@@ -53,6 +53,20 @@ export const en = {
     you: "You",
     unknownPlayer: "Unknown player",
   },
+  theme: {
+    label: "Theme",
+    effects: "Effects",
+    effectsHint: "Particles and animated backgrounds.",
+    effectsReducedMotion: "Your system asks for reduced motion, so particles stay off.",
+    names: {
+      midnight: { name: "Midnight", tagline: "Indigo and gold, stars and meteors" },
+      winter: { name: "Winter", tagline: "Snowfall, frost and icicles" },
+      casino: { name: "Casino", tagline: "Green felt, gold and spotlights" },
+      velvet: { name: "Velvet", tagline: "Burgundy, rose gold, falling petals" },
+      abyss: { name: "Abyss", tagline: "Deep sea, light rays and bubbles" },
+      ember: { name: "Ember", tagline: "Charcoal and rising embers" },
+    },
+  },
   home: {
     title: "Mystery Box Auction",
     description: (p: { min: number; max: number; money: string }) =>

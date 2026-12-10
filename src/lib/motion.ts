@@ -4,6 +4,7 @@
 // reduced motion, and everything an effect changed is reverted when its component unmounts or re-runs.
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type DependencyList } from "react";
 import { animate, createScope, utils, type JSAnimation } from "animejs";
+import { currentConfetti, type ConfettiShape } from "@/lib/theme";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -139,16 +140,71 @@ export function enter(
 // Confetti
 // ---------------------------------------------------------------------------------------------------------
 
-const CONFETTI_COLORS = [
-  "oklch(0.82 0.15 82)", // gold
-  "oklch(0.75 0.17 160)", // emerald
-  "oklch(0.72 0.14 235)", // sky
-  "oklch(0.68 0.2 300)", // violet
-  "oklch(0.72 0.19 15)", // rose
-];
+// Shapes drawn with a mask take the piece's colour as their background.
+const svgMask = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>${svg}</svg>`)}")`;
+const SNOWFLAKE_MASK = svgMask(
+  "<g stroke='black' stroke-width='2' stroke-linecap='round' fill='none'>" +
+    [0, 60, 120].map((r) => `<g transform='rotate(${r} 12 12)'><path d='M12 2v20M9 4.5l3 3 3-3M9 19.5l3-3 3 3'/></g>`).join("") +
+    "</g>",
+);
+const STAR_CLIP = "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)";
+
+/** Sizes and styles one confetti piece (`w` px wide) in the theme's shape and colour. */
+function styleConfettiPiece(piece: HTMLElement, shape: ConfettiShape, color: string, w: number) {
+  const s = piece.style;
+  s.width = `${w}px`;
+  s.height = `${w}px`;
+  s.background = color;
+  switch (shape) {
+    case "rect":
+      s.height = `${w * utils.random(0.4, 1, 2)}px`;
+      s.borderRadius = "2px";
+      break;
+    case "circle":
+      s.borderRadius = "9999px";
+      break;
+    case "snowflake":
+      s.width = s.height = `${w * 1.7}px`;
+      s.maskImage = SNOWFLAKE_MASK;
+      s.maskSize = "100% 100%";
+      break;
+    case "shard":
+      s.width = `${w * 0.55}px`;
+      s.height = `${w * 1.6}px`;
+      s.clipPath = "polygon(50% 0%, 100% 70%, 50% 100%, 0% 70%)";
+      break;
+    case "coin":
+      s.width = s.height = `${w * 1.3}px`;
+      s.borderRadius = "9999px";
+      s.background = `radial-gradient(circle at 35% 30%, oklch(0.97 0.05 95), ${color} 55%, oklch(0.5 0.1 70))`;
+      s.boxShadow = "inset 0 0 0 1.5px oklch(0.55 0.1 70 / 70%)";
+      break;
+    case "petal":
+      s.width = `${w * 1.2}px`;
+      s.height = `${w * 0.8}px`;
+      s.borderRadius = "100% 0 100% 0";
+      s.background = `linear-gradient(135deg, ${color}, oklch(0.97 0.02 20))`;
+      break;
+    case "bubble":
+      s.width = s.height = `${w * 1.4}px`;
+      s.borderRadius = "9999px";
+      s.background = "radial-gradient(circle at 32% 30%, oklch(1 0 0 / 85%) 0 12%, transparent 14%)";
+      s.boxShadow = `inset 0 0 0 1.5px ${color}, inset 0 0 6px ${color}`;
+      break;
+    case "spark":
+      s.width = s.height = `${w * 0.5}px`;
+      s.borderRadius = "9999px";
+      s.boxShadow = `0 0 ${w}px ${w * 0.3}px ${color}`;
+      break;
+    case "star":
+      s.width = s.height = `${w * 1.4}px`;
+      s.clipPath = STAR_CLIP;
+      break;
+  }
+}
 
 /**
- * Bursts confetti from a point on screen (viewport coordinates; default: the top centre). The pieces live
+ * Bursts confetti, in the current theme's shapes and colours (THEME_CONFETTI), from a point on screen (viewport coordinates; default: the top centre). The pieces live
  * in a fixed, click-through layer that removes itself when they have fallen. Returns a cleanup that removes
  * it early.
  */
@@ -159,21 +215,14 @@ export function burstConfetti({ x, y, count = 90 }: { x?: number; y?: number; co
   Object.assign(layer.style, { position: "fixed", inset: "0", pointerEvents: "none", zIndex: "60", overflow: "hidden" });
   document.body.appendChild(layer);
 
+  const style = currentConfetti();
   const originX = x ?? window.innerWidth / 2;
   const originY = y ?? window.innerHeight * 0.25;
   const pieces: HTMLElement[] = [];
   for (let i = 0; i < count; i++) {
     const piece = document.createElement("span");
-    const w = utils.random(6, 11);
-    Object.assign(piece.style, {
-      position: "absolute",
-      left: `${originX}px`,
-      top: `${originY}px`,
-      width: `${w}px`,
-      height: `${w * utils.random(0.4, 1, 2)}px`,
-      background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-      borderRadius: i % 3 === 0 ? "9999px" : "2px",
-    });
+    Object.assign(piece.style, { position: "absolute", left: `${originX}px`, top: `${originY}px` });
+    styleConfettiPiece(piece, style.shapes[i % style.shapes.length], style.colors[i % style.colors.length], utils.random(6, 11));
     layer.appendChild(piece);
     pieces.push(piece);
   }

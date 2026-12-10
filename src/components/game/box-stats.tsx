@@ -167,7 +167,7 @@ function ShareBar({ percent }: { percent: number }) {
   return (
     <span className="flex items-center gap-2">
       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-        <span ref={ref} className="block h-full origin-left rounded-full bg-amber-500" style={{ width: `${percent}%` }} />
+        <span ref={ref} className="block h-full origin-left rounded-full bg-primary" style={{ width: `${percent}%` }} />
       </span>
       <span className="w-9 text-right text-xs tabular-nums">{percent}%</span>
     </span>

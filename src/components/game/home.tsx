@@ -13,6 +13,7 @@ import { MAX_NAME_LENGTH } from "@/components/game/name-form";
 import { useSocket } from "@/hooks/use-socket";
 import { usePlayerIdentity } from "@/lib/player-identity";
 import { LanguageSwitcher, useI18n } from "@/i18n";
+import { ThemePicker } from "@/components/theme/theme-picker";
 import { ACK_TIMEOUT_MS } from "@/lib/socket";
 import { MAX_PLAYERS, MIN_PLAYERS, STARTING_BALANCE } from "@/shared/game-constants";
 import { useAnime } from "@/lib/motion";
@@ -76,9 +77,12 @@ export function Home() {
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-2xl">
             <FloatingBox />
-            <span className="bg-linear-to-r from-amber-200 to-amber-400 bg-clip-text text-transparent">{t.home.title}</span>
+            <span className="bg-linear-to-r from-[color-mix(in_oklch,var(--color-primary),white_40%)] to-primary bg-clip-text text-transparent">{t.home.title}</span>
           </CardTitle>
-          <LanguageSwitcher />
+          <div className="flex items-center gap-1.5">
+            <ThemePicker />
+            <LanguageSwitcher />
+          </div>
         </div>
         <CardDescription>
           {t.home.description({ min: MIN_PLAYERS, max: MAX_PLAYERS, money: n(STARTING_BALANCE) })}
@@ -145,7 +149,7 @@ function FloatingBox() {
     [],
   );
   return (
-    <span ref={ref} className="inline-flex text-amber-400">
+    <span ref={ref} className="inline-flex text-primary">
       <PackageIcon className="size-6" aria-hidden />
     </span>
   );
