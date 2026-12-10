@@ -188,8 +188,8 @@ These rules were decided with the project owner and are implemented in `src/serv
 ### 7.1. Players and Money
 
 - A game has 1 to 16 players (a single player can play alone). Players create a game, then share its 5-character room code or invite link.
-- Every player starts with 100,000. In later games in the same room, players keep their money (section 7.7).
-- **Stake cap:** a player plays each game with at most 150,000 (`GAME_STAKE_CAP`, a placeholder). When a game starts, anything above it is set aside: it stays part of the player's money (and of their final money), but can't pay for clues, buffs or bids until the game ends. Money won during the game (loss shares, the box's value) isn't capped. Decided with the project owner so that a player who got rich in earlier games can't simply outbid everyone. Only the player sees their own amount in play and set aside (balances are private).
+- Every player starts with 1,000,000. In later games in the same room, players keep their money (section 7.7).
+- **Stake cap:** a player plays each game with at most 1,500,000 (1.5× the starting money; `GAME_STAKE_CAP`, a placeholder). When a game starts, anything above it is set aside: it stays part of the player's money (and of their final money), but can't pay for clues, buffs or bids until the game ends. Money won during the game (loss shares, the box's value) isn't capped. Decided with the project owner so that a player who got rich in earlier games can't simply outbid everyone. Only the player sees their own amount in play and set aside (balances are private).
 - The host (the player who created the room) starts the game.
 
 ### 7.2. Phases and Timing
@@ -212,9 +212,9 @@ Personal purchase: every player gets their own 3 clue offers and 2 buff offers (
 
 The clue auction in each round and the final mystery box auction work the same way:
 
-1. **Sealed bids:** every player secretly submits an opening bid, or passes (bids 0). A bid can be changed until the step ends.
+1. **Sealed bids:** every player secretly submits an opening bid, or passes (bids 0). A bid can be changed until the step ends. In a clue auction a pass is final: a player whose sealed bid is a pass when the step ends is out of the live auction, as if they had dropped out. In the box auction a sealed pass only skips the opening bid; the player can still bid live.
 2. **Reveal:** all sealed bids are shown to everyone.
-3. **Live auction:** it opens at the highest sealed bid, with that player leading. Ties go to whoever bid first. Players raise by at least 100 (clue) or 1,000 (box), and every raise resets the countdown. A player can drop out, and can't bid again after dropping out. In the final (box) auction each player may bid at most 3 times in the live step (`BOX_LIVE_BID_LIMIT`); the sealed opening bid doesn't count. A player out of bids can't raise again, so they count as done for the early finish. Clue auctions have no limit.
+3. **Live auction:** it opens at the highest sealed bid, with that player leading. Ties go to whoever bid first. Players raise by at least 100 (clue) or 1,000 (box), and every raise resets the countdown. A player can drop out, and can't bid again after dropping out. Each player may bid at most 10 times in a clue auction's live step and 3 times in the final (box) auction's (`LIVE_BID_LIMIT`); the sealed opening bid doesn't count. A player out of bids can't raise again, so they count as done for the early finish.
 4. **Result:** when the countdown ends, the leader wins and pays their last bid. If nobody bid, the lot goes unsold.
 
 Nobody can bid more than the money they have in play (section 7.1). In a box auction, the bid plus the bank's fee on it (section 7.4) must fit: the highest bid allowed is the largest one whose price and fee together are within the player's money in play.
@@ -256,7 +256,7 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 - When a game ends, the room stays open. The host can start another game there, and everyone keeps their money: each player starts the next game with what they ended the last one with.
 - Before it starts, every player who will play must click "ready". The host's start counts as the host's own ready.
 - Who plays the next game: players who are connected and have more than 0 money. Players who are offline, or at 0 or below, sit it out. They stay in the room and see the game's phase, but can't act. An offline player keeps their money and can play a later game if they're back in time.
-- Between games, new players can join with the starting 100,000, and players can leave. Leaving between games gives up the player's seat and money.
+- Between games, new players can join with the starting 1,000,000, and players can leave. Leaving between games gives up the player's seat and money.
 - Winning is judged as before: the most money at the end of a game. The results show each player's gain or loss against what they had at the start of that game.
 - Each game is its own record in the database (a room code can have several games), with its own seats and an `initial_balance` transaction for the money each player brought in.
 
@@ -282,7 +282,7 @@ Decided with the project owner. Implemented in `src/shared/box-split.ts` (the ru
 
 - **When:** every final auction, unless someone called it early (section 7.6). A called final auction sells the whole box in one auction, as before.
 - **The cut:** horizontal (top and bottom halves) or vertical (left and right halves), at random, seeded from the box. Players learn which when the final auction starts. On an odd side, the first half (top or left) is one row or column smaller.
-- **Two auctions in a row:** the top or left half first, then the other. Each runs as in section 7.3, including the live bid limit (`BOX_LIVE_BID_LIMIT`) per auction. One player can win both halves. During the second auction everyone sees who won the first half and what they paid.
+- **Two auctions in a row:** the top or left half first, then the other. Each runs as in section 7.3, including the live bid limit (`LIVE_BID_LIMIT.box`) per auction. One player can win both halves. During the second auction everyone sees who won the first half and what they paid.
 - **A half's value:** the items inside it, plus half the cash (the odd unit goes to the second half). An item the cut goes through is split. Each half gets `value / (width + height) × k`, rounded down, where `k` is how many of the item's rows (horizontal cut) or columns (vertical cut) lie in that half. Example: a 2×4 item worth 6,000, cut with 2 rows on each side, gives each half 6,000 / 6 × 2 = 2,000. The two pieces add up to less than the item, so cutting destroys value. With the default settings, a half is worth 48% of the box on average, and cuts destroy about 3% of its value.
 - **One reveal:** a winner pays their bid when their half's auction ends. Values, loss shares (section 7.4) and buff bonuses (section 7.8) are paid together at the reveal, after the last auction, so nobody learns a half's value before the other half is sold.
 - **Estimate:** the estimated box value (section 7.5) stays an estimate of the whole box. The final auction panel says so while a half is on sale.

@@ -58,13 +58,14 @@ There is no test framework yet. To verify a change, run only lint, typecheck and
 - **Gameplay server (`src/server/game/`):**
   - `room.ts`: `GameRoom` is the authoritative in-memory state machine for one room. It covers lobby → 4 × (personal purchase → shared reveal → clue auction) → box auction → finished, and owns the phase timers. After a game the room can play again (`startNext`, section 7.7 of the concept doc): players keep their money, each game gets a new `games` row and seats, and players not seated in the current game (`playing: false`) sit it out and can't act. Loop over `seated()` for game logic, not `players`.
   - `rooms.ts`: the registry by room code, kept on `globalThis`.
+  - `boss.ts`: the AI opponents. `BOTS` lists them (id, name, `boldness`, which scales their bids and clue buying); the creator picks how many (0 to `MAX_BOTS`) on the home screen, and `GameRoom.addBots` seats them. Bots have no sockets: check `isBot(id)` where a rule depends on being connected or ready. `scheduleBots` plays each bot's move with `chooseBossAction` on its own view.
   - `persistence.ts`: records everything in the DB as it happens, but play never reads it back. Every balance change goes through `applyMoney`, or the `*Tx` variant inside a transaction.
   - Player actions throw `GameError` for rule violations, which become ack errors.
   - Rooms don't survive a restart: `abandonStaleGames()` runs when the socket handlers are registered.
 - **Socket handlers (`src/server/socket.ts`):** they validate input and call `GameRoom` methods. After every change, each socket in the room gets its own `GameView` (`src/shared/game.ts`) from `room.viewFor(playerId)`. Views are personalized: never put another player's clue answers, or sealed bids before the reveal, into a view.
 - **Identity:** a random player id plus name in `localStorage` (`src/lib/player-identity.ts`). Rejoining with the same id returns the player to their seat, so reconnects and refreshes work mid-game.
 - **Rule constants:** these are in `game-constants.ts`:
-  - timings and raise steps (`GAME_TIMINGS`, `MIN_RAISE`), and the live bids per player in the box auction (`BOX_LIVE_BID_LIMIT`, sealed bid not counted);
+  - timings and raise steps (`GAME_TIMINGS`, `MIN_RAISE`), and the live bids per player in each auction, by kind (`LIVE_BID_LIMIT`: 10 in a clue auction, 3 in the box auction; sealed bid not counted);
   - player limits and the starting balance (`MIN_PLAYERS`, `MAX_PLAYERS`, `STARTING_BALANCE`);
   - the purchase limit per round, clues and buffs together (`PERSONAL_PURCHASE_LIMIT`), and the buff offers per player (`BUFF_OFFER_COUNT`);
   - the share of a box loss that goes to the other players (`BOX_LOSS_SHARE_BP`);

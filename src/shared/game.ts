@@ -97,8 +97,10 @@ export interface AuctionView {
   maxBid: number;
   /** Players who dropped out of the live auction. */
   passedIds: string[];
-  /** Live bids each player has left in the box auction (BOX_LIVE_BID_LIMIT each); null in clue auctions. */
-  bidsLeft: Record<string, number> | null;
+  /** Live bids each player may place in this auction (LIVE_BID_LIMIT for its kind). */
+  bidLimit: number;
+  /** Live bids each player has left, by player id. */
+  bidsLeft: Record<string, number>;
   /** The live auction's events, oldest first; empty before it starts. */
   history: BidEvent[];
   result: { winnerId: string | null; amount: number } | null;

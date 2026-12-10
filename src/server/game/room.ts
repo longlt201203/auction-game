@@ -32,9 +32,10 @@ import {
   FINAL_CALL_PENALTY_BP,
   finalCallPenalty,
   GAME_TIMINGS,
+  LIVE_BID_LIMIT,
+  MAX_BOTS,
   MAX_PLAYERS,
   MIN_PLAYERS,
-  BOX_LIVE_BID_LIMIT,
   MIN_RAISE,
   PERSONAL_PURCHASE_LIMIT,
   STARTING_BALANCE,
@@ -58,7 +59,7 @@ import type {
   KnownClue,
   StageView,
 } from "@/shared/game";
-import { BOSS_ID, BOSS_NAME, chooseBossAction } from "./boss";
+import { BOTS, botProfile, chooseBossAction, isBot } from "./boss";
 import * as db from "./persistence";
 import { gameErrorMessage, type GameErrorCode, type GameErrorParams } from "@/i18n/errors";
 
@@ -147,7 +148,7 @@ interface AuctionState {
   price: number;
   leaderId: string | null;
   passed: Set<string>;
-  /** Live bids placed per player id (limited to BOX_LIVE_BID_LIMIT in the box auction). */
+  /** Live bids placed per player id (limited to LIVE_BID_LIMIT). */
   liveBids: Map<string, number>;
   /** Public log of the live auction (BidEvent), and when it started (Date.now()). */
   history: BidEvent[];
@@ -180,7 +181,8 @@ type Stage =
 export class GameRoom {
   readonly players = new Map<string, RoomPlayer>();
   hostId: string | null = null;
-  private bossTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Pending moves of the AI opponents, by bot id. */
+  private botTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private round = 0;
   private stage: Stage = { type: "lobby" };
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -220,14 +222,18 @@ export class GameRoom {
   // Membership
   // -------------------------------------------------------------------------------------------------------
 
+  /** Seats `count` AI opponents (BOTS, in order; capped at MAX_BOTS and the free seats). */
+  addBots(count: number) {
+    for (const bot of BOTS.slice(0, Math.max(0, Math.min(count, MAX_BOTS)))) {
+      if (this.players.size >= MAX_PLAYERS) break;
+      this.join(bot.id, bot.name, null);
+    }
+  }
+
   /**
    * Adds a socket for a player: a new seat in the lobby, a newcomer between games (starting money, plays from the
    * next game), or a reconnect to an existing seat.
    */
-  addBoss() {
-    this.join(BOSS_ID, BOSS_NAME, null);
-  }
-
   join(playerId: string, name: string, socketId: string | null) {
     let player = this.players.get(playerId);
     const betweenGames = this.status === "lobby" || this.status === "finished";
@@ -275,10 +281,10 @@ export class GameRoom {
       if (explicit) {
         // Leaving between games gives up the seat (and the money); the last game's results keep them.
         this.players.delete(playerId);
-        if ([...this.players.keys()].every((id) => id === BOSS_ID)) return this.dispose();
+        if ([...this.players.keys()].every((id) => isBot(id))) return this.dispose();
       }
       // Someone online must be able to start the next game.
-      if (this.hostId === playerId) this.hostId = this.firstOnline()?.id ?? [...this.players.keys()].find((id) => id !== BOSS_ID) ?? null;
+      if (this.hostId === playerId) this.hostId = this.firstOnline()?.id ?? [...this.players.keys()].find((id) => !isBot(id)) ?? null;
     }
     this.updateAbandonTimer();
     this.checkEarlyFinish();
@@ -290,8 +296,8 @@ export class GameRoom {
     if (!player || this.status !== "lobby" || player.sockets.size > 0) return;
     this.players.delete(playerId);
     if (player.gamePlayerId) db.removeGamePlayer(player.gamePlayerId);
-    if (this.hostId === playerId) this.hostId = [...this.players.keys()].find((id) => id !== BOSS_ID) ?? null;
-    if ([...this.players.keys()].every((id) => id === BOSS_ID)) {
+    if (this.hostId === playerId) this.hostId = [...this.players.keys()].find((id) => !isBot(id)) ?? null;
+    if ([...this.players.keys()].every((id) => isBot(id))) {
       this.abandon();
       return;
     }
@@ -314,7 +320,7 @@ export class GameRoom {
 
   /** Can play the next game: connected, with money left. */
   private canPlayNext(p: RoomPlayer): boolean {
-    return (p.sockets.size > 0 || p.id === BOSS_ID) && p.balance > 0;
+    return (p.sockets.size > 0 || isBot(p.id)) && p.balance > 0;
   }
 
   /** Abandons an in-progress game after a while with nobody connected. */
@@ -348,38 +354,45 @@ export class GameRoom {
 
   private changed() {
     this.onChange(this);
-    this.scheduleBoss();
+    this.scheduleBots();
   }
 
-  private scheduleBoss() {
-    const boss = this.players.get(BOSS_ID);
-    if (!boss?.playing || this.bossTimer || this.acted(boss) || this.connected().length === 0) return;
+  /** Lets each seated AI opponent that still has to act make its move, after a short, human-like pause. */
+  private scheduleBots() {
+    if (this.connected().length === 0) return;
     const stage = this.stage;
     if (stage.type !== "personal_purchase" && stage.type !== "shared_reveal" && stage.type !== "auction") return;
-    const delay = stage.type === "auction" ? 700 + Math.random() * 1600 : 500;
-    this.bossTimer = setTimeout(() => {
-      this.bossTimer = null;
-      if (this.stage !== stage || this.connected().length === 0) return;
-      const offers = stage.type === "personal_purchase" ? stage.offers.get(BOSS_ID) ?? [] : [];
-      const kinds = new Map(offers.map((offer) => [offer.clueId, offer.content.kind]));
-      try {
-        const action = chooseBossAction(this.viewFor(BOSS_ID)!, kinds);
-        switch (action?.type) {
-          case "buy": this.buyClue(BOSS_ID, action.clueId); break;
-          case "done": this.done(BOSS_ID); break;
-          case "sealed": this.sealedBid(BOSS_ID, action.amount); break;
-          case "raise": this.raise(BOSS_ID, action.amount); break;
-          case "pass": this.pass(BOSS_ID); break;
-        }
-      } catch (err) {
-        console.error(`[game ${this.code} boss]`, err);
-      }
-    }, delay);
+    for (const bot of this.seated()) {
+      if (!isBot(bot.id) || this.botTimers.has(bot.id) || this.acted(bot)) continue;
+      const delay = stage.type === "auction" ? 700 + Math.random() * 1600 : 500 + Math.random() * 600;
+      this.botTimers.set(
+        bot.id,
+        setTimeout(() => {
+          this.botTimers.delete(bot.id);
+          if (this.stage !== stage || this.connected().length === 0 || !bot.playing) return;
+          const offers = stage.type === "personal_purchase" ? stage.offers.get(bot.id) ?? [] : [];
+          const kinds = new Map(offers.map((offer) => [offer.clueId, offer.content.kind]));
+          try {
+            const action = chooseBossAction(this.viewFor(bot.id)!, kinds, botProfile(bot.id)?.boldness);
+            switch (action?.type) {
+              case "buy": this.buyClue(bot.id, action.clueId); break;
+              case "done": this.done(bot.id); break;
+              case "sealed": this.sealedBid(bot.id, action.amount); break;
+              case "raise": this.raise(bot.id, action.amount); break;
+              case "pass": this.pass(bot.id); break;
+            }
+          } catch (err) {
+            console.error(`[game ${this.code} ${bot.id}]`, err);
+          }
+          // A bot that couldn't act (or chose nothing) tries again on the next change.
+        }, delay),
+      );
+    }
   }
 
   private clearTimer() {
-    if (this.bossTimer) clearTimeout(this.bossTimer);
-    this.bossTimer = null;
+    for (const t of this.botTimers.values()) clearTimeout(t);
+    this.botTimers.clear();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.endsAt = null;
@@ -431,7 +444,7 @@ export class GameRoom {
     const host = this.player(byPlayerId);
     if (host.balance <= 0) throw new GameError("out_of_money");
     const next = [...this.players.values()].filter((p) => this.canPlayNext(p));
-    const waiting = next.filter((p) => p.id !== this.hostId && p.id !== BOSS_ID && !this.ready.has(p.id)).length;
+    const waiting = next.filter((p) => p.id !== this.hostId && !isBot(p.id) && !this.ready.has(p.id)).length;
     if (waiting > 0) throw new GameError("not_all_ready", { count: waiting });
     if (next.length < MIN_PLAYERS) throw new GameError("not_enough_players", { min: MIN_PLAYERS });
 
@@ -618,6 +631,10 @@ export class GameRoom {
       }
     }
     a.step = "live";
+    // In a clue auction, passing the sealed step (bidding 0) is final: those players sit out the live step.
+    if (a.kind === "clue") {
+      for (const [playerId, b] of a.sealed) if (b.amount === 0) a.passed.add(playerId);
+    }
     a.price = best?.amount ?? 0;
     a.leaderId = best?.playerId ?? null;
     a.liveStartedAt = Date.now();
@@ -806,8 +823,7 @@ export class GameRoom {
   private checkEarlyFinish() {
     const online = this.connected();
     if (online.length === 0) return;
-    const boss = this.players.get(BOSS_ID);
-    if (boss?.playing) online.push(boss);
+    online.push(...this.seated().filter((p) => isBot(p.id)));
     const s = this.stage;
     if (s.type === "personal_purchase" && !s.closing && online.every((p) => s.done.has(p.id))) {
       // Pause so players can read what they just bought, unless the phase ends sooner anyway.
@@ -990,9 +1006,9 @@ export class GameRoom {
     return a.leaderId ? a.price + MIN_RAISE[a.kind] : MIN_RAISE[a.kind];
   }
 
-  /** Live bids the player has left, or null when the auction has no limit (clue auctions). */
-  private bidsLeft(a: AuctionState, playerId: string): number | null {
-    return a.kind === "box" ? Math.max(0, BOX_LIVE_BID_LIMIT - (a.liveBids.get(playerId) ?? 0)) : null;
+  /** Live bids the player has left in this auction. */
+  private bidsLeft(a: AuctionState, playerId: string): number {
+    return Math.max(0, LIVE_BID_LIMIT[a.kind] - (a.liveBids.get(playerId) ?? 0));
   }
 
   private canRaise(a: AuctionState, p: RoomPlayer): boolean {
@@ -1010,7 +1026,7 @@ export class GameRoom {
     if (a.step !== "live") throw new GameError("live_not_running");
     if (a.leaderId === playerId) throw new GameError("already_leader");
     if (a.passed.has(playerId)) throw new GameError("dropped_out");
-    if (this.bidsLeft(a, playerId) === 0) throw new GameError("no_bids_left", { limit: BOX_LIVE_BID_LIMIT });
+    if (this.bidsLeft(a, playerId) === 0) throw new GameError("no_bids_left", { limit: LIVE_BID_LIMIT[a.kind] });
     const min = this.minNextBid(a);
     if (!Number.isInteger(amount) || amount < min) throw new GameError("bid_too_low", { min });
     if (amount > this.maxBid(a, p)) throw new GameError("bid_over_balance");
@@ -1106,10 +1122,8 @@ export class GameRoom {
           minNextBid: this.minNextBid(s),
           maxBid: this.maxBid(s, viewer),
           passedIds: [...s.passed],
-          bidsLeft:
-            s.kind === "box"
-              ? Object.fromEntries(this.seated().map((p) => [p.id, this.bidsLeft(s, p.id)!]))
-              : null,
+          bidLimit: LIVE_BID_LIMIT[s.kind],
+          bidsLeft: Object.fromEntries(this.seated().map((p) => [p.id, this.bidsLeft(s, p.id)])),
           history: s.history,
           result: s.result,
         };
@@ -1147,11 +1161,11 @@ export class GameRoom {
         id: p.id,
         name: p.name,
         isHost: p.id === this.hostId,
-        connected: p.sockets.size > 0 || p.id === BOSS_ID,
+        connected: p.sockets.size > 0 || isBot(p.id),
         clueCount: p.known.length,
         acted: this.acted(p),
         playing: p.playing,
-        ready: this.ready.has(p.id) || p.id === BOSS_ID,
+        ready: this.ready.has(p.id) || isBot(p.id),
         // Only after a game: whether someone is out of money is public once the results are shown.
         canPlayNext: this.status === "finished" && this.canPlayNext(p),
       })),

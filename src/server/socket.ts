@@ -4,6 +4,7 @@ import type { Server, Socket } from "socket.io";
 import { abandonStaleGames } from "@/server/game/persistence";
 import { GameError, type GameRoom } from "@/server/game/room";
 import { createRoom, getRoom } from "@/server/game/rooms";
+import { MAX_BOTS } from "@/shared/game-constants";
 import type {
   Ack,
   ClientToServerEvents,
@@ -80,7 +81,8 @@ export function registerSocketHandlers(io: GameServer) {
         const identity = parseIdentity(payload);
         const room = createRoom(broadcast);
         enter(room, identity);
-        if (payload.withBoss === true) room.addBoss();
+        const bots = Number.isInteger(payload.bots) ? Math.min(Math.max(payload.bots as number, 0), MAX_BOTS) : 0;
+        room.addBots(bots);
         return { code: room.code };
       }),
     );

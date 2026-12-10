@@ -3,8 +3,32 @@ import { estimateBoxValue } from "@/shared/estimate";
 import type { GameView } from "@/shared/game";
 import { MIN_RAISE } from "@/shared/game-constants";
 
-export const BOSS_ID = "bot:the-broker";
-export const BOSS_NAME = "The Broker [AI]";
+/**
+ * The AI opponents, in the order they join a room. Each has its own style: `boldness` scales how high it will
+ * bid and how much it pays for clues, so several of them don't all bid the same.
+ */
+export const BOTS: readonly BotProfile[] = [
+  { id: "bot:the-broker", name: "The Broker [AI]", boldness: 1 },
+  { id: "bot:the-collector", name: "The Collector [AI]", boldness: 1.12 },
+  { id: "bot:the-miser", name: "The Miser [AI]", boldness: 0.85 },
+  { id: "bot:the-gambler", name: "The Gambler [AI]", boldness: 1.22 },
+  { id: "bot:the-appraiser", name: "The Appraiser [AI]", boldness: 0.95 },
+  { id: "bot:the-dealer", name: "The Dealer [AI]", boldness: 1.05 },
+  { id: "bot:the-hoarder", name: "The Hoarder [AI]", boldness: 1.16 },
+  { id: "bot:the-skeptic", name: "The Skeptic [AI]", boldness: 0.9 },
+];
+
+export type BotProfile = { id: string; name: string; boldness: number };
+
+const BOT_BY_ID = new Map(BOTS.map((bot) => [bot.id, bot]));
+
+export function isBot(playerId: string): boolean {
+  return BOT_BY_ID.has(playerId);
+}
+
+export function botProfile(playerId: string): BotProfile | undefined {
+  return BOT_BY_ID.get(playerId);
+}
 
 const clueQuality: Partial<Record<ClueKind, number>> = {
   value_range: 5,
@@ -31,6 +55,7 @@ type BossAction =
 export function chooseBossAction(
   view: GameView,
   offerKinds: ReadonlyMap<string, ClueKind>,
+  boldness = 1,
 ): BossAction | null {
   const { stage, you, valueModel, knownClues } = view;
   const me = view.players.find((player) => player.id === you.id);
@@ -57,7 +82,7 @@ export function chooseBossAction(
       const kind = offerKinds.get(offer.clueId);
       const quality = (kind && clueQuality[kind]) || 1;
       const repeats = knownClues.filter((clue) => clue.kind === kind).length;
-      const score = Math.min(spread * 0.016, money * 0.004) * quality / (1 + repeats * 0.3) - offer.price;
+      const score = Math.min(spread * 0.016, money * 0.004) * boldness * quality / (1 + repeats * 0.3) - offer.price;
       if (!offer.bought && offer.price <= money && score > (best?.score ?? 0)) {
         best = { clueId: offer.clueId, score };
       }
@@ -71,8 +96,8 @@ export function chooseBossAction(
   // The winner also pays the bank's fee on the bid (section 7.4), so a bid is worth that much less.
   const feeFactor = stage.lot.kind === "box" ? 1 + stage.lot.feeBp / 10_000 : 1;
   const cap = Math.floor(Math.min(stage.maxBid, stage.lot.kind === "box"
-    ? ((min + spread * 0.34) * share) / feeFactor - increment
-    : Math.min(spread * 0.032, money * 0.023)));
+    ? ((min + spread * 0.34 * boldness) * share) / feeFactor - increment
+    : Math.min(spread * 0.032, money * 0.023) * boldness));
   if (stage.step === "sealed") {
     // Keep the opening small so rivals have little information about our ceiling.
     const fraction = stage.lot.kind === "box" ? 0.38 : 0.55;
@@ -89,7 +114,7 @@ export function chooseBossAction(
   let amount = stage.minNextBid + (canPressure && !aggressive ? increment * 2 : 0);
   // With a limited number of live bids, don't waste them on minimum raises: split the room up to our
   // ceiling over the bids left, so the last one goes to the ceiling.
-  const bidsLeft = stage.bidsLeft?.[you.id];
+  const bidsLeft = stage.bidsLeft[you.id];
   if (bidsLeft) {
     const share = Math.floor((cap - stage.minNextBid) / bidsLeft / increment) * increment;
     amount = Math.min(cap, Math.max(amount, stage.minNextBid + share));

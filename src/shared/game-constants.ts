@@ -127,8 +127,10 @@ export const CLUE_DRAW_COUNTS: Record<CluePhase, number> = {
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 16;
+/** The most AI opponents a room can be created with (each takes a seat). */
+export const MAX_BOTS = 8;
 /** Money each player starts a game with. */
-export const STARTING_BALANCE = 100_000;
+export const STARTING_BALANCE = 1_000_000;
 
 /**
  * Phase time limits in milliseconds. Each phase also ends early once every connected player has finished
@@ -157,11 +159,8 @@ export const GAME_TIMINGS = {
 /** Smallest raise over the current price in a live auction. */
 export const MIN_RAISE = { clue: 100, box: 1_000 } as const;
 
-/**
- * Bids each player may place in the final (box) auction's live step; the sealed opening bid doesn't count.
- * Clue auctions have no limit.
- */
-export const BOX_LIVE_BID_LIMIT = 3;
+/** Bids each player may place in an auction's live step, by auction kind; the sealed opening bid doesn't count. */
+export const LIVE_BID_LIMIT = { clue: 10, box: 3 } as const;
 
 /**
  * Purchases a player may make in each personal purchase phase: clues and buffs together (one clue or one buff
@@ -184,7 +183,7 @@ export const BOX_LOSS_SHARE_BP = 7_500;
  * is set aside: it can't pay for clues, buffs or bids, and it comes back untouched at the end (it's part of the
  * balance all along). Keeps a rich player from simply outbidding everyone. Placeholder value.
  */
-export const GAME_STAKE_CAP = 150_000;
+export const GAME_STAKE_CAP = 1_500_000;
 
 /**
  * The bank's fee on a won box auction (section 7.4), in basis points of the winning bid, charged with the price

@@ -57,7 +57,8 @@ export const vi: Messages = {
     namePlaceholder: "vd: Minh",
     enterNameFirst: "Hãy nhập tên trước",
     create: "Tạo trò chơi",
-    withBoss: "Đấu với The Broker (AI)",
+    bots: "Đối thủ AI",
+    botsHint: (max) => `Từ 0 đến ${max}. Mỗi AI chiếm một chỗ và chơi theo cách riêng.`,
     creating: "Đang tạo…",
     joinWithCode: "Hoặc tham gia bằng mã",
     join: "Tham gia",
@@ -167,7 +168,8 @@ export const vi: Messages = {
       </>
     ),
     nobodyBid: (lot) => `Không ai đặt giá. ${lot === "clue" ? "Manh mối vẫn được giữ kín." : "Hộp không được bán."}`,
-    sealedHelp: "Đặt giá mở đầu bí mật. 0 = bỏ qua.",
+    sealedHelp: (kind) =>
+      kind === "clue" ? "Đặt giá mở đầu bí mật. Bỏ qua là rời khỏi phiên đấu giá này." : "Đặt giá mở đầu bí mật. 0 = bỏ qua.",
     boxFee: (p): ReactNode => (
       <>
         Người thắng trả thêm cho nhà cái phí {p.percent} trên giá thắng. Giá cao nhất bạn có thể đặt: {p.max}.
@@ -391,6 +393,8 @@ export const vi: Messages = {
         title: "Đấu giá",
         points: [
           "Đặt giá kín trước (0 = bỏ qua), rồi đấu giá trực tiếp từ mức cao nhất.",
+          "Trong đấu giá manh mối, bỏ qua ở vòng giá kín là rời phiên: bạn không được trả giá ở vòng trực tiếp.",
+          `Ở vòng trực tiếp của đấu giá manh mối, mỗi người chỉ được trả giá tối đa ${p.clueBidLimit} lần (không tính giá kín).`,
           `Mỗi lần tăng ít nhất ${p.minRaiseClue} (manh mối) hoặc ${p.minRaiseBox} (hộp). Mỗi lần trả giá đặt lại đồng hồ.`,
           "Người trả cao nhất thắng và trả giá đó. Không được đặt quá số tiền mình có.",
         ],

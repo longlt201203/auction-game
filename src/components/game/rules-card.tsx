@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { BoxSize } from "@/shared/box-size";
 import {
-  BOX_LIVE_BID_LIMIT,
+  LIVE_BID_LIMIT,
   BOX_LOSS_SHARE_BP,
   BOX_FEE_BP,
   GAME_STAKE_CAP,
@@ -54,7 +54,8 @@ export function RulesCard({
     boxSize,
     minRaiseClue: n(MIN_RAISE.clue),
     minRaiseBox: n(MIN_RAISE.box),
-    boxBidLimit: BOX_LIVE_BID_LIMIT,
+    boxBidLimit: LIVE_BID_LIMIT.box,
+    clueBidLimit: LIVE_BID_LIMIT.clue,
     lossShare: `${BOX_LOSS_SHARE_BP / 100}%`,
     stakeCap: n(GAME_STAKE_CAP),
     boxFeeWhole: `${n(BOX_FEE_BP.whole / 100)}%`,

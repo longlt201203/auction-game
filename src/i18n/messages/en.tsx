@@ -35,6 +35,7 @@ export interface RuleParams {
   minRaiseBox: string;
   /** Live bids per player in the box auction (the sealed bid doesn't count). */
   boxBidLimit: number;
+  clueBidLimit: number;
   lossShare: string;
   /** Most money a player can play with in one game (GAME_STAKE_CAP). */
   stakeCap: string;
@@ -104,7 +105,8 @@ export const en = {
     namePlaceholder: "e.g. Alex",
     enterNameFirst: "Enter your name first",
     create: "Create a game",
-    withBoss: "Play against The Broker (AI)",
+    bots: "AI opponents",
+    botsHint: (max: number) => `0 to ${max}. Each takes a seat and plays its own style.`,
     creating: "Creating…",
     joinWithCode: "Or join with a code",
     join: "Join",
@@ -216,7 +218,8 @@ export const en = {
     ),
     nobodyBid: (lot: "clue" | "box") =>
       `Nobody bid. ${lot === "clue" ? "The clue stays hidden." : "The box goes unsold."}`,
-    sealedHelp: "Secret opening bid. 0 = pass.",
+    sealedHelp: (kind: "clue" | "box"): string =>
+      kind === "clue" ? "Secret opening bid. Passing takes you out of this auction." : "Secret opening bid. 0 = pass.",
     boxFee: (p: { percent: string; max: ReactNode }): ReactNode => (
       <>
         The winner also pays the bank a {p.percent} fee on their bid. Your highest bid: {p.max}.
@@ -441,6 +444,8 @@ export const en = {
         title: "Auctions",
         points: [
           "Sealed bids first (0 = pass), then a live auction from the highest one.",
+          "In a clue auction, passing the sealed bid takes you out: you can't bid in the live auction.",
+          `In a clue auction's live step, each player can bid at most ${p.clueBidLimit} times (the sealed bid doesn't count).`,
           `Raise by at least ${p.minRaiseClue} (clue) or ${p.minRaiseBox} (box). Each raise resets the timer.`,
           "The highest bidder wins and pays. You can't bid more than you have.",
         ],

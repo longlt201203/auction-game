@@ -16,7 +16,7 @@ import { LanguageSwitcher, useI18n } from "@/i18n";
 import { ThemePicker } from "@/components/theme/theme-picker";
 import { SoundToggle } from "@/components/sound/sound-toggle";
 import { ACK_TIMEOUT_MS } from "@/lib/socket";
-import { MAX_PLAYERS, MIN_PLAYERS, STARTING_BALANCE } from "@/shared/game-constants";
+import { MAX_BOTS, MAX_PLAYERS, MIN_PLAYERS, STARTING_BALANCE } from "@/shared/game-constants";
 import { useAnime } from "@/lib/motion";
 import { MotionIn } from "@/components/motion";
 
@@ -28,7 +28,9 @@ export function Home() {
   const { t, n, error } = useI18n();
   const [nameInput, setNameInput] = useState<string | null>(null);
   const [code, setCode] = useState("");
-  const [withBoss, setWithBoss] = useState(false);
+  // Typed text, so the field can be cleared while editing; read as a whole number from 0 to MAX_BOTS.
+  const [botsInput, setBotsInput] = useState("0");
+  const bots = Math.min(MAX_BOTS, Math.max(0, Math.trunc(Number(botsInput)) || 0));
   const [creating, setCreating] = useState(false);
 
   const name = (nameInput ?? identity?.name ?? "").trim();
@@ -51,7 +53,7 @@ export function Home() {
     const me = saveName();
     if (!me) return;
     setCreating(true);
-    socket.timeout(ACK_TIMEOUT_MS).emit("room:create", { ...me, withBoss }, (err, res) => {
+    socket.timeout(ACK_TIMEOUT_MS).emit("room:create", { ...me, bots }, (err, res) => {
       if (err) {
         setCreating(false);
         toast.error(t.common.noResponse);
@@ -103,10 +105,24 @@ export function Home() {
           />
         </div>
 
-        <Label className="flex items-center gap-2">
-          <input type="checkbox" checked={withBoss} onChange={(event) => setWithBoss(event.target.checked)} />
-          {t.home.withBoss}
-        </Label>
+        <div className="grid gap-2">
+          <Label htmlFor="bot-count">{t.home.bots}</Label>
+          <div className="flex items-center gap-3">
+            <Input
+              id="bot-count"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={MAX_BOTS}
+              step={1}
+              value={botsInput}
+              onChange={(e) => setBotsInput(e.target.value)}
+              onBlur={() => setBotsInput(String(bots))}
+              className="w-20 tabular-nums"
+            />
+            <span className="text-xs text-muted-foreground">{t.home.botsHint(MAX_BOTS)}</span>
+          </div>
+        </div>
 
         <Button onClick={create} disabled={!connected || creating || !name}>
           <PlusIcon /> {creating ? t.home.creating : t.home.create}

@@ -22,7 +22,6 @@ import {
   BOX_LOSS_SHARE_BP,
   MAX_PLAYERS,
   MIN_PLAYERS,
-  BOX_LIVE_BID_LIMIT,
   MIN_RAISE,
   PERSONAL_PURCHASE_LIMIT,
 } from "@/shared/game-constants";
@@ -482,7 +481,7 @@ function SealedBidForm({ stage, actions }: PanelProps<"auction">) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">{t.auction.sealedHelp}</p>
+      <p className="text-sm text-muted-foreground">{t.auction.sealedHelp(stage.lot.kind)}</p>
       <form onSubmit={submit} className="flex flex-wrap gap-2">
         <Input
           inputMode="numeric"
@@ -522,7 +521,7 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
   const { t, n } = useI18n();
   const passed = stage.passedIds.includes(view.you.id);
   const canAfford = stage.maxBid >= stage.minNextBid;
-  const bidsLeft = stage.bidsLeft?.[view.you.id] ?? null;
+  const bidsLeft = stage.bidsLeft[view.you.id] ?? null;
   const outOfBids = bidsLeft === 0;
   const canBid = !isLeader && !passed && canAfford && !outOfBids;
   const quick = [stage.minNextBid, stage.minNextBid + 4 * step, stage.minNextBid + 9 * step].filter(
@@ -556,7 +555,7 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
           <div>
             <div className="text-xs text-muted-foreground">{t.auction.yourBidsLeft}</div>
             <div className={cn("text-lg font-semibold tabular-nums", bidsLeft <= 1 && "text-amber-400", outOfBids && "text-red-400")}>
-              {bidsLeft} / {BOX_LIVE_BID_LIMIT}
+              {bidsLeft} / {stage.bidLimit}
             </div>
           </div>
         )}
@@ -569,7 +568,7 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
       ) : passed ? (
         <p className="text-sm text-muted-foreground">{t.auction.youDroppedOut}</p>
       ) : outOfBids ? (
-        <p className="text-sm text-muted-foreground">{t.auction.outOfBids(BOX_LIVE_BID_LIMIT)}</p>
+        <p className="text-sm text-muted-foreground">{t.auction.outOfBids(stage.bidLimit)}</p>
       ) : !canAfford ? (
         <p className="text-sm text-muted-foreground">{t.auction.cantAfford(n(stage.minNextBid))}</p>
       ) : (

@@ -8,7 +8,7 @@
         "en": "Upgrade a random item one rarity",
         "vi": "Nâng bậc cho một vật phẩm ngẫu nhiên"
       },
-      "price": 1500,
+      "price": 1050,
       "weight": 2
     },
     {
@@ -19,7 +19,7 @@
         "en": "Upgrade 2 random C- or B-rarity items one rarity",
         "vi": "Nâng bậc cho 2 vật phẩm hạng C hoặc B ngẫu nhiên"
       },
-      "price": 700
+      "price": 500
     },
     {
       "id": "boost-most-valuable-20",
@@ -29,7 +29,7 @@
         "en": "The most valuable item is worth 20% more",
         "vi": "Vật phẩm có giá trị cao nhất được tăng 20% giá trị"
       },
-      "price": 2500,
+      "price": 1750,
       "weight": 2
     },
     {
@@ -40,7 +40,7 @@
         "en": "A random item worth 2,000 to 10,000 is doubled",
         "vi": "Vật phẩm ngẫu nhiên có giá trị từ 2.000 đến 10.000 được nhân đôi"
       },
-      "price": 2000,
+      "price": 1400,
       "weight": 2
     },
     {
@@ -51,7 +51,7 @@
         "en": "The largest item is worth 50% more",
         "vi": "Vật phẩm lớn nhất được tăng 50% giá trị"
       },
-      "price": 700
+      "price": 500
     },
     {
       "id": "triple-cheapest-3",
@@ -61,7 +61,7 @@
         "en": "The 3 least valuable items are tripled",
         "vi": "3 vật phẩm rẻ nhất được nhân ba giá trị"
       },
-      "price": 100
+      "price": 50
     },
     {
       "id": "boost-category-15",
@@ -71,7 +71,7 @@
         "en": "Every item of a random category is worth 15% more",
         "vi": "Mọi vật phẩm thuộc một danh mục ngẫu nhiên được tăng 15% giá trị"
       },
-      "price": 1000
+      "price": 700
     },
     {
       "id": "boost-all-c-50",
@@ -81,7 +81,7 @@
         "en": "Every C-rarity item is worth 50% more",
         "vi": "Mọi vật phẩm hạng C được tăng 50% giá trị"
       },
-      "price": 500
+      "price": 350
     },
     {
       "id": "boost-top-3-10",
@@ -91,7 +91,7 @@
         "en": "The 3 most valuable items are worth 10% more",
         "vi": "3 vật phẩm giá trị nhất được tăng 10% giá trị"
       },
-      "price": 2200
+      "price": 1550
     },
     {
       "id": "boost-all-5",
@@ -101,7 +101,7 @@
         "en": "Every item is worth 5% more",
         "vi": "Mọi vật phẩm được tăng 5% giá trị"
       },
-      "price": 1400
+      "price": 1000
     },
     {
       "id": "upgrade-two-random",
@@ -111,7 +111,7 @@
         "en": "Upgrade 2 random items one rarity",
         "vi": "Nâng bậc cho 2 vật phẩm ngẫu nhiên"
       },
-      "price": 3500
+      "price": 2450
     },
     {
       "id": "upgrade-three-c",
@@ -121,7 +121,7 @@
         "en": "Upgrade 3 random C-rarity items to B",
         "vi": "Nâng 3 vật phẩm hạng C ngẫu nhiên lên hạng B"
       },
-      "price": 700
+      "price": 500
     },
     {
       "id": "double-smallest-3",
@@ -131,7 +131,7 @@
         "en": "The 3 smallest items are doubled",
         "vi": "3 vật phẩm nhỏ nhất được nhân đôi giá trị"
       },
-      "price": 3800
+      "price": 2650
     },
     {
       "id": "boost-largest-3-25",
@@ -141,7 +141,7 @@
         "en": "The 3 largest items are worth 25% more",
         "vi": "3 vật phẩm lớn nhất được tăng 25% giá trị"
       },
-      "price": 850
+      "price": 600
     },
     {
       "id": "boost-random-3-30",
@@ -151,7 +151,7 @@
         "en": "3 random items are worth 30% more",
         "vi": "3 vật phẩm ngẫu nhiên được tăng 30% giá trị"
       },
-      "price": 700
+      "price": 500
     },
     {
       "id": "boost-all-b-30",
@@ -161,7 +161,7 @@
         "en": "Every B-rarity item is worth 30% more",
         "vi": "Mọi vật phẩm hạng B được tăng 30% giá trị"
       },
-      "price": 900
+      "price": 650
     },
     {
       "id": "boost-all-a-20",
@@ -171,7 +171,7 @@
         "en": "Every A-rarity item is worth 20% more",
         "vi": "Mọi vật phẩm hạng A được tăng 20% giá trị"
       },
-      "price": 1200
+      "price": 850
     },
     {
       "id": "boost-all-z-30",
@@ -181,7 +181,7 @@
         "en": "Every Z-rarity item is worth 30% more",
         "vi": "Mọi vật phẩm hạng Z được tăng 30% giá trị"
       },
-      "price": 2800
+      "price": 1950
     },
     {
       "id": "boost-category-top-2-40",
@@ -191,7 +191,7 @@
         "en": "The 2 most valuable items of a random category are worth 40% more",
         "vi": "2 vật phẩm giá trị nhất của một danh mục ngẫu nhiên được tăng 40% giá trị"
       },
-      "price": 2300
+      "price": 1600
     },
     {
       "id": "double-cheap-2",
@@ -201,7 +201,7 @@
         "en": "2 random items worth up to 2,000 are doubled",
         "vi": "2 vật phẩm ngẫu nhiên có giá trị đến 2.000 được nhân đôi"
       },
-      "price": 400
+      "price": 300
     }
   ]
 }
