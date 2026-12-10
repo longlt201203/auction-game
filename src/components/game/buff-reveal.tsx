@@ -1,7 +1,7 @@
 "use client";
 
 // Buffs at the end of the game (section 7.8 of the concept doc). Once the box is fully open, the winner's buffs
-// apply one change at a time on the grid (useBuffReveal); then BuffsCard lists every buff bought in the game,
+// apply one buff at a time on the grid (useBuffReveal); then BuffsCard lists every buff bought in the game,
 // which were secret until now.
 import { useEffect, useMemo, useState } from "react";
 import { SparklesIcon } from "lucide-react";
@@ -15,27 +15,34 @@ import type { Localized } from "@/shared/i18n";
 import type { GameView } from "@/shared/game";
 import { Money } from "./money";
 
-/** Pause before the first change (after the last item appears), and between changes. */
-const FIRST_STEP_MS = 1_000;
-const STEP_MS = 1_300;
+/** Pause before the first buff (after the last item appears), and between buffs. */
+const FIRST_STEP_MS = 400;
+const STEP_MS = 800;
 
-type Step = { title: Localized; effect: BuffEffect };
+/** One buff with what it changed: applied in one step, however many items it touches. */
+type Step = { title: Localized; effects: BuffEffect[] };
 
 export interface BuffReveal {
-  /** The box's items with the changes applied so far. */
+  /** The box's items with the buffs applied so far. */
   items: PlacedItem[];
-  /** The change just applied, for MysteryBoxGrid's buffEffect. */
-  current: { key: number; index: number; label: string; title: Localized } | null;
+  /** The buff just applied, for MysteryBoxGrid's buffEffect (one label per changed item). */
+  current: { key: number; targets: { index: number; label: string }[]; title: Localized } | null;
   /** Value added so far. */
   bonus: number;
   done: boolean;
 }
 
-/** Applies the box winner's buff effects one at a time, starting once `start` is true (the box is open). */
+const gainOf = (effects: BuffEffect[]) => effects.reduce((sum, e) => sum + e.after.value - e.before.value, 0);
+
+/** Applies the box winner's buffs one buff at a time, starting once `start` is true (the box is open). */
 export function useBuffReveal(items: PlacedItem[], buffs: RevealedBuff[], start: boolean): BuffReveal {
   const { n } = useI18n();
+  // Buffs that changed nothing have no step: they'd only add a pause.
   const steps = useMemo<Step[]>(
-    () => buffs.flatMap((b) => (b.result?.effects ?? []).map((effect) => ({ title: b.title, effect }))),
+    () =>
+      buffs
+        .filter((b) => (b.result?.effects.length ?? 0) > 0)
+        .map((b) => ({ title: b.title, effects: b.result!.effects })),
     [buffs],
   );
   const [applied, setApplied] = useState(() => (prefersReducedMotion() ? Number.MAX_SAFE_INTEGER : 0));
@@ -49,7 +56,7 @@ export function useBuffReveal(items: PlacedItem[], buffs: RevealedBuff[], start:
 
   const changed = useMemo(() => {
     const out = [...items];
-    for (const { effect } of steps.slice(0, shown)) {
+    for (const effect of steps.slice(0, shown).flatMap((s) => s.effects)) {
       out[effect.itemIndex] = { ...out[effect.itemIndex], rarity: effect.after.rarity, value: effect.after.value };
     }
     return out;
@@ -62,8 +69,15 @@ export function useBuffReveal(items: PlacedItem[], buffs: RevealedBuff[], start:
   };
   return {
     items: changed,
-    current: last && { key: shown, index: last.effect.itemIndex, label: label(last.effect), title: last.title },
-    bonus: steps.slice(0, shown).reduce((sum, s) => sum + s.effect.after.value - s.effect.before.value, 0),
+    current: last && {
+      key: shown,
+      // Biggest gain first: the grid labels only the first few.
+      targets: [...last.effects]
+        .sort((a, b) => b.after.value - b.before.value - (a.after.value - a.before.value))
+        .map((e) => ({ index: e.itemIndex, label: label(e) })),
+      title: last.title,
+    },
+    bonus: steps.slice(0, shown).reduce((sum, s) => sum + gainOf(s.effects), 0),
     done: start && shown >= steps.length,
   };
 }

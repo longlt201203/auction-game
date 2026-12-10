@@ -54,8 +54,8 @@ export function MysteryBoxGrid({
    * rarity's effect, and the next rare one's place pulses. Omit to show every item.
    */
   reveal?: BoxRevealState;
-  /** Plays a buff's effect on one item (playBuffEffect) each time `key` changes. */
-  buffEffect?: { key: number; index: number; label: string } | null;
+  /** Plays a buff's effect (playBuffEffect) on each target item, all at once, each time `key` changes. */
+  buffEffect?: { key: number; targets: { index: number; label: string }[] } | null;
   /** Glow, particles and light sweeps on items by rarity (RARITY_EFFECTS). */
   effects?: boolean;
 }) {
@@ -100,11 +100,15 @@ export function MysteryBoxGrid({
     const grid = ref.current;
     const layer = fxLayer.current;
     if (!buffEffect || !grid || !layer) return;
-    const tile = grid.querySelector<HTMLElement>(`[data-grid-item][data-index="${buffEffect.index}"]`);
-    if (!tile) return;
-    const stop = playBuffEffect({ layer, tile, label: buffEffect.label });
-    stopEffects.current.add(stop);
-    window.setTimeout(() => stopEffects.current.delete(stop), 2500);
+    // Many items at once (e.g. "every item +5%"): labels only on the 6 biggest gains, so they stay readable.
+    const labelled = new Set(buffEffect.targets.slice(0, 6).map((t) => t.index));
+    for (const { index, label } of buffEffect.targets) {
+      const tile = grid.querySelector<HTMLElement>(`[data-grid-item][data-index="${index}"]`);
+      if (!tile) continue;
+      const stop = playBuffEffect({ layer, tile, label: labelled.has(index) ? label : null });
+      stopEffects.current.add(stop);
+      window.setTimeout(() => stopEffects.current.delete(stop), 2500);
+    }
     // Once per key: a new view with the same step must not replay it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buffKey]);

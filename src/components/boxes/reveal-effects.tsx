@@ -240,7 +240,8 @@ export function playBuffEffect({
 }: {
   layer: HTMLElement;
   tile: HTMLElement;
-  label: string;
+  /** Null: no floating label (when many items change at once). */
+  label: string | null;
 }): () => void {
   if (prefersReducedMotion()) return () => {};
   animate(tile, {
@@ -291,6 +292,7 @@ export function playBuffEffect({
     });
   }
   // What changed, floating up from the tile's centre.
+  if (label === null) return cleanupLater(created);
   const text = make(
     {
       left: `${box.left + box.width / 2}px`,
@@ -312,11 +314,16 @@ export function playBuffEffect({
   animate(text, {
     translateY: ["-50%", "-180%"],
     translateX: ["-50%", "-50%"],
-    opacity: [{ from: 0, to: 1, duration: 200 }, { to: 1, duration: 900 }, { to: 0, duration: 400 }],
+    opacity: [{ from: 0, to: 1, duration: 150 }, { to: 1, duration: 700 }, { to: 0, duration: 350 }],
     scale: [{ from: 0.6, to: 1.1, duration: 220 }, { to: 1, duration: 300 }],
-    duration: 1500,
+    duration: 1200,
     ease: "outQuad",
   });
+  return cleanupLater(created);
+}
+
+/** Removes the effect's elements once it has played; the returned cleanup removes them right away. */
+function cleanupLater(created: HTMLElement[]): () => void {
   const timer = window.setTimeout(() => created.forEach((el) => el.remove()), 1700);
   return () => {
     window.clearTimeout(timer);
