@@ -1,0 +1,79 @@
+﻿import type { ClueKind } from "@/shared/clues";
+import { estimateBoxValue } from "@/shared/estimate";
+import type { GameView } from "@/shared/game";
+import { MIN_RAISE } from "@/shared/game-constants";
+
+export const BOSS_ID = "bot:the-broker";
+export const BOSS_NAME = "The Broker [AI]";
+
+const clueQuality: Partial<Record<ClueKind, number>> = {
+  value_range: 5,
+  rarity_value: 4,
+  average_item_value: 4,
+  category_value: 3,
+  item_count: 3,
+  cash_ratio_range: 3,
+  rarity_count: 2,
+  rarity_at_least_count: 2,
+};
+
+type BossAction =
+  | { type: "buy"; clueId: string }
+  | { type: "done" | "pass" }
+  | { type: "sealed" | "raise"; amount: number };
+
+export function chooseBossAction(
+  view: GameView,
+  offerKinds: ReadonlyMap<string, ClueKind>,
+): BossAction | null {
+  const { stage, you, valueModel, knownClues } = view;
+  const me = view.players.find((player) => player.id === you.id);
+  if (!me || me.acted || !valueModel) return null;
+  if (stage.type === "shared_reveal") return { type: "done" };
+  if (stage.type !== "personal_purchase" &&
+      (stage.type !== "auction" || (stage.step !== "sealed" && stage.step !== "live"))) return null;
+
+  const { likely, guaranteed } = estimateBoxValue(
+    knownClues,
+    valueModel.valueRanges,
+    valueModel.catalog.map(({ name, valueMultiplierBp }) => ({ name, multiplierBp: valueMultiplierBp })),
+    valueModel.boxSize.width * valueModel.boxSize.height,
+    valueModel.prior,
+  );
+  const { min, max } = (likely ?? guaranteed).total;
+  const spread = max - min;
+
+  if (stage.type === "personal_purchase") {
+    let best: { clueId: string; score: number } | undefined;
+    for (const offer of stage.offers) {
+      const kind = offerKinds.get(offer.clueId);
+      const quality = (kind && clueQuality[kind]) || 1;
+      const repeats = knownClues.filter((clue) => clue.kind === kind).length;
+      const score = Math.min(spread * 0.016, you.balance * 0.004) * quality / (1 + repeats * 0.3) - offer.price;
+      if (!offer.bought && offer.price <= you.balance && score > (best?.score ?? 0)) {
+        best = { clueId: offer.clueId, score };
+      }
+    }
+    return best ? { type: "buy", clueId: best.clueId } : { type: "done" };
+  }
+
+  const increment = MIN_RAISE[stage.lot.kind];
+  const cap = Math.floor(Math.min(you.balance, stage.lot.kind === "box"
+    ? min + spread * 0.34 - increment
+    : Math.min(spread * 0.032, you.balance * 0.023)));
+  if (stage.step === "sealed") {
+    // Keep the opening small so rivals have little information about our ceiling.
+    const fraction = stage.lot.kind === "box" ? 0.38 : 0.55;
+    const opening = cap >= increment ? Math.max(increment, Math.floor(cap * fraction / increment) * increment) : 0;
+    return { type: "sealed", amount: opening };
+  }
+
+  if (stage.minNextBid > cap) return { type: "pass" };
+  const rivalOpen = stage.sealedBids?.find((bid) => bid.playerId === stage.leaderId)?.amount ?? 0;
+  // Give an aggressive rival a cheap chance to counter. Against a tentative leader,
+  // jump while there is room under our ceiling to make the next raise more expensive.
+  const aggressive = rivalOpen >= cap * 0.55 || stage.price - rivalOpen >= increment * 3;
+  const canPressure = stage.lot.kind === "box" && stage.leaderId && stage.minNextBid + increment * 2 <= cap * 0.75;
+  const amount = stage.minNextBid + (canPressure && !aggressive ? increment * 2 : 0);
+  return { type: "raise", amount };
+}

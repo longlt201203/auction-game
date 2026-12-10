@@ -44,6 +44,7 @@ import type {
   KnownClue,
   StageView,
 } from "@/shared/game";
+import { BOSS_ID, BOSS_NAME, chooseBossAction } from "./boss";
 import * as db from "./persistence";
 import { gameErrorMessage, type GameErrorCode, type GameErrorParams } from "@/i18n/errors";
 
@@ -127,6 +128,7 @@ type Stage =
 export class GameRoom {
   readonly players = new Map<string, RoomPlayer>();
   hostId: string | null = null;
+  private bossTimer: ReturnType<typeof setTimeout> | null = null;
   private round = 0;
   private stage: Stage = { type: "lobby" };
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -165,7 +167,11 @@ export class GameRoom {
    * Adds a socket for a player: a new seat in the lobby, a newcomer between games (starting money, plays from the
    * next game), or a reconnect to an existing seat.
    */
-  join(playerId: string, name: string, socketId: string) {
+  addBoss() {
+    this.join(BOSS_ID, BOSS_NAME, null);
+  }
+
+  join(playerId: string, name: string, socketId: string | null) {
     let player = this.players.get(playerId);
     const betweenGames = this.status === "lobby" || this.status === "finished";
     if (!player) {
@@ -191,7 +197,7 @@ export class GameRoom {
       db.upsertPlayer(playerId, name);
     }
     clearTimeout(player.lobbyRemovalTimer);
-    player.sockets.add(socketId);
+    if (socketId !== null) player.sockets.add(socketId);
     this.updateAbandonTimer();
     this.changed();
   }
@@ -209,10 +215,10 @@ export class GameRoom {
       if (explicit) {
         // Leaving between games gives up the seat (and the money); the last game's results keep them.
         this.players.delete(playerId);
-        if (this.players.size === 0) return this.dispose();
+        if ([...this.players.keys()].every((id) => id === BOSS_ID)) return this.dispose();
       }
       // Someone online must be able to start the next game.
-      if (this.hostId === playerId) this.hostId = this.firstOnline()?.id ?? this.players.keys().next().value ?? null;
+      if (this.hostId === playerId) this.hostId = this.firstOnline()?.id ?? [...this.players.keys()].find((id) => id !== BOSS_ID) ?? null;
     }
     this.updateAbandonTimer();
     this.checkEarlyFinish();
@@ -224,8 +230,8 @@ export class GameRoom {
     if (!player || this.status !== "lobby" || player.sockets.size > 0) return;
     this.players.delete(playerId);
     if (player.gamePlayerId) db.removeGamePlayer(player.gamePlayerId);
-    if (this.hostId === playerId) this.hostId = this.players.keys().next().value ?? null;
-    if (this.players.size === 0) {
+    if (this.hostId === playerId) this.hostId = [...this.players.keys()].find((id) => id !== BOSS_ID) ?? null;
+    if ([...this.players.keys()].every((id) => id === BOSS_ID)) {
       this.abandon();
       return;
     }
@@ -248,7 +254,7 @@ export class GameRoom {
 
   /** Can play the next game: connected, with money left. */
   private canPlayNext(p: RoomPlayer): boolean {
-    return p.sockets.size > 0 && p.balance > 0;
+    return (p.sockets.size > 0 || p.id === BOSS_ID) && p.balance > 0;
   }
 
   /** Abandons an in-progress game after a while with nobody connected. */
@@ -282,9 +288,38 @@ export class GameRoom {
 
   private changed() {
     this.onChange(this);
+    this.scheduleBoss();
+  }
+
+  private scheduleBoss() {
+    const boss = this.players.get(BOSS_ID);
+    if (!boss?.playing || this.bossTimer || this.acted(boss) || this.connected().length === 0) return;
+    const stage = this.stage;
+    if (stage.type !== "personal_purchase" && stage.type !== "shared_reveal" && stage.type !== "auction") return;
+    const delay = stage.type === "auction" ? 700 + Math.random() * 1600 : 500;
+    this.bossTimer = setTimeout(() => {
+      this.bossTimer = null;
+      if (this.stage !== stage || this.connected().length === 0) return;
+      const offers = stage.type === "personal_purchase" ? stage.offers.get(BOSS_ID) ?? [] : [];
+      const kinds = new Map(offers.map((offer) => [offer.clueId, offer.content.kind]));
+      try {
+        const action = chooseBossAction(this.viewFor(BOSS_ID)!, kinds);
+        switch (action?.type) {
+          case "buy": this.buyClue(BOSS_ID, action.clueId); break;
+          case "done": this.done(BOSS_ID); break;
+          case "sealed": this.sealedBid(BOSS_ID, action.amount); break;
+          case "raise": this.raise(BOSS_ID, action.amount); break;
+          case "pass": this.pass(BOSS_ID); break;
+        }
+      } catch (err) {
+        console.error(`[game ${this.code} boss]`, err);
+      }
+    }, delay);
   }
 
   private clearTimer() {
+    if (this.bossTimer) clearTimeout(this.bossTimer);
+    this.bossTimer = null;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.endsAt = null;
@@ -336,7 +371,7 @@ export class GameRoom {
     const host = this.player(byPlayerId);
     if (host.balance <= 0) throw new GameError("out_of_money");
     const next = [...this.players.values()].filter((p) => this.canPlayNext(p));
-    const waiting = next.filter((p) => p.id !== this.hostId && !this.ready.has(p.id)).length;
+    const waiting = next.filter((p) => p.id !== this.hostId && p.id !== BOSS_ID && !this.ready.has(p.id)).length;
     if (waiting > 0) throw new GameError("not_all_ready", { count: waiting });
     if (next.length < MIN_PLAYERS) throw new GameError("not_enough_players", { min: MIN_PLAYERS });
 
@@ -585,6 +620,8 @@ export class GameRoom {
   private checkEarlyFinish() {
     const online = this.connected();
     if (online.length === 0) return;
+    const boss = this.players.get(BOSS_ID);
+    if (boss?.playing) online.push(boss);
     const s = this.stage;
     if (s.type === "personal_purchase" && !s.closing && online.every((p) => s.done.has(p.id))) {
       // Pause so players can read what they just bought, unless the phase ends sooner anyway.
@@ -832,11 +869,11 @@ export class GameRoom {
         id: p.id,
         name: p.name,
         isHost: p.id === this.hostId,
-        connected: p.sockets.size > 0,
+        connected: p.sockets.size > 0 || p.id === BOSS_ID,
         clueCount: p.known.length,
         acted: this.acted(p),
         playing: p.playing,
-        ready: this.ready.has(p.id),
+        ready: this.ready.has(p.id) || p.id === BOSS_ID,
         // Only after a game: whether someone is out of money is public once the results are shown.
         canPlayNext: this.status === "finished" && this.canPlayNext(p),
       })),

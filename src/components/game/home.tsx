@@ -26,6 +26,7 @@ export function Home() {
   const { t, n, error } = useI18n();
   const [nameInput, setNameInput] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [withBoss, setWithBoss] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const name = (nameInput ?? identity?.name ?? "").trim();
@@ -48,7 +49,7 @@ export function Home() {
     const me = saveName();
     if (!me) return;
     setCreating(true);
-    socket.timeout(ACK_TIMEOUT_MS).emit("room:create", me, (err, res) => {
+    socket.timeout(ACK_TIMEOUT_MS).emit("room:create", { ...me, withBoss }, (err, res) => {
       if (err) {
         setCreating(false);
         toast.error(t.common.noResponse);
@@ -95,6 +96,11 @@ export function Home() {
             disabled={identity === undefined}
           />
         </div>
+
+        <Label className="flex items-center gap-2">
+          <input type="checkbox" checked={withBoss} onChange={(event) => setWithBoss(event.target.checked)} />
+          {t.home.withBoss}
+        </Label>
 
         <Button onClick={create} disabled={!connected || creating || !name}>
           <PlusIcon /> {creating ? t.home.creating : t.home.create}
