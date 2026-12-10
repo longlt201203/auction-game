@@ -80,6 +80,7 @@ export function registerSocketHandlers(io: GameServer) {
         const identity = parseIdentity(payload);
         const room = createRoom(broadcast);
         enter(room, identity);
+        if (payload.withBoss === true) room.addBoss();
         return { code: room.code };
       }),
     );

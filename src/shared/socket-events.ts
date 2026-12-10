@@ -19,7 +19,7 @@ export interface PlayerIdentity {
 
 export interface ClientToServerEvents {
   /** Creates a room and joins it as host; resolves to the room code. */
-  "room:create": (payload: PlayerIdentity, ack: Ack<{ code: string }>) => void;
+  "room:create": (payload: PlayerIdentity & { withBoss?: boolean }, ack: Ack<{ code: string }>) => void;
   /** Joins (or rejoins, with the same playerId) a room. */
   "room:join": (payload: PlayerIdentity & { code: string }, ack: Ack<GameView>) => void;
   "room:leave": () => void;

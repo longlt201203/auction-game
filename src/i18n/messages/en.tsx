@@ -58,6 +58,7 @@ export const en = {
     namePlaceholder: "e.g. Alex",
     enterNameFirst: "Enter your name first",
     create: "Create a game",
+    withBoss: "Play against The Broker (AI)",
     creating: "Creating…",
     joinWithCode: "Or join with a code",
     join: "Join",

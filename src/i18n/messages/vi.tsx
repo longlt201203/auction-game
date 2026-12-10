@@ -19,6 +19,7 @@ export const vi: Messages = {
     namePlaceholder: "vd: Minh",
     enterNameFirst: "Hãy nhập tên trước",
     create: "Tạo trò chơi",
+    withBoss: "Đấu với The Broker (AI)",
     creating: "Đang tạo…",
     joinWithCode: "Hoặc tham gia bằng mã",
     join: "Tham gia",
