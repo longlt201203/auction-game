@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { CopyIcon, GavelIcon, PackageOpenIcon, PlayIcon, TrophyIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { animate } from "animejs";
+import { burstConfetti, enter, pop, settle, useAnime, useAnimateOnChange } from "@/lib/motion";
+import { MotionIn } from "@/components/motion";
 import type { AuctionView, GameView, StageView } from "@/shared/game";
 import {
   BOX_LOSS_SHARE_BP,
@@ -37,8 +40,18 @@ type PanelProps<T extends StageView["type"]> = {
 
 export function StagePanel({ view, actions }: { view: GameView; actions: GameActions }) {
   const { stage } = view;
+  // Keyed per phase so local input state resets, and the panel animates in, when the phase changes.
+  const key = `${view.round}-${stage.type}-${stage.type === "auction" ? stage.lot.kind : ""}`;
+  return (
+    <MotionIn key={key}>
+      <StageContent view={view} actions={actions} />
+    </MotionIn>
+  );
+}
+
+function StageContent({ view, actions }: { view: GameView; actions: GameActions }) {
+  const { stage } = view;
   const { t } = useI18n();
-  // Keyed per phase so local input state resets when the phase changes.
   const key = `${view.round}-${stage.type}-${stage.type === "auction" ? stage.lot.kind : ""}`;
   const inGame = stage.type === "personal_purchase" || stage.type === "shared_reveal" || stage.type === "auction";
   if (inGame && !view.you.playing) {
@@ -171,15 +184,17 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
         {stage.offers.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.purchase.noOffers}</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-3">
+          // Offers are dealt in like cards.
+          <MotionIn as="ul" variant="flip" stagger={110} delay={150} className="grid gap-3 sm:grid-cols-3">
             {stage.offers.map((offer) => {
               const affordable = view.you.balance >= offer.price;
               const blocked = !offer.bought && limitReached;
               return (
-                <li
+                <OfferCard
                   key={offer.clueId}
+                  bought={offer.bought}
                   className={cn(
-                    "flex flex-col gap-3 rounded-lg border p-3",
+                    "flex flex-col gap-3 rounded-lg border bg-card p-3",
                     offer.bought && "border-emerald-500/50 bg-emerald-500/5",
                     blocked && "opacity-60",
                   )}
@@ -201,14 +216,36 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
                       {blocked ? t.purchase.limitReached : t.purchase.buyFor(<Money amount={offer.price} tone="price" />)}
                     </Button>
                   )}
-                </li>
+                </OfferCard>
               );
             })}
-          </ul>
+          </MotionIn>
         )}
       </CardContent>
       <DoneFooter view={view} actions={actions} label={t.purchase.done} />
     </Card>
+  );
+}
+
+/** A clue offer; pops with a green ripple when it is bought. */
+function OfferCard({ bought, className, children }: { bought: boolean; className: string; children: ReactNode }) {
+  const ref = useAnimateOnChange<HTMLLIElement>(
+    bought,
+    (el) => {
+      pop(el, 1.06);
+      animate(el, {
+        boxShadow: ["0 0 0 0px rgba(52, 211, 153, 0.6)", "0 0 0 14px rgba(52, 211, 153, 0)"],
+        duration: 700,
+        ease: "outQuad",
+        onComplete: settle,
+      });
+    },
+    bought,
+  );
+  return (
+    <li ref={ref} className={className}>
+      {children}
+    </li>
   );
 }
 
@@ -220,10 +257,11 @@ function SharedRevealPanel({ view, stage, actions }: PanelProps<"shared_reveal">
         <CardTitle>{t.reveal.title(stage.round)}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="rounded-lg border bg-muted/40 p-4">
+        {/* The shared clue is turned over like a card. */}
+        <MotionIn variant="flip" delay={200} className="rounded-lg border border-amber-400/40 bg-amber-400/5 p-4">
           <p className="text-sm text-muted-foreground">{text(stage.clue.title)}</p>
           <p className="text-lg font-semibold">{text(stage.clue.text)}</p>
-        </div>
+        </MotionIn>
       </CardContent>
       <DoneFooter view={view} actions={actions} label={t.reveal.continue} />
     </Card>
@@ -249,11 +287,25 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
     lot.kind === "clue" && stage.step === "result" && stage.result?.winnerId === view.you.id
       ? view.knownClues.find((c) => c.source === "auction" && c.round === lot.round)
       : undefined;
+  // The gavel comes down when the result is in.
+  const gavelRef = useAnimateOnChange<SVGSVGElement>(
+    stage.step,
+    (el) =>
+      animate(el, {
+        rotate: [
+          { to: -45, duration: 220, ease: "outQuad" },
+          { to: 12, duration: 120, ease: "inQuad" },
+          { to: 0, duration: 600, ease: "outElastic(1, .4)" },
+        ],
+        onComplete: settle,
+      }),
+    stage.step === "result",
+  );
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <GavelIcon className="size-5" aria-hidden />
+          <GavelIcon ref={gavelRef} className="size-5 origin-bottom-left" aria-hidden />
           {lot.kind === "clue" ? t.auction.clueTitle(lot.round) : t.auction.boxTitle}
         </CardTitle>
         <CardDescription>
@@ -267,7 +319,7 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
         {stage.step === "sealed" && <SealedBidForm view={view} stage={stage} actions={actions} />}
         {stage.step === "live" && <LiveAuction view={view} stage={stage} actions={actions} />}
         {stage.step === "result" && stage.result && (
-          <div className="rounded-lg border bg-muted/40 p-4 text-center">
+          <MotionIn variant="pop" className="rounded-lg border border-amber-400/40 bg-amber-400/5 p-4 text-center">
             {stage.result.winnerId ? (
               <p className="text-lg">
                 {t.auction.result({
@@ -281,7 +333,7 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
             )}
             {/* The clue the viewer just won: its answer, to read before the next round. */}
             {wonClue && <p className="mt-2 font-medium">{text(wonClue.text)}</p>}
-          </div>
+          </MotionIn>
         )}
         {stage.sealedBids && <SealedBidsTable view={view} stage={stage} highlight={stage.step === "reveal"} />}
       </CardContent>
@@ -346,6 +398,9 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
   const quick = [stage.minNextBid, stage.minNextBid + 4 * step, stage.minNextBid + 9 * step].filter(
     (a) => a <= view.you.balance,
   );
+  // Every new bid bumps the price, and a new leader pops in.
+  const priceRef = useAnimateOnChange<HTMLDivElement>(stage.price, (el) => pop(el, 1.2));
+  const leaderRef = useAnimateOnChange<HTMLDivElement>(stage.leaderId, (el) => enter(el, "pop"));
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -357,18 +412,22 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
       <div className="flex flex-wrap items-end gap-x-8 gap-y-2 rounded-lg border bg-muted/40 p-4">
         <div>
           <div className="text-xs text-muted-foreground">{t.auction.currentPrice}</div>
-          <Money amount={stage.price} tone="price" className="text-3xl font-bold" />
+          <div ref={priceRef} className="origin-left">
+            <Money amount={stage.price} tone="price" className="text-3xl font-bold" />
+          </div>
         </div>
         <div>
           <div className="text-xs text-muted-foreground">{t.auction.highestBidder}</div>
-          <div className={cn("text-lg font-semibold", isLeader && "text-emerald-600")}>
+          <div ref={leaderRef} className={cn("origin-left text-lg font-semibold", isLeader && "text-emerald-400")}>
             {stage.leaderId ? nameOf(view, stage.leaderId, t) : t.auction.noBids}
           </div>
         </div>
       </div>
 
       {isLeader ? (
-        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">{t.auction.youLead}</p>
+        <MotionIn as="span" variant="pop" className="block origin-left text-sm font-medium text-emerald-400">
+          {t.auction.youLead}
+        </MotionIn>
       ) : passed ? (
         <p className="text-sm text-muted-foreground">{t.auction.youDroppedOut}</p>
       ) : !canAfford ? (
@@ -410,8 +469,15 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
 function SealedBidsTable({ view, stage, highlight }: { view: GameView; stage: AuctionView; highlight: boolean }) {
   const rows = [...(stage.sealedBids ?? [])].sort((a, b) => b.amount - a.amount);
   const { t } = useI18n();
+  // At the reveal, bids are read out one by one, highest first.
+  const ref = useAnime<HTMLDivElement>(
+    (root) => {
+      if (highlight) enter(root.querySelectorAll("tbody tr"), "slide", (i) => 150 + i * 160);
+    },
+    [highlight],
+  );
   return (
-    <div className={cn("rounded-lg border", highlight && "ring-2 ring-amber-400")}>
+    <div ref={ref} className={cn("rounded-lg border", highlight && "ring-2 ring-amber-400")}>
       <div className="px-3 pt-3 text-sm font-medium">{t.auction.sealedBids}</div>
       <Table>
         <TableBody>
@@ -493,11 +559,11 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
   const winners = stage.winnerIds.map((id) => nameOf(view, id, t));
   const youWon = stage.winnerIds.includes(view.you.id);
   return (
-    <div className="flex flex-col gap-4">
+    <MotionIn stagger={150} className="flex flex-col gap-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-xl">
-            <TrophyIcon className="size-6 text-amber-500" aria-hidden />
+            <Trophy celebrate={youWon} />
             {youWon ? (stage.winnerIds.length > 1 ? t.results.youTied : t.results.youWin) : t.results.othersWin(winners)}
           </CardTitle>
         </CardHeader>
@@ -520,7 +586,7 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
                   <TableCell className="font-medium">
                     {s.name}
                     {s.playerId === boxResult.winnerId && (
-                      <Badge className="ml-2 bg-amber-100 text-amber-900">{t.results.boxBadge}</Badge>
+                      <Badge className="ml-2 bg-amber-400/15 text-amber-300">{t.results.boxBadge}</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-right">
@@ -599,12 +665,50 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
             items={box.items}
             tooltipLabels={t.itemTooltip}
             formatNumber={n}
+            animateIn
             className="mx-auto max-w-[42rem]"
           />
         </CardContent>
       </Card>
 
       <BoxStatsCard box={box} />
-    </div>
+    </MotionIn>
+  );
+}
+
+/** The results trophy: it springs in, and for the winners it wiggles and bursts confetti. */
+function Trophy({ celebrate }: { celebrate: boolean }) {
+  const confettiFrom = useRef<HTMLSpanElement>(null);
+  const ref = useAnime<HTMLSpanElement>(
+    (el) => {
+      animate(el, { scale: [0, 1], duration: 1100, delay: 250, ease: "outElastic(1, .5)" });
+      if (celebrate) {
+        animate(el, {
+          rotate: [
+            { to: -14, duration: 120 },
+            { to: 12, duration: 120 },
+            { to: -8, duration: 120 },
+            { to: 0, duration: 200 },
+          ],
+          delay: 700,
+          loop: 2,
+          loopDelay: 900,
+          ease: "inOutSine",
+        });
+      }
+    },
+    [celebrate],
+  );
+  useEffect(() => {
+    if (!celebrate || !confettiFrom.current) return;
+    const box = confettiFrom.current.getBoundingClientRect();
+    return burstConfetti({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+  }, [celebrate]);
+  return (
+    <span ref={ref} className="inline-flex">
+      <span ref={confettiFrom} className="inline-flex">
+        <TrophyIcon className="size-6 text-amber-400" aria-hidden />
+      </span>
+    </span>
   );
 }

@@ -12,6 +12,8 @@ import { usePlayerIdentity } from "@/lib/player-identity";
 import { LanguageSwitcher, useI18n, type I18n } from "@/i18n";
 import { ACK_TIMEOUT_MS, type GameClientSocket } from "@/lib/socket";
 import { cn } from "@/lib/utils";
+import { alarm, pop, useAnimateOnChange } from "@/lib/motion";
+import { AnimatedNumber, MotionIn } from "@/components/motion";
 import type { GameView } from "@/shared/game";
 import { CLUE_ROUNDS } from "@/shared/game-constants";
 import type { Ack, AckFailure } from "@/shared/socket-events";
@@ -116,6 +118,13 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
 
   const secondsLeft = useSecondsLeft(state?.endsAt ?? null);
   const estimate = useBoxEstimate(state?.view ?? null);
+  // The last seconds tick with a pulse and a shake.
+  const timerRef = useAnimateOnChange<HTMLDivElement>(
+    secondsLeft,
+    (el) => alarm(el),
+    secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 5,
+  );
+  const balanceRef = useAnimateOnChange<HTMLDivElement>(state?.view.you.balance, (el) => pop(el, 1.2));
 
   if (joinError) {
     return (
@@ -143,8 +152,9 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
   const showIntel = view.you.playing && ["personal_purchase", "shared_reveal", "auction"].includes(view.stage.type);
 
   return (
-    <div className="flex w-full max-w-6xl flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-card px-4 py-3">
+    <MotionIn stagger={90} className="flex w-full max-w-6xl flex-col gap-4">
+      {/* Sticky, so the timer and money stay in view while scrolling down to the box. Above the grid's rarity effects (z-30). */}
+      <header className="sticky top-2 z-40 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-card/90 px-4 py-3 shadow-lg shadow-black/30 backdrop-blur">
         <div>
           <div className="text-xs text-muted-foreground">{t.room.game}</div>
           <div className="font-mono text-lg font-semibold tracking-widest">{view.code}</div>
@@ -159,10 +169,16 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
         )}
         <div className="min-w-0 flex-1">
           <div className="text-xs text-muted-foreground">{t.room.phase}</div>
-          <div className="truncate text-lg font-semibold">{stageLabel(view.stage, t)}</div>
+          {/* Keyed by the label so each new phase slides in. */}
+          <MotionIn key={stageLabel(view.stage, t)} variant="slide" className="truncate text-lg font-semibold">
+            {stageLabel(view.stage, t)}
+          </MotionIn>
         </div>
         {secondsLeft !== null && (
-          <div className={cn("flex items-center gap-1.5 text-2xl font-semibold tabular-nums", secondsLeft <= 5 && "text-destructive")}>
+          <div
+            ref={timerRef}
+            className={cn("flex items-center gap-1.5 text-2xl font-semibold tabular-nums", secondsLeft <= 5 && "text-destructive")}
+          >
             <TimerIcon className="size-5" aria-hidden />
             {secondsLeft}s
           </div>
@@ -170,7 +186,9 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
         {inGame && (
           <div className="text-right">
             <div className="text-xs text-muted-foreground">{t.room.yourMoney}</div>
-            <div className="text-lg font-semibold tabular-nums">{n(view.you.balance)}</div>
+            <div ref={balanceRef} className="origin-right text-lg font-semibold tabular-nums">
+              <AnimatedNumber value={view.you.balance} format={n} />
+            </div>
             <Money amount={view.you.balance - view.you.startBalance} tone="auto" signed className="text-xs" />
           </div>
         )}
@@ -203,7 +221,7 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
           {inGame && view.valueModel && <CatalogCard catalog={view.valueModel.catalog} />}
         </aside>
       </div>
-    </div>
+    </MotionIn>
   );
 }
 
@@ -219,8 +237,14 @@ function PlayersCard({ view }: { view: GameView }) {
       </CardHeader>
       <CardContent>
         <ul className="flex flex-col gap-1.5">
-          {view.players.map((p) => (
-            <li key={p.id} className={cn("flex items-center gap-2 text-sm", !p.connected && "text-muted-foreground")}>
+          {view.players.map((p, i) => (
+            <MotionIn
+              as="li"
+              variant="slide"
+              delay={i * 60}
+              key={p.id}
+              className={cn("flex items-center gap-2 text-sm", !p.connected && "text-muted-foreground")}
+            >
               <span
                 className={cn("size-2 shrink-0 rounded-full", p.connected ? "bg-emerald-500" : "bg-muted-foreground/40")}
                 title={p.connected ? t.players.connected : t.players.disconnected}
@@ -230,7 +254,11 @@ function PlayersCard({ view }: { view: GameView }) {
                 {p.id === view.you.id && t.players.youSuffix}
               </span>
               {p.isHost && <CrownIcon className="size-3.5 text-amber-500" aria-label={t.players.host} />}
-              {leaderId === p.id && <Badge className="bg-amber-100 text-amber-900">{t.players.leading}</Badge>}
+              {leaderId === p.id && (
+                <MotionIn as="span" variant="pop" className="inline-flex">
+                  <Badge className="bg-amber-400/15 text-amber-300">{t.players.leading}</Badge>
+                </MotionIn>
+              )}
               {view.stage.type !== "lobby" && (
                 <span className="text-xs text-muted-foreground tabular-nums" title={t.players.cluesKnown}>
                   {t.players.clueCount(p.clueCount)}
@@ -239,18 +267,18 @@ function PlayersCard({ view }: { view: GameView }) {
               {inGame && !p.playing && <Badge variant="outline">{t.players.sittingOut}</Badge>}
               {inGame && p.playing && (
                 <CheckIcon
-                  className={cn("size-4", p.acted ? "text-emerald-600" : "invisible")}
+                  className={cn("size-4", p.acted ? "text-emerald-400" : "invisible")}
                   aria-label={p.acted ? t.players.done : undefined}
                 />
               )}
               {finished && !p.canPlayNext && <Badge variant="outline">{t.players.sittingOut}</Badge>}
               {finished && p.canPlayNext && (
                 <CheckIcon
-                  className={cn("size-4", p.ready || p.isHost ? "text-emerald-600" : "invisible")}
+                  className={cn("size-4", p.ready || p.isHost ? "text-emerald-400" : "invisible")}
                   aria-label={p.ready || p.isHost ? t.players.ready : undefined}
                 />
               )}
-            </li>
+            </MotionIn>
           ))}
         </ul>
       </CardContent>

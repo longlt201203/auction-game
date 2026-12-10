@@ -1,6 +1,6 @@
 // The body of an item's tooltip on a box grid: what is known about the item, one row per attribute.
 // Used by the full box (MysteryBoxGrid: everything known) and the player's box view (only what clues revealed).
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RarityBadge } from "@/components/items/item-visuals";
 import type { ItemRarity } from "@/shared/game-constants";
 
@@ -40,13 +40,35 @@ export const ITEM_TOOLTIP_DELAY_MS = 100;
 /**
  * An item tooltip that also opens on click and stays open (pinned) until the item is clicked again, the player
  * clicks elsewhere or presses Escape. Hover still opens it as usual. Spread `root` on <Tooltip> and `trigger`
- * on <TooltipTrigger> (call `trigger.onClick` yourself if the trigger has its own click handler).
+ * on <TooltipTrigger> (if the trigger has its own click handler, pass `setTrigger` as its ref and call
+ * `trigger.onClick` yourself).
  */
 export function usePinnableTooltip() {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
+  // A callback ref (state setter), so the trigger element can be read in the effect below.
+  const [triggerEl, setTriggerEl] = useState<HTMLButtonElement | null>(null);
+
+  // While pinned, a press anywhere else unpins it: on another item (which then pins its own), on the page or
+  // outside the box. Presses on this trigger are left to its click toggle, and presses inside a tooltip keep
+  // it open so its text can be selected.
+  useEffect(() => {
+    if (!pinned) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || triggerEl?.contains(target)) return;
+      if (target instanceof Element && target.closest('[data-slot="tooltip-content"]')) return;
+      setPinned(false);
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [pinned, triggerEl]);
+
   return {
     pinned,
+    /** The trigger's ref, for callers that don't spread `trigger`. */
+    setTrigger: setTriggerEl,
     root: {
       open: open || pinned,
       onOpenChange: (next: boolean, details: { reason: string }) => {
@@ -57,6 +79,7 @@ export function usePinnableTooltip() {
       },
     },
     trigger: {
+      ref: setTriggerEl,
       closeOnClick: false,
       onClick: () => {
         setPinned(!pinned);

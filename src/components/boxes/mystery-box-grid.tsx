@@ -1,9 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import { ItemImage } from "@/components/items/item-image";
 import { RARITY_TILE_STYLES } from "@/components/items/item-visuals";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { animate } from "animejs";
+import { settle, useAnime } from "@/lib/motion";
+import { RarityAura } from "./rarity-aura";
 import type { PlacedItem } from "@/shared/boxes";
 import {
   EN_ITEM_TOOLTIP_LABELS,
@@ -28,6 +32,8 @@ export function MysteryBoxGrid({
   className,
   tooltipLabels = EN_ITEM_TOOLTIP_LABELS,
   formatNumber = (v) => enNumber.format(v),
+  animateIn = false,
+  effects = true,
 }: {
   width: number;
   height: number;
@@ -40,10 +46,52 @@ export function MysteryBoxGrid({
   /** Tooltip wording and number format (game screens pass the player's language). */
   tooltipLabels?: ItemTooltipLabels;
   formatNumber?: (v: number) => string;
+  /** Items pop in as a wave from the top-left corner when the grid mounts (the end-of-game reveal). */
+  animateIn?: boolean;
+  /** Glow, particles and light sweeps on items by rarity (RARITY_EFFECTS). */
+  effects?: boolean;
 }) {
+  // The reveal wave takes about 1.2 s whatever the box size; an item lands after its delay.
+  const step = 1200 / (width + height);
+  const landingDelay = (item: { x: number; y: number }) => (animateIn ? (item.x + item.y) * step : 0);
+  const ref = useAnime<HTMLDivElement>(
+    (root) => {
+      if (!animateIn) return;
+      animate(root.querySelectorAll<HTMLElement>("[data-grid-item]"), {
+        scale: [0, 1],
+        rotate: [-10, 0],
+        duration: 650,
+        ease: "outBack(1.7)",
+        delay: (el: unknown) => {
+          const { x, y } = (el as HTMLElement).dataset;
+          return landingDelay({ x: Number(x), y: Number(y) });
+        },
+        onComplete: settle,
+      });
+    },
+    [animateIn, width, height],
+  );
+
+  // A press anywhere other than an item of this grid (or an item tooltip) clears the selection. Presses on
+  // items are left to their click handler, which selects that item or, on the selected one, clears it.
+  useEffect(() => {
+    if (selectedIndex === null || !onSelect) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const tile = target.closest("[data-grid-item]");
+      if (tile && ref.current?.contains(tile)) return;
+      if (target.closest('[data-slot="tooltip-content"]')) return;
+      onSelect(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [selectedIndex, onSelect, ref]);
+
   return (
     <TooltipProvider delay={ITEM_TOOLTIP_DELAY_MS}>
     <div
+      ref={ref}
       role="grid"
       aria-label={`Mystery box, ${width} by ${height} cells, ${items.length} items`}
       className={cn("@container grid aspect-square w-full rounded-lg border-2 border-foreground/20 bg-muted/40 p-1", className)}
@@ -73,6 +121,21 @@ export function MysteryBoxGrid({
           formatNumber={formatNumber}
         />
       ))}
+
+      {effects &&
+        items.map((item, index) => (
+          <RarityAura
+            key={`aura-${index}`}
+            rarity={item.rarity}
+            x={item.x}
+            y={item.y}
+            width={item.width}
+            height={item.height}
+            // Effects start once the item has (nearly) landed in the reveal.
+            startDelay={animateIn ? landingDelay(item) + 400 : 0}
+            dimmed={selectedIndex !== null && selectedIndex !== index}
+          />
+        ))}
     </div>
     </TooltipProvider>
   );
@@ -94,19 +157,24 @@ function GridItem({
   tooltipLabels: ItemTooltipLabels;
   formatNumber: (v: number) => string;
 }) {
-  const pin = usePinnableTooltip();
+  const { root: pinRoot, trigger: pinTrigger, setTrigger } = usePinnableTooltip();
   const large = item.width >= 2 && item.height >= 2;
   const wide = item.width >= 2;
   return (
-    <Tooltip {...pin.root}>
+    <Tooltip {...pinRoot}>
     <TooltipTrigger
+      ref={setTrigger}
+      data-grid-item
+      data-x={item.x}
+      data-y={item.y}
+      data-rarity={item.rarity}
       closeOnClick={false}
       onClick={() => {
-        pin.trigger.onClick();
+        pinTrigger.onClick();
         onClick?.();
       }}
       className={cn(
-        "relative z-10 m-px flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border-2 p-0.5 text-center shadow-sm transition",
+        "relative z-10 m-px flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border-2 p-0.5 text-center shadow-sm transition-[filter,opacity]",
         "hover:z-20 hover:brightness-105 focus-visible:z-20 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
         RARITY_TILE_STYLES[item.rarity],
         selected && "z-20 ring-3 ring-foreground",

@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { animate } from "animejs";
+import { settle, useAnime } from "@/lib/motion";
 import type { GeneratedBox, PlacedItem } from "@/shared/boxes";
 import type { CategorySummary } from "@/shared/categories";
 import { MultiplierBadge } from "./catalog-card";
@@ -156,12 +158,16 @@ export function BoxStatsCard({ box }: { box: GeneratedBox }) {
   );
 }
 
-/** Share of the total item value, as a small bar with the percentage. */
+/** Share of the total item value, as a small bar with the percentage. The bar grows in on mount. */
 function ShareBar({ percent }: { percent: number }) {
+  const ref = useAnime<HTMLSpanElement>(
+    (el) => animate(el, { scaleX: [0, 1], duration: 1000, delay: 900, ease: "outExpo", onComplete: settle }),
+    [],
+  );
   return (
     <span className="flex items-center gap-2">
       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-        <span className="block h-full rounded-full bg-amber-500" style={{ width: `${percent}%` }} />
+        <span ref={ref} className="block h-full origin-left rounded-full bg-amber-500" style={{ width: `${percent}%` }} />
       </span>
       <span className="w-9 text-right text-xs tabular-nums">{percent}%</span>
     </span>

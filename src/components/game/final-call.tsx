@@ -54,7 +54,7 @@ export function FinalCallCard({ view, actions }: { view: GameView; actions: Game
       <Card size="sm" className="border-amber-500/40 bg-amber-500/10">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <ZapIcon className="size-4 text-amber-600" aria-hidden /> {t.finalCall.calledTitle}
+            <ZapIcon className="size-4 text-amber-400" aria-hidden /> {t.finalCall.calledTitle}
           </CardTitle>
           <CardDescription>{inFinal ? t.finalCall.calledInFinal(params) : t.finalCall.called(params)}</CardDescription>
         </CardHeader>

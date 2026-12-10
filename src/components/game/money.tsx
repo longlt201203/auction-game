@@ -3,6 +3,7 @@
 // Money amounts in the game UI, coloured by meaning so gains, losses and prices read at a glance.
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n";
+import { AnimatedNumber } from "@/components/motion";
 
 /**
  * - price: something being paid or bid (amber)
@@ -47,7 +48,8 @@ export function Money({
   return (
     <span className={cn("font-semibold tabular-nums", color, className)}>
       {sign}
-      {n(Math.abs(amount))}
+      {/* Counts to the new amount when it changes (bids, balances), so changes are easy to follow. */}
+      <AnimatedNumber value={Math.abs(amount)} format={n} />
     </span>
   );
 }

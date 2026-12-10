@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { PlusIcon } from "lucide-react";
+import { PackageIcon, PlusIcon } from "lucide-react";
+import { animate } from "animejs";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,8 @@ import { usePlayerIdentity } from "@/lib/player-identity";
 import { LanguageSwitcher, useI18n } from "@/i18n";
 import { ACK_TIMEOUT_MS } from "@/lib/socket";
 import { MAX_PLAYERS, MIN_PLAYERS, STARTING_BALANCE } from "@/shared/game-constants";
+import { useAnime } from "@/lib/motion";
+import { MotionIn } from "@/components/motion";
 
 /** Start screen: pick a name, then create a game or join one with its code. */
 export function Home() {
@@ -66,10 +69,14 @@ export function Home() {
   }
 
   return (
-    <Card className="w-full max-w-md">
+    <MotionIn variant="pop" className="w-full max-w-md">
+    <Card className="w-full">
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-2xl">{t.home.title}</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-2xl">
+            <FloatingBox />
+            <span className="bg-linear-to-r from-amber-200 to-amber-400 bg-clip-text text-transparent">{t.home.title}</span>
+          </CardTitle>
           <LanguageSwitcher />
         </div>
         <CardDescription>
@@ -113,5 +120,27 @@ export function Home() {
         {!connected && <p className="text-sm text-muted-foreground">{t.home.connecting}</p>}
       </CardContent>
     </Card>
+    </MotionIn>
+  );
+}
+
+/** The mystery box mark next to the title, gently bobbing. */
+function FloatingBox() {
+  const ref = useAnime<HTMLSpanElement>(
+    (el) =>
+      animate(el, {
+        y: [-3, 3],
+        rotate: [-6, 6],
+        duration: 1600,
+        loop: true,
+        alternate: true,
+        ease: "inOutSine",
+      }),
+    [],
+  );
+  return (
+    <span ref={ref} className="inline-flex text-amber-400">
+      <PackageIcon className="size-6" aria-hidden />
+    </span>
   );
 }
