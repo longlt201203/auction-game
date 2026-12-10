@@ -102,6 +102,106 @@
         "vi": "Mọi vật phẩm được tăng 5% giá trị"
       },
       "price": 1400
+    },
+    {
+      "id": "upgrade-two-random",
+      "kind": "upgrade_rarity",
+      "params": { "count": 2 },
+      "title": {
+        "en": "Upgrade 2 random items one rarity",
+        "vi": "Nâng bậc cho 2 vật phẩm ngẫu nhiên"
+      },
+      "price": 3500
+    },
+    {
+      "id": "upgrade-three-c",
+      "kind": "upgrade_rarity",
+      "params": { "count": 3, "maxRarity": "C" },
+      "title": {
+        "en": "Upgrade 3 random C-rarity items to B",
+        "vi": "Nâng 3 vật phẩm hạng C ngẫu nhiên lên hạng B"
+      },
+      "price": 700
+    },
+    {
+      "id": "double-smallest-3",
+      "kind": "boost_value",
+      "params": { "pick": "smallest", "count": 3, "percent": 100 },
+      "title": {
+        "en": "The 3 smallest items are doubled",
+        "vi": "3 vật phẩm nhỏ nhất được nhân đôi giá trị"
+      },
+      "price": 3800
+    },
+    {
+      "id": "boost-largest-3-25",
+      "kind": "boost_value",
+      "params": { "pick": "largest", "count": 3, "percent": 25 },
+      "title": {
+        "en": "The 3 largest items are worth 25% more",
+        "vi": "3 vật phẩm lớn nhất được tăng 25% giá trị"
+      },
+      "price": 850
+    },
+    {
+      "id": "boost-random-3-30",
+      "kind": "boost_value",
+      "params": { "pick": "random", "count": 3, "percent": 30 },
+      "title": {
+        "en": "3 random items are worth 30% more",
+        "vi": "3 vật phẩm ngẫu nhiên được tăng 30% giá trị"
+      },
+      "price": 700
+    },
+    {
+      "id": "boost-all-b-30",
+      "kind": "boost_value",
+      "params": { "pick": "all", "percent": 30, "rarity": "B" },
+      "title": {
+        "en": "Every B-rarity item is worth 30% more",
+        "vi": "Mọi vật phẩm hạng B được tăng 30% giá trị"
+      },
+      "price": 900
+    },
+    {
+      "id": "boost-all-a-20",
+      "kind": "boost_value",
+      "params": { "pick": "all", "percent": 20, "rarity": "A" },
+      "title": {
+        "en": "Every A-rarity item is worth 20% more",
+        "vi": "Mọi vật phẩm hạng A được tăng 20% giá trị"
+      },
+      "price": 1200
+    },
+    {
+      "id": "boost-all-z-30",
+      "kind": "boost_value",
+      "params": { "pick": "all", "percent": 30, "rarity": "Z" },
+      "title": {
+        "en": "Every Z-rarity item is worth 30% more",
+        "vi": "Mọi vật phẩm hạng Z được tăng 30% giá trị"
+      },
+      "price": 2800
+    },
+    {
+      "id": "boost-category-top-2-40",
+      "kind": "boost_value",
+      "params": { "pick": "most_valuable", "count": 2, "percent": 40, "randomCategory": true },
+      "title": {
+        "en": "The 2 most valuable items of a random category are worth 40% more",
+        "vi": "2 vật phẩm giá trị nhất của một danh mục ngẫu nhiên được tăng 40% giá trị"
+      },
+      "price": 2300
+    },
+    {
+      "id": "double-cheap-2",
+      "kind": "boost_value",
+      "params": { "pick": "random", "count": 2, "percent": 100, "maxValue": 2000 },
+      "title": {
+        "en": "2 random items worth up to 2,000 are doubled",
+        "vi": "2 vật phẩm ngẫu nhiên có giá trị đến 2.000 được nhân đôi"
+      },
+      "price": 400
     }
   ]
 }
