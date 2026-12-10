@@ -45,6 +45,7 @@ import {
 import type {
   Standing,
   AuctionStep,
+  BidEvent,
   BoxSale,
   BoxValueModel,
   ClueSource,
@@ -139,6 +140,9 @@ interface AuctionState {
   passed: Set<string>;
   /** Live bids placed per player id (limited to BOX_LIVE_BID_LIMIT in the box auction). */
   liveBids: Map<string, number>;
+  /** Public log of the live auction (BidEvent), and when it started (Date.now()). */
+  history: BidEvent[];
+  liveStartedAt: number;
   result: { winnerId: string | null; amount: number } | null;
 }
 
@@ -574,6 +578,8 @@ export class GameRoom {
       leaderId: null,
       passed: new Set(),
       liveBids: new Map(),
+      history: [],
+      liveStartedAt: 0,
       result: null,
     };
     this.schedule(kind === "clue" ? GAME_TIMINGS.clueSealedBidMs : GAME_TIMINGS.boxSealedBidMs, () => this.revealBids());
@@ -602,6 +608,8 @@ export class GameRoom {
     a.step = "live";
     a.price = best?.amount ?? 0;
     a.leaderId = best?.playerId ?? null;
+    a.liveStartedAt = Date.now();
+    if (best) a.history.push({ type: "open", playerId: best.playerId, amount: best.amount, at: 0 });
     this.scheduleLiveCountdown();
     this.checkEarlyFinish();
   }
@@ -978,6 +986,7 @@ export class GameRoom {
     a.price = amount;
     a.leaderId = playerId;
     a.liveBids.set(playerId, (a.liveBids.get(playerId) ?? 0) + 1);
+    a.history.push({ type: "raise", playerId, amount, at: Date.now() - a.liveStartedAt });
     db.insertBids(a.auctionId, [{ gamePlayerId: p.gamePlayerId!, amount }]);
     this.scheduleLiveCountdown();
     this.checkEarlyFinish();
@@ -989,7 +998,9 @@ export class GameRoom {
     const a = this.auction();
     if (a.step !== "live") throw new GameError("live_not_running");
     if (a.leaderId === playerId) throw new GameError("leader_cannot_drop");
+    if (a.passed.has(playerId)) return;
     a.passed.add(playerId);
+    a.history.push({ type: "pass", playerId, amount: a.price, at: Date.now() - a.liveStartedAt });
     this.checkEarlyFinish();
     this.changed();
   }
@@ -1066,6 +1077,7 @@ export class GameRoom {
             s.kind === "box"
               ? Object.fromEntries(this.seated().map((p) => [p.id, this.bidsLeft(s, p.id)!]))
               : null,
+          history: s.history,
           result: s.result,
         };
       case "finished": {

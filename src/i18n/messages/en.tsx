@@ -226,6 +226,11 @@ export const en = {
     bidAmount: "Bid amount",
     sealedBids: "Sealed bids",
     droppedOut: "dropped out",
+    bidHistory: "Bid history",
+    historyCount: (raises: number) => `${raises} ${raises === 1 ? "raise" : "raises"}`,
+    historyOpen: "opens at",
+    historyRaise: "raises to",
+    historyPass: "drops out",
   },
   results: {
     youTied: "You tied for the win!",

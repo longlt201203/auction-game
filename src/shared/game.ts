@@ -66,6 +66,18 @@ export type AuctionLot =
 
 export type AuctionStep = "sealed" | "reveal" | "live" | "result";
 
+/**
+ * One event of a live auction, all public: the opening (the highest sealed bid starts the live price), a raise,
+ * or a player dropping out. `at` is milliseconds since the live auction started.
+ */
+export interface BidEvent {
+  type: "open" | "raise" | "pass";
+  playerId: string;
+  /** The price after the event (for a drop-out, the price when they dropped). */
+  amount: number;
+  at: number;
+}
+
 export interface AuctionView {
   type: "auction";
   lot: AuctionLot;
@@ -83,6 +95,8 @@ export interface AuctionView {
   passedIds: string[];
   /** Live bids each player has left in the box auction (BOX_LIVE_BID_LIMIT each); null in clue auctions. */
   bidsLeft: Record<string, number> | null;
+  /** The live auction's events, oldest first; empty before it starts. */
+  history: BidEvent[];
   result: { winnerId: string | null; amount: number } | null;
 }
 

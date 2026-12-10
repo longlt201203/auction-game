@@ -182,6 +182,11 @@ export const vi: Messages = {
     bidAmount: "Trả số tiền này",
     sealedBids: "Các mức giá kín",
     droppedOut: "đã rút lui",
+    bidHistory: "Lịch sử trả giá",
+    historyCount: (raises) => `${raises} lượt nâng giá`,
+    historyOpen: "mở giá",
+    historyRaise: "nâng lên",
+    historyPass: "rút lui",
   },
   results: {
     youTied: "Bạn đồng hạng nhất!",

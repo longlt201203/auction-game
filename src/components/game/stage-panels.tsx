@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { animate } from "animejs";
 import { burstConfetti, enter, pop, settle, useAnime, useAnimateOnChange } from "@/lib/motion";
 import { MotionIn } from "@/components/motion";
-import type { AuctionView, BoxSale, GameView, StageView } from "@/shared/game";
+import type { AuctionView, BidEvent, BoxSale, GameView, StageView } from "@/shared/game";
 import type { PlacedItem } from "@/shared/boxes";
 import type { RevealedBuff } from "@/shared/buffs";
 import {
@@ -452,6 +452,9 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
             {wonClue && <p className="mt-2 font-medium">{text(wonClue.text)}</p>}
           </MotionIn>
         )}
+        {(stage.step === "live" || stage.step === "result") && stage.history.length > 0 && (
+          <BidHistory view={view} history={stage.history} />
+        )}
         {stage.sealedBids && <SealedBidsTable view={view} stage={stage} highlight={stage.step === "reveal"} />}
       </CardContent>
     </Card>
@@ -592,6 +595,77 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
         </div>
       )}
     </div>
+  );
+}
+
+/** m:ss since the live auction started. */
+function formatElapsed(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** Every opening, raise and drop-out of the live auction, newest first, so players can read each other. */
+function BidHistory({ view, history }: { view: GameView; history: BidEvent[] }) {
+  const { t } = useI18n();
+  const raises = history.filter((e) => e.type === "raise").length;
+  // Newest first; a raise also shows how far it jumped over the price before it.
+  const rows = history
+    .map((event, i) => {
+      const previous = history.slice(0, i).findLast((e) => e.type !== "pass");
+      return { event, i, jump: event.type === "raise" && previous ? event.amount - previous.amount : null };
+    })
+    .reverse();
+  return (
+    <div className="rounded-lg border">
+      <div className="flex items-baseline justify-between gap-2 px-3 pt-3 text-sm font-medium">
+        {t.auction.bidHistory}
+        <span className="text-xs font-normal text-muted-foreground">{t.auction.historyCount(raises)}</span>
+      </div>
+      <ol className="mt-2 max-h-56 overflow-y-auto pb-1 text-sm">
+        {rows.map(({ event, i, jump }, row) => {
+          const you = event.playerId === view.you.id;
+          return (
+            <li
+              key={i}
+              className={cn(
+                "flex items-center gap-2 px-3 py-1.5",
+                row === 0 && "bg-primary/10",
+                event.type === "pass" && "text-muted-foreground",
+              )}
+            >
+              <span className="w-9 shrink-0 text-xs text-muted-foreground tabular-nums">{formatElapsed(event.at)}</span>
+              {row === 0 ? (
+                <MotionIn key={i} variant="slide" className="flex min-w-0 flex-1 items-center gap-2">
+                  <HistoryLine event={event} jump={jump} you={you} name={nameOf(view, event.playerId, t)} />
+                </MotionIn>
+              ) : (
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <HistoryLine event={event} jump={jump} you={you} name={nameOf(view, event.playerId, t)} />
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function HistoryLine({ event, jump, you, name }: { event: BidEvent; jump: number | null; you: boolean; name: string }) {
+  const { t, n } = useI18n();
+  return (
+    <>
+      <span className={cn("truncate font-medium", you && "text-emerald-400")}>{name}</span>
+      <span className="shrink-0 text-muted-foreground">
+        {event.type === "open" ? t.auction.historyOpen : event.type === "raise" ? t.auction.historyRaise : t.auction.historyPass}
+      </span>
+      {event.type !== "pass" && (
+        <span className="ml-auto flex shrink-0 items-baseline gap-1.5">
+          {jump !== null && <span className="text-xs text-muted-foreground tabular-nums">+{n(jump)}</span>}
+          <Money amount={event.amount} tone="price" />
+        </span>
+      )}
+    </>
   );
 }
 
