@@ -136,7 +136,7 @@ export const en = {
   auction: {
     clueTitle: (round: number) => `Round ${round}: clue auction`,
     boxTitle: "Final auction: the mystery box",
-    clueDescription: (title: ReactNode): ReactNode => <>Up for auction: {title}.</>,
+    clueLabel: "Up for auction",
     boxDescription: "The winner gets the box's total value.",
     result: (p: { name: ReactNode; you: boolean; amount: ReactNode }): ReactNode => (
       <>

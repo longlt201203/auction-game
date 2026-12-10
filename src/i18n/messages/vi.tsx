@@ -97,7 +97,7 @@ export const vi: Messages = {
   auction: {
     clueTitle: (round) => `Vòng ${round}: đấu giá manh mối`,
     boxTitle: "Vòng chung kết: đấu giá hộp bí ẩn",
-    clueDescription: (title): ReactNode => <>Đang đấu giá: {title}.</>,
+    clueLabel: "Đang đấu giá",
     boxDescription: "Người thắng nhận tổng giá trị của hộp.",
     result: (p): ReactNode => (
       <>

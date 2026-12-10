@@ -309,11 +309,16 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
           <GavelIcon ref={gavelRef} className="size-5 origin-bottom-left" aria-hidden />
           {lot.kind === "clue" ? t.auction.clueTitle(lot.round) : t.auction.boxTitle}
         </CardTitle>
-        <CardDescription>
-          {lot.kind === "clue"
-            ? t.auction.clueDescription(<span className="font-medium text-foreground">{text(lot.title)}</span>)
-            : t.auction.boxDescription}
-        </CardDescription>
+        {lot.kind === "clue" ? (
+          <div className="mt-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3">
+            <p className="text-xs font-medium tracking-wide text-primary uppercase">{t.auction.clueLabel}</p>
+            <p className="mt-1 text-xl leading-snug font-semibold text-balance text-foreground sm:text-2xl">
+              {text(lot.title)}
+            </p>
+          </div>
+        ) : (
+          <CardDescription>{t.auction.boxDescription}</CardDescription>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {lot.kind === "box" && estimate && <ValueEstimate estimate={estimate} />}
