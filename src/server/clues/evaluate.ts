@@ -69,21 +69,26 @@ type ItemAttribute = ClueParams<"reveal_item">["reveal"][number];
 
 /**
  * A grid mark for an item, carrying only the attributes the clue reveals. Null without a revealed position:
- * only a position can be drawn.
+ * only a position can be drawn. `implied` are attributes the text gives away through the clue's filter
+ * ("4 A-rarity items: ...", "a Z-rarity ... at ..."), even though they aren't listed per item.
  */
-function itemMark(item: PlacedItem, reveal: readonly ItemAttribute[]): ClueMark | null {
+function itemMark(item: PlacedItem, reveal: readonly ItemAttribute[], implied: readonly ItemAttribute[] = []): ClueMark | null {
   if (!reveal.includes("position")) return null;
+  const has = (a: ItemAttribute) => reveal.includes(a) || implied.includes(a);
   return {
     type: "item",
     x: item.x,
     y: item.y,
-    ...(reveal.includes("size") && { width: item.width, height: item.height }),
-    ...(reveal.includes("name") && { name: item.name }),
-    ...(reveal.includes("category") && { category: item.category.name }),
-    ...(reveal.includes("rarity") && { rarity: item.rarity }),
-    ...(reveal.includes("value") && { value: item.value }),
+    ...(has("size") && { width: item.width, height: item.height }),
+    ...(has("name") && { name: item.name }),
+    ...(has("category") && { category: item.category.name }),
+    ...(has("rarity") && { rarity: item.rarity }),
+    ...(has("value") && { value: item.value }),
   };
 }
+
+/** A minimum rarity pins the rarity down only when it is the highest one. */
+const impliesRarity = (minRarity: ItemRarity | undefined) => minRarity === ITEM_RARITIES[ITEM_RARITIES.length - 1];
 
 /** One item in words, with only the revealed attributes: "Ruby Ring (Jewelry), A, worth 1,200, 2×1 at row 3, column 4". */
 function describeItem(item: PlacedItem, reveal: readonly ItemAttribute[]): Localized {
@@ -233,8 +238,13 @@ const EVALUATORS: { [K in ClueKind]: Evaluator<K> } = {
       position: position(item),
     };
     // {pick} isn't a placeholder: it tells the value estimate which item this is (e.g. most valuable = upper bound per item).
-    const values = { ...Object.fromEntries(reveal.map((a) => [a, all[a]])), pick: how };
-    const mark = itemMark(item, reveal);
+    // {minRarity} isn't a placeholder either: with it, "most valuable" means among those rarities only.
+    const values: ClueValues = {
+      ...Object.fromEntries(reveal.map((a) => [a, all[a]])),
+      pick: how,
+      ...(minRarity && { minRarity }),
+    };
+    const mark = itemMark(item, reveal, impliesRarity(minRarity) ? ["rarity"] : []);
     return { variant: "default", values, marks: mark ? [mark] : [] };
   },
 
@@ -359,6 +369,9 @@ const EVALUATORS: { [K in ClueKind]: Evaluator<K> } = {
       filter.push({ en: name, vi: name });
     }
     const chosen = orderItems(pool, order, rng).slice(0, count);
+    const implied: ItemAttribute[] = [];
+    if (rarity || impliesRarity(minRarity)) implied.push("rarity");
+    if (category || randomCategory) implied.push("category");
     const values: ClueValues = {
       count: chosen.length,
       items: joinLocalized(chosen.map((i) => describeItem(i, reveal)), "; "),
@@ -370,7 +383,7 @@ const EVALUATORS: { [K in ClueKind]: Evaluator<K> } = {
     return {
       variant: countVariant(chosen.length),
       values,
-      marks: chosen.map((i) => itemMark(i, reveal)).filter((m): m is ClueMark => m !== null),
+      marks: chosen.map((i) => itemMark(i, reveal, implied)).filter((m): m is ClueMark => m !== null),
     };
   },
 

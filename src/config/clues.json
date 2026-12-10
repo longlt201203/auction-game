@@ -2476,6 +2476,876 @@
       },
       "price": 150,
       "weight": 1.5
+    },
+    {
+      "id": "count-valuable-1500",
+      "kind": "value_above_count",
+      "params": {
+        "threshold": 1500
+      },
+      "title": {
+        "en": "How many items are worth more than 1,500?",
+        "vi": "Có bao nhiêu vật phẩm trị giá hơn 1.500?"
+      },
+      "text": {
+        "en": {
+          "none": "No item is worth more than {threshold}.",
+          "one": "One item is worth more than {threshold}.",
+          "many": "{count} items are worth more than {threshold}."
+        },
+        "vi": {
+          "none": "Không có vật phẩm nào trị giá hơn {threshold}.",
+          "one": "Có một vật phẩm trị giá hơn {threshold}.",
+          "many": "Có {count} vật phẩm trị giá hơn {threshold}."
+        }
+      },
+      "price": 500
+    },
+    {
+      "id": "count-valuable-5000",
+      "kind": "value_above_count",
+      "params": {
+        "threshold": 5000
+      },
+      "title": {
+        "en": "How many items are worth more than 5,000?",
+        "vi": "Có bao nhiêu vật phẩm trị giá hơn 5.000?"
+      },
+      "text": {
+        "en": {
+          "none": "No item is worth more than {threshold}.",
+          "one": "One item is worth more than {threshold}.",
+          "many": "{count} items are worth more than {threshold}."
+        },
+        "vi": {
+          "none": "Không có vật phẩm nào trị giá hơn {threshold}.",
+          "one": "Có một vật phẩm trị giá hơn {threshold}.",
+          "many": "Có {count} vật phẩm trị giá hơn {threshold}."
+        }
+      },
+      "price": 700
+    },
+    {
+      "id": "count-multi-cell-items",
+      "kind": "large_item_count",
+      "params": {
+        "minArea": 2
+      },
+      "title": {
+        "en": "How many items take more than one cell?",
+        "vi": "Có bao nhiêu vật phẩm chiếm nhiều hơn một ô?"
+      },
+      "text": {
+        "en": {
+          "none": "Every item takes a single cell.",
+          "one": "Only one item covers {minArea} cells or more.",
+          "many": "{count} items cover {minArea} cells or more."
+        },
+        "vi": {
+          "none": "Mọi vật phẩm đều chỉ chiếm một ô.",
+          "one": "Chỉ có một vật phẩm chiếm từ {minArea} ô trở lên.",
+          "many": "Có {count} vật phẩm chiếm từ {minArea} ô trở lên."
+        }
+      },
+      "price": 100
+    },
+    {
+      "id": "count-sizeable-items",
+      "kind": "large_item_count",
+      "params": {
+        "minArea": 6
+      },
+      "title": {
+        "en": "How many items cover 6 cells or more?",
+        "vi": "Có bao nhiêu vật phẩm chiếm từ 6 ô trở lên?"
+      },
+      "text": {
+        "en": {
+          "none": "No item covers {minArea} cells or more.",
+          "one": "One item covers {minArea} cells or more.",
+          "many": "{count} items cover {minArea} cells or more."
+        },
+        "vi": {
+          "none": "Không có vật phẩm nào chiếm từ {minArea} ô trở lên.",
+          "one": "Có một vật phẩm chiếm từ {minArea} ô trở lên.",
+          "many": "Có {count} vật phẩm chiếm từ {minArea} ô trở lên."
+        }
+      },
+      "price": 150
+    },
+    {
+      "id": "box-value-range-precise",
+      "kind": "value_range",
+      "params": {
+        "target": "box",
+        "spread": 0.08
+      },
+      "title": {
+        "en": "What is the whole box worth, within 8%?",
+        "vi": "Cả hộp trị giá bao nhiêu, sai số trong 8%?"
+      },
+      "text": {
+        "en": "The whole box, items and cash, is worth between {min} and {max}.",
+        "vi": "Cả hộp, gồm vật phẩm và tiền mặt, trị giá từ {min} đến {max}."
+      },
+      "price": 3000
+    },
+    {
+      "id": "cash-value-medium",
+      "kind": "value_range",
+      "params": {
+        "target": "cash",
+        "spread": 0.6
+      },
+      "title": {
+        "en": "Roughly how much is the cash worth?",
+        "vi": "Tiền mặt trị giá khoảng bao nhiêu?"
+      },
+      "text": {
+        "en": {
+          "default": "The cash is worth between {min} and {max}.",
+          "none": "There is no cash in the box."
+        },
+        "vi": {
+          "default": "Tiền mặt trị giá từ {min} đến {max}.",
+          "none": "Trong hộp không có tiền mặt."
+        }
+      },
+      "price": 500
+    },
+    {
+      "id": "cash-ratio-precise",
+      "kind": "cash_ratio_range",
+      "params": {
+        "step": 2
+      },
+      "title": {
+        "en": "How much cash is in the box, within 2%?",
+        "vi": "Trong hộp có bao nhiêu tiền mặt, sai số trong 2%?"
+      },
+      "text": {
+        "en": {
+          "cash": "Cash is worth between {min} and {max} of the total item value.",
+          "none": "There is no cash in the box."
+        },
+        "vi": {
+          "cash": "Tiền mặt trị giá từ {min} đến {max} tổng giá trị vật phẩm.",
+          "none": "Trong hộp không có tiền mặt."
+        }
+      },
+      "price": 900
+    },
+    {
+      "id": "top-2-share",
+      "kind": "top_items_share",
+      "params": {
+        "count": 2
+      },
+      "title": {
+        "en": "How much of the value is in the 2 best items?",
+        "vi": "2 vật phẩm giá trị nhất chiếm bao nhiêu phần giá trị?"
+      },
+      "text": {
+        "en": "The {count} most valuable items hold {share} of the total item value.",
+        "vi": "{count} vật phẩm giá trị nhất chiếm {share} tổng giá trị vật phẩm."
+      },
+      "price": 550
+    },
+    {
+      "id": "top-10-share",
+      "kind": "top_items_share",
+      "params": {
+        "count": 10
+      },
+      "title": {
+        "en": "How much of the value is in the 10 best items?",
+        "vi": "10 vật phẩm giá trị nhất chiếm bao nhiêu phần giá trị?"
+      },
+      "text": {
+        "en": "The {count} most valuable items hold {share} of the total item value.",
+        "vi": "{count} vật phẩm giá trị nhất chiếm {share} tổng giá trị vật phẩm."
+      },
+      "price": 400
+    },
+    {
+      "id": "average-value-medium",
+      "kind": "average_item_value",
+      "params": {
+        "roundTo": 100
+      },
+      "title": {
+        "en": "What is an item worth on average, to the nearest 100?",
+        "vi": "Trung bình mỗi vật phẩm trị giá bao nhiêu, làm tròn đến hàng trăm?"
+      },
+      "text": {
+        "en": "The items are worth about {value} each on average.",
+        "vi": "Trung bình mỗi vật phẩm trị giá khoảng {value}."
+      },
+      "price": 750
+    },
+    {
+      "id": "largest-item-full",
+      "kind": "reveal_item",
+      "params": {
+        "pick": "largest",
+        "reveal": [
+          "name",
+          "rarity",
+          "value",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Everything about the largest item",
+        "vi": "Mọi thông tin về vật phẩm lớn nhất"
+      },
+      "text": {
+        "en": "The largest item is a {name} ({rarity}) worth {value}, {size} cells, at {position}.",
+        "vi": "Vật phẩm lớn nhất là {name} (hạng {rarity}) trị giá {value}, kích thước {size} ô, ở {position}."
+      },
+      "price": 1400
+    },
+    {
+      "id": "smallest-item-position",
+      "kind": "reveal_item",
+      "params": {
+        "pick": "smallest",
+        "reveal": [
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Where is the smallest item?",
+        "vi": "Vật phẩm nhỏ nhất nằm ở đâu?"
+      },
+      "text": {
+        "en": "The smallest item covers {size} cells, starting at {position}.",
+        "vi": "Vật phẩm nhỏ nhất chiếm {size} ô, bắt đầu ở {position}."
+      },
+      "price": 100
+    },
+    {
+      "id": "least-valuable-full",
+      "kind": "reveal_item",
+      "params": {
+        "pick": "least_valuable",
+        "reveal": [
+          "name",
+          "category",
+          "rarity",
+          "value",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Everything about the least valuable item",
+        "vi": "Mọi thông tin về vật phẩm rẻ nhất"
+      },
+      "text": {
+        "en": "The least valuable item is a {name} ({category}, {rarity}) worth {value}, {size} cells, at {position}.",
+        "vi": "Vật phẩm rẻ nhất là {name} ({category}, hạng {rarity}) trị giá {value}, kích thước {size} ô, ở {position}."
+      },
+      "price": 250
+    },
+    {
+      "id": "most-valuable-spot",
+      "kind": "reveal_item",
+      "params": {
+        "pick": "most_valuable",
+        "reveal": [
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Where does the most valuable item start?",
+        "vi": "Vật phẩm giá trị nhất bắt đầu ở đâu?"
+      },
+      "text": {
+        "en": "The most valuable item starts at {position}.",
+        "vi": "Vật phẩm giá trị nhất bắt đầu ở {position}."
+      },
+      "price": 900
+    },
+    {
+      "id": "random-item-category-position",
+      "kind": "reveal_item",
+      "params": {
+        "pick": "random",
+        "reveal": [
+          "category",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Locate a random item and its category",
+        "vi": "Định vị một vật phẩm ngẫu nhiên và danh mục của nó"
+      },
+      "text": {
+        "en": "A {category} item starts at {position}.",
+        "vi": "Một vật phẩm {category} bắt đầu ở {position}."
+      },
+      "price": 100,
+      "weight": 2
+    },
+    {
+      "id": "random-s-plus-position",
+      "kind": "reveal_item",
+      "params": {
+        "pick": "random",
+        "reveal": [
+          "rarity",
+          "position"
+        ],
+        "minRarity": "S"
+      },
+      "title": {
+        "en": "Locate a random S-rarity-or-better item",
+        "vi": "Định vị ngẫu nhiên một vật phẩm hạng S trở lên"
+      },
+      "text": {
+        "en": {
+          "default": "A {rarity}-rarity item starts at {position}.",
+          "none": "There is no S-rarity or Z-rarity item in the box."
+        },
+        "vi": {
+          "default": "Một vật phẩm hạng {rarity} bắt đầu ở {position}.",
+          "none": "Trong hộp không có vật phẩm hạng S hay hạng Z nào."
+        }
+      },
+      "price": 1300
+    },
+    {
+      "id": "random-a-plus-location",
+      "kind": "reveal_item",
+      "params": {
+        "pick": "random",
+        "reveal": [
+          "category",
+          "size",
+          "position"
+        ],
+        "minRarity": "A"
+      },
+      "title": {
+        "en": "Locate a random A-rarity-or-better item",
+        "vi": "Định vị ngẫu nhiên một vật phẩm hạng A trở lên"
+      },
+      "text": {
+        "en": {
+          "default": "An A-rarity-or-better {category} item of {size} cells starts at {position}.",
+          "none": "There is no item of A rarity or better in the box."
+        },
+        "vi": {
+          "default": "Một vật phẩm {category} từ hạng A trở lên, kích thước {size} ô, bắt đầu ở {position}.",
+          "none": "Trong hộp không có vật phẩm nào từ hạng A trở lên."
+        }
+      },
+      "price": 700
+    },
+    {
+      "id": "random-z-value",
+      "kind": "reveal_item",
+      "params": {
+        "pick": "random",
+        "reveal": [
+          "value"
+        ],
+        "minRarity": "Z"
+      },
+      "title": {
+        "en": "What is a Z-rarity item worth?",
+        "vi": "Một vật phẩm hạng Z trị giá bao nhiêu?"
+      },
+      "text": {
+        "en": {
+          "default": "One Z-rarity item is worth {value}.",
+          "none": "There is no Z-rarity item in the box."
+        },
+        "vi": {
+          "default": "Một vật phẩm hạng Z trị giá {value}.",
+          "none": "Trong hộp không có vật phẩm hạng Z nào."
+        }
+      },
+      "price": 1000
+    },
+    {
+      "id": "map-s-items",
+      "kind": "reveal_items",
+      "params": {
+        "order": "most_valuable",
+        "count": 3,
+        "rarity": "S",
+        "reveal": [
+          "name",
+          "value",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Map up to 3 S-rarity items",
+        "vi": "Định vị tối đa 3 vật phẩm hạng S"
+      },
+      "text": {
+        "en": {
+          "none": "There is no S-rarity item in the box.",
+          "one": "An S-rarity item: {items}.",
+          "many": "{count} S-rarity items, worth {value} together: {items}."
+        },
+        "vi": {
+          "none": "Trong hộp không có vật phẩm hạng S nào.",
+          "one": "Một vật phẩm hạng S: {items}.",
+          "many": "{count} vật phẩm hạng S, tổng trị giá {value}: {items}."
+        }
+      },
+      "price": 2600
+    },
+    {
+      "id": "map-b-items",
+      "kind": "reveal_items",
+      "params": {
+        "order": "random",
+        "count": 5,
+        "rarity": "B",
+        "reveal": [
+          "name",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Locate up to 5 B-rarity items",
+        "vi": "Định vị tối đa 5 vật phẩm hạng B"
+      },
+      "text": {
+        "en": {
+          "none": "There is no B-rarity item in the box.",
+          "one": "A B-rarity item: {items}.",
+          "many": "{count} B-rarity items: {items}."
+        },
+        "vi": {
+          "none": "Trong hộp không có vật phẩm hạng B nào.",
+          "one": "Một vật phẩm hạng B: {items}.",
+          "many": "{count} vật phẩm hạng B: {items}."
+        }
+      },
+      "price": 500
+    },
+    {
+      "id": "map-c-items",
+      "kind": "reveal_items",
+      "params": {
+        "order": "random",
+        "count": 6,
+        "rarity": "C",
+        "reveal": [
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Outline up to 6 C-rarity items",
+        "vi": "Phác thảo tối đa 6 vật phẩm hạng C"
+      },
+      "text": {
+        "en": {
+          "none": "There is no C-rarity item in the box.",
+          "one": "A C-rarity item: {items}.",
+          "many": "{count} C-rarity items: {items}."
+        },
+        "vi": {
+          "none": "Trong hộp không có vật phẩm hạng C nào.",
+          "one": "Một vật phẩm hạng C: {items}.",
+          "many": "{count} vật phẩm hạng C: {items}."
+        }
+      },
+      "price": 250
+    },
+    {
+      "id": "map-top-5-spots",
+      "kind": "reveal_items",
+      "params": {
+        "order": "most_valuable",
+        "count": 5,
+        "reveal": [
+          "rarity",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Pinpoint the 5 most valuable items",
+        "vi": "Đánh dấu 5 vật phẩm giá trị nhất"
+      },
+      "text": {
+        "en": {
+          "none": "The box is empty.",
+          "one": "The most valuable item: {items}.",
+          "many": "Where the {count} most valuable items start: {items}."
+        },
+        "vi": {
+          "none": "Hộp trống rỗng.",
+          "one": "Vật phẩm giá trị nhất: {items}.",
+          "many": "Vị trí bắt đầu của {count} vật phẩm giá trị nhất: {items}."
+        }
+      },
+      "price": 2000
+    },
+    {
+      "id": "outline-largest-5",
+      "kind": "reveal_items",
+      "params": {
+        "order": "largest",
+        "count": 5,
+        "reveal": [
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Outline the 5 largest items",
+        "vi": "Phác thảo 5 vật phẩm lớn nhất"
+      },
+      "text": {
+        "en": {
+          "none": "The box is empty.",
+          "one": "The largest item: {items}.",
+          "many": "The {count} largest items: {items}."
+        },
+        "vi": {
+          "none": "Hộp trống rỗng.",
+          "one": "Vật phẩm lớn nhất: {items}.",
+          "many": "{count} vật phẩm lớn nhất: {items}."
+        }
+      },
+      "price": 600
+    },
+    {
+      "id": "map-cheapest-5",
+      "kind": "reveal_items",
+      "params": {
+        "order": "least_valuable",
+        "count": 5,
+        "reveal": [
+          "value",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Map the 5 least valuable items",
+        "vi": "Định vị 5 vật phẩm rẻ nhất"
+      },
+      "text": {
+        "en": {
+          "none": "The box is empty.",
+          "one": "The least valuable item: {items}.",
+          "many": "The {count} least valuable items, worth {value} together: {items}."
+        },
+        "vi": {
+          "none": "Hộp trống rỗng.",
+          "one": "Vật phẩm rẻ nhất: {items}.",
+          "many": "{count} vật phẩm rẻ nhất, tổng trị giá {value}: {items}."
+        }
+      },
+      "price": 350
+    },
+    {
+      "id": "map-random-2-full",
+      "kind": "reveal_items",
+      "params": {
+        "order": "random",
+        "count": 2,
+        "reveal": [
+          "name",
+          "category",
+          "rarity",
+          "value",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Everything about 2 random items",
+        "vi": "Mọi thông tin về 2 vật phẩm ngẫu nhiên"
+      },
+      "text": {
+        "en": {
+          "none": "The box is empty.",
+          "one": "One item from the box: {items}.",
+          "many": "{count} items from the box, worth {value} together: {items}."
+        },
+        "vi": {
+          "none": "Hộp trống rỗng.",
+          "one": "Một vật phẩm trong hộp: {items}.",
+          "many": "{count} vật phẩm trong hộp, tổng trị giá {value}: {items}."
+        }
+      },
+      "price": 900
+    },
+    {
+      "id": "map-food",
+      "kind": "reveal_items",
+      "params": {
+        "order": "random",
+        "count": 5,
+        "category": "Food",
+        "reveal": [
+          "name",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Locate up to 5 Food items",
+        "vi": "Định vị tối đa 5 vật phẩm Food"
+      },
+      "text": {
+        "en": {
+          "none": "There are no Food items in the box.",
+          "one": "A Food item: {items}.",
+          "many": "{count} Food items: {items}."
+        },
+        "vi": {
+          "none": "Trong hộp không có vật phẩm Food nào.",
+          "one": "Một vật phẩm Food: {items}.",
+          "many": "{count} vật phẩm Food: {items}."
+        }
+      },
+      "price": 700
+    },
+    {
+      "id": "map-household-goods",
+      "kind": "reveal_items",
+      "params": {
+        "order": "random",
+        "count": 5,
+        "category": "Household Goods",
+        "reveal": [
+          "name",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Locate up to 5 Household Goods items",
+        "vi": "Định vị tối đa 5 vật phẩm Household Goods"
+      },
+      "text": {
+        "en": {
+          "none": "There are no Household Goods items in the box.",
+          "one": "A Household Goods item: {items}.",
+          "many": "{count} Household Goods items: {items}."
+        },
+        "vi": {
+          "none": "Trong hộp không có vật phẩm Household Goods nào.",
+          "one": "Một vật phẩm Household Goods: {items}.",
+          "many": "{count} vật phẩm Household Goods: {items}."
+        }
+      },
+      "price": 700
+    },
+    {
+      "id": "map-category-rarities",
+      "kind": "reveal_items",
+      "params": {
+        "order": "random",
+        "count": 4,
+        "randomCategory": true,
+        "reveal": [
+          "rarity",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Map rarities in a random category",
+        "vi": "Định vị độ hiếm trong một danh mục ngẫu nhiên"
+      },
+      "text": {
+        "en": {
+          "none": "There are no {filter} items in the box.",
+          "one": "The only {filter} item: {items}.",
+          "many": "{count} {filter} items: {items}."
+        },
+        "vi": {
+          "none": "Trong hộp không có vật phẩm {filter} nào.",
+          "one": "Vật phẩm {filter} duy nhất: {items}.",
+          "many": "{count} vật phẩm {filter}: {items}."
+        }
+      },
+      "price": 800
+    },
+    {
+      "id": "scan-2x2-full",
+      "kind": "scan_area",
+      "params": {
+        "width": 2,
+        "height": 2,
+        "reveal": [
+          "name",
+          "rarity",
+          "value"
+        ]
+      },
+      "title": {
+        "en": "Scan a 2×2 area in detail",
+        "vi": "Quét chi tiết một vùng 2×2"
+      },
+      "text": {
+        "en": {
+          "empty": "Scanned {area}: nothing there.",
+          "some": "Scanned {area}, {count} item(s) touch it: {items}."
+        },
+        "vi": {
+          "empty": "Đã quét {area}: không có gì.",
+          "some": "Đã quét {area}, có {count} vật phẩm chạm vào vùng này: {items}."
+        }
+      },
+      "price": 500
+    },
+    {
+      "id": "scan-4x4",
+      "kind": "scan_area",
+      "params": {
+        "width": 4,
+        "height": 4
+      },
+      "title": {
+        "en": "Scan a 4×4 area",
+        "vi": "Quét một vùng 4×4"
+      },
+      "text": {
+        "en": {
+          "empty": "Scanned {area}: nothing there.",
+          "some": "Scanned {area}, {count} item(s) touch it: {items}."
+        },
+        "vi": {
+          "empty": "Đã quét {area}: không có gì.",
+          "some": "Đã quét {area}, có {count} vật phẩm chạm vào vùng này: {items}."
+        }
+      },
+      "price": 550
+    },
+    {
+      "id": "scan-6x6",
+      "kind": "scan_area",
+      "params": {
+        "width": 6,
+        "height": 6
+      },
+      "title": {
+        "en": "Scan a 6×6 area",
+        "vi": "Quét một vùng 6×6"
+      },
+      "text": {
+        "en": {
+          "empty": "Scanned {area}: nothing there.",
+          "some": "Scanned {area}, {count} item(s) touch it: {items}."
+        },
+        "vi": {
+          "empty": "Đã quét {area}: không có gì.",
+          "some": "Đã quét {area}, có {count} vật phẩm chạm vào vùng này: {items}."
+        }
+      },
+      "price": 1200
+    },
+    {
+      "id": "scan-8x2-names",
+      "kind": "scan_area",
+      "params": {
+        "width": 8,
+        "height": 2,
+        "reveal": [
+          "name"
+        ]
+      },
+      "title": {
+        "en": "Scan an 8×2 strip for names",
+        "vi": "Quét tên vật phẩm trong một dải 8×2"
+      },
+      "text": {
+        "en": {
+          "empty": "Scanned {area}: nothing there.",
+          "some": "Scanned {area}, {count} item(s) touch it: {items}."
+        },
+        "vi": {
+          "empty": "Đã quét {area}: không có gì.",
+          "some": "Đã quét {area}, có {count} vật phẩm chạm vào vùng này: {items}."
+        }
+      },
+      "price": 1000
+    },
+    {
+      "id": "scan-full-height-2",
+      "kind": "scan_area",
+      "params": {
+        "width": 2,
+        "height": 24
+      },
+      "title": {
+        "en": "Scan two full columns",
+        "vi": "Quét hai cột trọn vẹn"
+      },
+      "text": {
+        "en": {
+          "empty": "Scanned {area}: nothing there.",
+          "some": "Scanned {area}, {count} item(s) touch it: {items}."
+        },
+        "vi": {
+          "empty": "Đã quét {area}: không có gì.",
+          "some": "Đã quét {area}, có {count} vật phẩm chạm vào vùng này: {items}."
+        }
+      },
+      "price": 900
+    },
+    {
+      "id": "region-8x8",
+      "kind": "region",
+      "params": {
+        "width": 8,
+        "height": 8
+      },
+      "title": {
+        "en": "Peek at an 8×8 area of the box",
+        "vi": "Nhìn trộm một vùng 8×8 của hộp"
+      },
+      "text": {
+        "en": {
+          "empty": "Nothing lies in {area}.",
+          "some": "In {area} ({count} items): {items}."
+        },
+        "vi": {
+          "empty": "Không có gì tại {area}.",
+          "some": "Tại {area} ({count} vật phẩm): {items}."
+        }
+      },
+      "price": 1800
+    },
+    {
+      "id": "region-4x2",
+      "kind": "region",
+      "params": {
+        "width": 4,
+        "height": 2
+      },
+      "title": {
+        "en": "Peek at a 4×2 area of the box",
+        "vi": "Nhìn trộm một vùng 4×2 của hộp"
+      },
+      "text": {
+        "en": {
+          "empty": "Nothing lies in {area}.",
+          "some": "In {area}: {items}."
+        },
+        "vi": {
+          "empty": "Không có gì tại {area}.",
+          "some": "Tại {area}: {items}."
+        }
+      },
+      "price": 250
     }
   ]
 }

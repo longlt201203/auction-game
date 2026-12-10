@@ -8,10 +8,10 @@ import { MapPinIcon, PackageSearchIcon, StarIcon } from "lucide-react";
 import { RARITY_TILE_STYLES } from "@/components/items/item-visuals";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { ClueMark } from "@/shared/clues";
+import { clueValueIn, type ClueMark } from "@/shared/clues";
 import type { BoxValueModel, KnownClue } from "@/shared/game";
 import type { BoxSize } from "@/shared/box-size";
-import { DEFAULT_BOX_SIZE } from "@/shared/game-constants";
+import { DEFAULT_BOX_SIZE, type ItemRarity } from "@/shared/game-constants";
 import { deriveBoxFacts, FACT_GROUPS } from "./box-facts";
 import { useI18n } from "@/i18n";
 import { ITEM_TOOLTIP_DELAY_MS, ItemTooltipBody, usePinnableTooltip } from "@/components/boxes/item-tooltip";
@@ -68,7 +68,6 @@ export function BoxIntelCard({
   const numbers = useMemo(() => clueNumbers(clues), [clues]);
   const { t, locale } = useI18n();
   const facts = useMemo(() => deriveBoxFacts(clues, locale, t.facts), [clues, locale, t]);
-  const marked = clues.filter((c) => c.marks.length > 0);
 
   return (
     <Card>
@@ -79,7 +78,7 @@ export function BoxIntelCard({
       </CardHeader>
       {/* The grid first (the room's centre), then the estimate and facts in columns underneath. */}
       <CardContent className="flex flex-col gap-4">
-        <KnownBoxGrid clues={marked} numbers={numbers} focus={focus} valueModel={valueModel} />
+        <KnownBoxGrid clues={clues} numbers={numbers} focus={focus} valueModel={valueModel} />
         {estimate && <ValueEstimate estimate={estimate} />}
         <div className="gap-x-6 text-sm sm:columns-2 xl:columns-3 [&>section]:mb-3 [&>section]:break-inside-avoid">
           {facts.length === 0 ? (
@@ -142,6 +141,58 @@ interface Drawn {
   clues: KnownClue[];
 }
 
+/** Picks that always name the same item, whichever clue uses them (the server breaks ties the same way). */
+const SAME_ITEM_PICKS = new Set(["most_valuable", "least_valuable", "largest", "smallest"]);
+
+/** Where a known clue places the item `pick` names among all items (e.g. the most valuable one), if any does. */
+function locatePick(pick: string, clues: KnownClue[]): { x: number; y: number } | null {
+  for (const clue of clues) {
+    const first = clue.marks[0];
+    if (first?.type !== "item") continue;
+    if (clue.kind === "reveal_item" && clue.values.pick === pick && clue.values.minRarity === undefined) return first;
+    // A list in that order, unfiltered, with every item placed: its first mark is the item.
+    if (
+      clue.kind === "reveal_items" &&
+      clue.values.order === pick &&
+      clueValueIn(clue.values.filter, "en") === "" &&
+      clue.marks.length === clue.values.count
+    ) {
+      return first;
+    }
+  }
+  return null;
+}
+
+/**
+ * Item marks for clues that describe a picked item without its position ("the smallest item is a Z-rarity
+ * Wagyu Beef Box, 1×1") when another clue places that same item: what they reveal belongs on its tile.
+ */
+function impliedItemMarks(clues: KnownClue[]): { clue: KnownClue; mark: ClueMark }[] {
+  const found: { clue: KnownClue; mark: ClueMark }[] = [];
+  for (const clue of clues) {
+    const { pick, minRarity, name, category, rarity, value, size } = clue.values;
+    if (clue.kind !== "reveal_item" || clue.marks.length > 0 || clue.variant === "none") continue;
+    if (typeof pick !== "string" || !SAME_ITEM_PICKS.has(pick) || minRarity !== undefined) continue;
+    const at = locatePick(pick, clues);
+    if (!at) continue;
+    const [width, height] = typeof size === "string" ? size.split("×").map(Number) : [];
+    found.push({
+      clue,
+      mark: {
+        type: "item",
+        x: at.x,
+        y: at.y,
+        ...(width > 0 && height > 0 && { width, height }),
+        ...(typeof name === "string" && { name }),
+        ...(typeof category === "string" && { category }),
+        ...(typeof rarity === "string" && { rarity: rarity as ItemRarity }),
+        ...(typeof value === "number" && { value }),
+      },
+    });
+  }
+  return found;
+}
+
 /**
  * Collects the marks of all known clues. The same item revealed by several clues becomes one tile carrying
  * everything known about it; a scanned cell is drawn once however many scans covered it.
@@ -150,30 +201,32 @@ function collectMarks(clues: KnownClue[]): Drawn[] {
   const items = new Map<string, Drawn>();
   const cells = new Map<string, Drawn>();
   const others: Drawn[] = [];
-  for (const clue of clues) {
-    clue.marks.forEach((mark, i) => {
-      if (mark.type === "item") {
-        const key = `item-${mark.x}-${mark.y}`;
-        const prev = items.get(key);
-        if (!prev) items.set(key, { key, mark, clues: [clue] });
-        else {
-          // Items never overlap, so a shared top-left cell means the same item: merge what each clue revealed.
-          const known = Object.fromEntries(Object.entries(mark).filter(([, v]) => v !== undefined));
-          prev.mark = { ...prev.mark, ...known } as ClueMark;
-          if (!prev.clues.includes(clue)) prev.clues.push(clue);
-        }
-      } else if (mark.type === "cells") {
-        for (const cell of mark.cells) {
-          const key = `cell-${cell.x}-${cell.y}`;
-          const prev = cells.get(key);
-          if (prev) {
-            if (!prev.clues.includes(clue)) prev.clues.push(clue);
-          } else cells.set(key, { key, mark: { type: "cells", cells: [cell] }, clues: [clue] });
-        }
-      } else {
-        others.push({ key: `${clue.clueId}-${i}`, mark, clues: [clue] });
+  const all = [
+    ...clues.flatMap((clue) => clue.marks.map((mark, i) => ({ clue, mark, i }))),
+    ...impliedItemMarks(clues).map(({ clue, mark }) => ({ clue, mark, i: -1 })),
+  ];
+  for (const { clue, mark, i } of all) {
+    if (mark.type === "item") {
+      const key = `item-${mark.x}-${mark.y}`;
+      const prev = items.get(key);
+      if (!prev) items.set(key, { key, mark, clues: [clue] });
+      else {
+        // Items never overlap, so a shared top-left cell means the same item: merge what each clue revealed.
+        const known = Object.fromEntries(Object.entries(mark).filter(([, v]) => v !== undefined));
+        prev.mark = { ...prev.mark, ...known } as ClueMark;
+        if (!prev.clues.includes(clue)) prev.clues.push(clue);
       }
-    });
+    } else if (mark.type === "cells") {
+      for (const cell of mark.cells) {
+        const key = `cell-${cell.x}-${cell.y}`;
+        const prev = cells.get(key);
+        if (prev) {
+          if (!prev.clues.includes(clue)) prev.clues.push(clue);
+        } else cells.set(key, { key, mark: { type: "cells", cells: [cell] }, clues: [clue] });
+      }
+    } else {
+      others.push({ key: `${clue.clueId}-${i}`, mark, clues: [clue] });
+    }
   }
   return [...others, ...cells.values(), ...items.values()].sort((a, b) => LAYER[a.mark.type] - LAYER[b.mark.type]);
 }
