@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { alarm, pop, useAnimateOnChange } from "@/lib/motion";
 import { AnimatedNumber, MotionIn } from "@/components/motion";
 import type { GameView } from "@/shared/game";
-import { CLUE_ROUNDS } from "@/shared/game-constants";
+import { CLUE_ROUNDS, GAME_STAKE_CAP } from "@/shared/game-constants";
 import type { Ack, AckFailure } from "@/shared/socket-events";
 import { stageLabel } from "./format";
 import { Money } from "./money";
@@ -27,7 +27,7 @@ import { BoxIntelCard, type ClueFocus } from "./box-intel";
 import { RoomTools } from "./room-tools";
 import { FinishedBox, StagePanel } from "./stage-panels";
 import { FinalCallCard } from "./final-call";
-import { useGameSounds } from "./use-game-sounds";
+import { useGameSounds, useTickSounds } from "./use-game-sounds";
 import type { BoxSplitView } from "@/components/boxes/split-overlay";
 import type { Messages } from "@/i18n/messages/en";
 
@@ -54,15 +54,47 @@ function makeActions(socket: GameClientSocket, i18n: I18n) {
   };
 }
 
-/** Seconds left until `endsAt`, ticking 4 times a second; null when there is no timer. */
+/**
+ * Seconds left until `endsAt`, or null when there is no timer. It checks 4 times a second but only re-renders
+ * when the shown second changes.
+ */
 function useSecondsLeft(endsAt: number | null): number | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (endsAt === null) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
+    const left = (at: number) => Math.ceil((endsAt - at) / 1000);
+    const id = setInterval(() => {
+      const at = Date.now();
+      setNow((prev) => (left(prev) === left(at) ? prev : at));
+    }, 250);
     return () => clearInterval(id);
   }, [endsAt]);
   return endsAt === null ? null : Math.max(0, Math.ceil((endsAt - now) / 1000));
+}
+
+/**
+ * The phase countdown, with its alarm and tick sounds in the last seconds. Its own component, so the seconds
+ * going by re-render only this, not the whole room.
+ */
+function Countdown({ view, endsAt }: { view: GameView; endsAt: number | null }) {
+  const secondsLeft = useSecondsLeft(endsAt);
+  useTickSounds(view, secondsLeft);
+  // The last seconds tick with a pulse and a shake.
+  const timerRef = useAnimateOnChange<HTMLDivElement>(
+    secondsLeft,
+    (el) => alarm(el),
+    secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 5,
+  );
+  if (secondsLeft === null) return null;
+  return (
+    <div
+      ref={timerRef}
+      className={cn("flex items-center gap-1.5 text-3xl font-bold tabular-nums", secondsLeft <= 5 && "text-destructive")}
+    >
+      <TimerIcon className="size-6" aria-hidden />
+      {secondsLeft}s
+    </div>
+  );
 }
 
 export function GameRoom({ code }: { code: string }) {
@@ -124,15 +156,8 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
     };
   }, [socket, connected, code, playerId, name]);
 
-  const secondsLeft = useSecondsLeft(state?.endsAt ?? null);
-  useGameSounds(state?.view ?? null, secondsLeft);
+  useGameSounds(state?.view ?? null);
   const estimate = useBoxEstimate(state?.view ?? null);
-  // The last seconds tick with a pulse and a shake.
-  const timerRef = useAnimateOnChange<HTMLDivElement>(
-    secondsLeft,
-    (el) => alarm(el),
-    secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 5,
-  );
   const balanceRef = useAnimateOnChange<HTMLDivElement>(state?.view.you.balance, (el) => pop(el, 1.2));
 
   if (joinError) {
@@ -185,13 +210,13 @@ function ConnectedRoom({ code, playerId, name }: { code: string; playerId: strin
         )}
       </div>
 
-      {/* "contents" on small screens, so its cards are ordered with the rest of the page. */}
-      <aside className="contents lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto lg:pb-1">
+      {/* "contents" on small screens, so its cards are ordered with the rest of the page. On large screens the
+          cards keep their height (shrink-0) and the column scrolls: a shrunk card would clip its content. */}
+      <aside className="contents lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto lg:pb-1 lg:*:shrink-0">
         <PlayerInfoCard view={view} balanceRef={balanceRef} className="order-4 lg:order-none" />
         <RoundCard
           view={view}
-          secondsLeft={secondsLeft}
-          timerRef={timerRef}
+          endsAt={state.endsAt}
           connected={connected}
           onLeave={() => socket.emit("room:leave")}
           className="sticky top-2 z-40 order-1 lg:static lg:order-none"
@@ -226,15 +251,13 @@ function auctionSplit(view: GameView, t: Messages): BoxSplitView | undefined {
 /** Room code, round, phase and the countdown, plus language and leave. */
 function RoundCard({
   view,
-  secondsLeft,
-  timerRef,
+  endsAt,
   connected,
   onLeave,
   className,
 }: {
   view: GameView;
-  secondsLeft: number | null;
-  timerRef: Ref<HTMLDivElement>;
+  endsAt: number | null;
   connected: boolean;
   onLeave: () => void;
   className?: string;
@@ -244,7 +267,7 @@ function RoundCard({
   const label = stageLabel(view.stage, t);
   return (
     // Above the grid's rarity effects (z-30) when it sticks on small screens.
-    <Card size="sm" className={cn("bg-card/90 shadow-lg shadow-black/30 backdrop-blur", className)}>
+    <Card size="sm" className={cn("bg-card/95 shadow-lg shadow-black/30", className)}>
       <CardContent className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <div className="mr-auto">
@@ -280,15 +303,7 @@ function RoundCard({
               {label}
             </MotionIn>
           </div>
-          {secondsLeft !== null && (
-            <div
-              ref={timerRef}
-              className={cn("flex items-center gap-1.5 text-3xl font-bold tabular-nums", secondsLeft <= 5 && "text-destructive")}
-            >
-              <TimerIcon className="size-6" aria-hidden />
-              {secondsLeft}s
-            </div>
-          )}
+          <Countdown view={view} endsAt={endsAt} />
         </div>
       </CardContent>
     </Card>
@@ -320,6 +335,16 @@ function PlayerInfoCard({
             </div>
           </div>
           <Money amount={view.you.balance - view.you.startBalance} tone="auto" signed className="text-sm" />
+        </CardContent>
+      )}
+      {/* Section 7.1: money above the per-game cap is set aside until the game ends. */}
+      {inGame && view.you.reserve > 0 && (
+        <CardContent className="border-b pb-3 text-xs text-muted-foreground">
+          {t.room.inPlay({
+            amount: <Money amount={view.you.balance - view.you.reserve} tone="price" />,
+            reserve: <span className="font-medium tabular-nums">{n(view.you.reserve)}</span>,
+            cap: n(GAME_STAKE_CAP),
+          })}
         </CardContent>
       )}
       {/* Only you see your buffs while the game runs; the results show everyone's. */}

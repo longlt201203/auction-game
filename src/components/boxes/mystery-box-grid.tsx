@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useRef } from "react";
 import { ItemImage } from "@/components/items/item-image";
 import { RARITY_TILE_STYLES } from "@/components/items/item-visuals";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -21,6 +21,7 @@ import {
 } from "./item-tooltip";
 
 const enNumber = new Intl.NumberFormat("en-US");
+const formatEn = (v: number) => enNumber.format(v);
 
 /**
  * Renders a mystery box: a width×height cell grid with items laid over it at their (x, y) positions.
@@ -34,7 +35,7 @@ export function MysteryBoxGrid({
   onSelect,
   className,
   tooltipLabels = EN_ITEM_TOOLTIP_LABELS,
-  formatNumber = (v) => enNumber.format(v),
+  formatNumber = formatEn,
   reveal,
   buffEffect,
   effects = true,
@@ -146,15 +147,7 @@ export function MysteryBoxGrid({
         gridTemplateRows: `repeat(${height}, minmax(0, 1fr))`,
       }}
     >
-      {/* Empty cell outlines */}
-      {Array.from({ length: width * height }, (_, i) => (
-        <div
-          key={`cell-${i}`}
-          aria-hidden
-          className="m-px rounded-[3px] border border-dashed border-grid-cell"
-          style={{ gridColumn: (i % width) + 1, gridRow: Math.floor(i / width) + 1 }}
-        />
-      ))}
+      <GridCells width={width} height={height} />
 
       {items.map((item, index) =>
         shown && !shown.has(index) ? null : (
@@ -164,7 +157,7 @@ export function MysteryBoxGrid({
           item={item}
           selected={selectedIndex === index}
           dimmed={selectedIndex !== null && selectedIndex !== index}
-          onClick={onSelect ? () => onSelect(selectedIndex === index ? null : index) : undefined}
+          onSelect={onSelect}
           tooltipLabels={tooltipLabels}
           formatNumber={formatNumber}
         />
@@ -209,13 +202,28 @@ export function MysteryBoxGrid({
   );
 }
 
+/**
+ * The empty cell outlines (up to 24×24). Memoized, like GridItem and RarityAura: during the box opening the grid
+ * renders once per revealed item, and only the new item should do any work.
+ */
+const GridCells = memo(function GridCells({ width, height }: { width: number; height: number }) {
+  return Array.from({ length: width * height }, (_, i) => (
+    <div
+      key={`cell-${i}`}
+      aria-hidden
+      className="m-px rounded-[3px] border border-dashed border-grid-cell"
+      style={{ gridColumn: (i % width) + 1, gridRow: Math.floor(i / width) + 1 }}
+    />
+  ));
+});
+
 /** One item tile with its tooltip (hover to show, click to pin). */
-function GridItem({
+const GridItem = memo(function GridItem({
   index,
   item,
   selected,
   dimmed,
-  onClick,
+  onSelect,
   tooltipLabels,
   formatNumber,
 }: {
@@ -223,7 +231,7 @@ function GridItem({
   item: PlacedItem;
   selected: boolean;
   dimmed: boolean;
-  onClick?: () => void;
+  onSelect?: (index: number | null) => void;
   tooltipLabels: ItemTooltipLabels;
   formatNumber: (v: number) => string;
 }) {
@@ -240,7 +248,7 @@ function GridItem({
       closeOnClick={false}
       onClick={() => {
         pinTrigger.onClick();
-        onClick?.();
+        onSelect?.(selected ? null : index);
       }}
       className={cn(
         "relative z-10 m-px flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border-2 p-0.5 text-center shadow-sm transition-[filter,opacity]",
@@ -292,4 +300,4 @@ function GridItem({
     </TooltipContent>
     </Tooltip>
   );
-}
+});

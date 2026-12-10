@@ -36,6 +36,11 @@ export interface RuleParams {
   /** Live bids per player in the box auction (the sealed bid doesn't count). */
   boxBidLimit: number;
   lossShare: string;
+  /** Most money a player can play with in one game (GAME_STAKE_CAP). */
+  stakeCap: string;
+  /** The bank's fee on a won box auction: whole box and each half ("5%"). */
+  boxFeeWhole: string;
+  boxFeeHalf: string;
   /** Seconds. */
   purchaseSec: number;
   clueSealedSec: number;
@@ -79,15 +84,16 @@ export const en = {
   theme: {
     label: "Theme",
     effects: "Effects",
-    effectsHint: "Particles and animated backgrounds.",
+    effectsHint: "Particles, animated backgrounds and themed cursors.",
     effectsReducedMotion: "Your system asks for reduced motion, so particles stay off.",
     names: {
       midnight: { name: "Midnight", tagline: "Indigo and gold, stars and meteors" },
-      winter: { name: "Winter", tagline: "Snowfall, frost and icicles" },
+      winter: { name: "Winter", tagline: "Ice crystals, snowfall and frost" },
       casino: { name: "Casino", tagline: "Green felt, gold and spotlights" },
       velvet: { name: "Velvet", tagline: "Burgundy, rose gold, falling petals" },
       abyss: { name: "Abyss", tagline: "Deep sea, light rays and bubbles" },
       ember: { name: "Ember", tagline: "Charcoal and rising embers" },
+      moon: { name: "Moonlight", tagline: "A full moon, drifting feathers and blue petals" },
     },
   },
   home: {
@@ -115,6 +121,11 @@ export const en = {
     final: "Final",
     phase: "Phase",
     yourMoney: "Your money",
+    inPlay: (p: { amount: ReactNode; reserve: ReactNode; cap: string }): ReactNode => (
+      <>
+        In play: {p.amount}. Set aside until the game ends: {p.reserve} (at most {p.cap} per game).
+      </>
+    ),
     reconnecting: "Reconnecting",
     leave: "Leave",
     /** Short labels of the side rail buttons. */
@@ -206,6 +217,11 @@ export const en = {
     nobodyBid: (lot: "clue" | "box") =>
       `Nobody bid. ${lot === "clue" ? "The clue stays hidden." : "The box goes unsold."}`,
     sealedHelp: "Secret opening bid. 0 = pass.",
+    boxFee: (p: { percent: string; max: ReactNode }): ReactNode => (
+      <>
+        The winner also pays the bank a {p.percent} fee on their bid. Your highest bid: {p.max}.
+      </>
+    ),
     placeSealed: "Place sealed bid",
     changeBid: "Change bid",
     pass: "Pass",
@@ -262,6 +278,7 @@ export const en = {
         {p.name} paid {p.amount}, a {p.profit ? "profit" : "loss"} of {p.diff}.
       </>
     ),
+    feePaid: (amount: ReactNode): ReactNode => <>Bank fee: {amount}.</>,
     lossShared: (p: { percent: string; total: ReactNode; each: ReactNode }): ReactNode => (
       <>
         {p.percent} of the loss ({p.total}) was shared out: {p.each} to every other player.
@@ -306,8 +323,6 @@ export const en = {
   finalCall: {
     title: "Call the final auction",
     button: "Call the final auction",
-    description: (percent: string) =>
-      `Skip to the box auction after this phase. The box is then sold whole instead of in halves. Penalty: ${percent} of the box's value, paid at the reveal.`,
     notYet: (round: number) => `The final auction can be called from round ${round}.`,
     confirmTitle: "Call the final auction now?",
     confirmBody: (percent: string) => `You'll pay ${percent} of the box's value at the reveal. This can't be undone.`,
@@ -402,6 +417,7 @@ export const en = {
         points: [
           `${p.minPlayers}–${p.maxPlayers} players, ${p.start} each. Most money at the end wins.`,
           "Play again in the same room and everyone keeps their money. Players with no money left sit out.",
+          `You play each game with at most ${p.stakeCap}. Money above that is set aside until the game ends: it can't buy clues or buffs, or bid.`,
         ],
       },
       {
@@ -435,7 +451,8 @@ export const en = {
           `In the live step, each player can bid at most ${p.boxBidLimit} times (the sealed bid doesn't count).`,
           "The box is cut in half (across or down, at random) and each half is auctioned in turn. If someone called the final auction, the whole box is sold at once.",
           "An item the cut goes through is worth value ÷ (width + height) × its rows or columns in that half. Cash is split evenly.",
-          `Each winner gets their half's value when the box opens, after the last auction. If they overpaid, ${p.lossShare} of the loss goes to the other players.`,
+          `The winner pays the bank a fee on top of their bid: ${p.boxFeeHalf} for a half, ${p.boxFeeWhole} for the whole box. Your bid plus the fee must fit in your money.`,
+          `Each winner gets their half's value when the box opens, after the last auction. If they overpaid, ${p.lossShare} of the loss (without the fee) goes to the other players.`,
         ],
       },
       {

@@ -26,7 +26,7 @@ function ticks(stage: StageView): boolean {
   );
 }
 
-export function useGameSounds(view: GameView | null, secondsLeft: number | null) {
+export function useGameSounds(view: GameView | null) {
   const previous = useRef<GameView | null>(null);
 
   useEffect(() => {
@@ -71,8 +71,13 @@ export function useGameSounds(view: GameView | null, secondsLeft: number | null)
       }
     }
   }, [view]);
+}
 
-  // The last seconds of a step you still have to act in.
+/**
+ * The last seconds of a step you still have to act in. Used by the countdown itself, so only it re-renders as
+ * the seconds go by.
+ */
+export function useTickSounds(view: GameView | null, secondsLeft: number | null) {
   const stage = view?.stage;
   const playing = view?.you.playing ?? false;
   useEffect(() => {

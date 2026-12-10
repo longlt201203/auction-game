@@ -3,7 +3,7 @@
 // Shared anime.js helpers for the game UI. Every effect here is skipped when the player's system asks for
 // reduced motion, and everything an effect changed is reverted when its component unmounts or re-runs.
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type DependencyList } from "react";
-import { animate, createScope, utils, type JSAnimation } from "animejs";
+import { animate, createScope, eases, utils, type JSAnimation } from "animejs";
 import { currentConfetti, type ConfettiShape } from "@/lib/theme";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -16,6 +16,31 @@ function subscribeReducedMotion(onChange: () => void) {
   const query = window.matchMedia(REDUCED_MOTION_QUERY);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
+}
+
+/**
+ * CSS easings for Web Animations (`el.animate`), named like anime.js's. Web Animations of transform and opacity
+ * run on the compositor, so they stay smooth while React or anything else keeps the main thread busy; use them
+ * for one-shot effects with many elements (the box opening's sparks and rings). anime.js runs in JavaScript on
+ * every frame. In a keyframe list, give each keyframe its own `easing`: the option's easing would ease the
+ * whole run instead of each step, unlike anime.js.
+ */
+export const CSS_EASE = {
+  outQuad: "cubic-bezier(0.5, 1, 0.89, 1)",
+  inQuad: "cubic-bezier(0.11, 0, 0.5, 0)",
+  inOutSine: "cubic-bezier(0.37, 0, 0.63, 1)",
+  outExpo: "cubic-bezier(0.16, 1, 0.3, 1)",
+  /** anime.js's outElastic(1, .5) as a CSS linear() curve (sampled once). */
+  get outElastic() {
+    return (elastic ??= linearEasing(eases.outElastic(1, 0.5), 48));
+  },
+};
+let elastic: string | undefined;
+
+/** Samples an easing function into a CSS `linear()` easing; falls back to ease-out where linear() is missing. */
+function linearEasing(fn: (t: number) => number, samples: number): string {
+  const value = `linear(${Array.from({ length: samples + 1 }, (_, i) => +fn(i / samples).toFixed(4)).join(", ")})`;
+  return typeof CSS !== "undefined" && CSS.supports("transition-timing-function", value) ? value : "ease-out";
 }
 
 /** Whether the player asked for reduced motion; false during server rendering. */
@@ -200,13 +225,24 @@ function styleConfettiPiece(piece: HTMLElement, shape: ConfettiShape, color: str
       s.width = s.height = `${w * 1.4}px`;
       s.clipPath = STAR_CLIP;
       break;
+    case "feather":
+      // A long, soft vane: white at the tip, tinted towards the quill.
+      s.width = `${w * 0.65}px`;
+      s.height = `${w * 2}px`;
+      s.borderRadius = "50% 50% 45% 45% / 85% 85% 15% 15%";
+      s.background = `linear-gradient(180deg, oklch(0.99 0.005 260), ${color})`;
+      break;
   }
 }
 
 /**
- * Bursts confetti, in the current theme's shapes and colours (THEME_CONFETTI), from a point on screen (viewport coordinates; default: the top centre). The pieces live
- * in a fixed, click-through layer that removes itself when they have fallen. Returns a cleanup that removes
- * it early.
+ * Bursts confetti, in the current theme's shapes and colours (THEME_CONFETTI), from a point on screen (viewport
+ * coordinates; default: the top centre), like a party popper: the pieces shoot up in a fan, slow to a peak and
+ * fall back down under gravity, spinning. They live in a fixed, click-through layer that removes itself when
+ * they have fallen. Returns a cleanup that removes it early.
+ *
+ * Each piece's flight is worked out up front (launch, light air drag, gravity) and played as one Web Animation
+ * of `translate` and `rotate`, which the compositor runs without the main thread.
  */
 export function burstConfetti({ x, y, count = 90 }: { x?: number; y?: number; count?: number } = {}): () => void {
   if (prefersReducedMotion()) return () => {};
@@ -218,32 +254,65 @@ export function burstConfetti({ x, y, count = 90 }: { x?: number; y?: number; co
   const style = currentConfetti();
   const originX = x ?? window.innerWidth / 2;
   const originY = y ?? window.innerHeight * 0.25;
-  const pieces: HTMLElement[] = [];
+  const DRAG = 0.9; // per second: light air resistance, so pieces arc rather than float
+  const GRAVITY = 2000; // px/s²
+  const terminal = GRAVITY / DRAG;
+  /** Height reached by a piece launched straight up at `v` px/s. */
+  const peak = (v: number) => v / DRAG - (terminal / DRAG) * Math.log(1 + v / terminal);
+  // The launch speed that takes the fastest pieces about this high above the origin (bisection).
+  const height = Math.min(window.innerHeight * 0.45, 420);
+  let lo = 0;
+  let hi = 10000;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (peak(mid) < height) lo = mid;
+    else hi = mid;
+  }
+  const launch = lo;
+  // Below the bottom of the screen, where a piece is gone.
+  const floor = window.innerHeight - originY + 40;
+  const FRAMES = 28;
+
+  let longest = 0;
   for (let i = 0; i < count; i++) {
     const piece = document.createElement("span");
     Object.assign(piece.style, { position: "absolute", left: `${originX}px`, top: `${originY}px` });
     styleConfettiPiece(piece, style.shapes[i % style.shapes.length], style.colors[i % style.colors.length], utils.random(6, 11));
     layer.appendChild(piece);
-    pieces.push(piece);
+
+    // A fan of directions around straight up, faster near the middle.
+    const angle = utils.random(-1, 1, 3) * 0.9;
+    const speed = launch * utils.random(0.55, 1, 3) * (1 - 0.2 * Math.abs(angle));
+    const vx = Math.sin(angle) * speed;
+    const vy = -Math.cos(angle) * speed;
+    const spin = utils.random(-1, 1, 2) * utils.random(360, 1080); // deg/s
+    const at = (t: number) => {
+      const slow = (1 - Math.exp(-DRAG * t)) / DRAG;
+      return { px: vx * slow, py: terminal * t + (vy - terminal) * slow };
+    };
+    // Flies until it has fallen off the screen (at most 3.5 s).
+    let end = 0.2;
+    while (end < 3.5 && at(end).py < floor) end += 0.05;
+    const duration = end * 1000;
+    longest = Math.max(longest, duration);
+
+    const frames: Keyframe[] = [];
+    for (let f = 0; f <= FRAMES; f++) {
+      const t = (f / FRAMES) * end;
+      const { px, py } = at(t);
+      frames.push({ translate: `${px.toFixed(1)}px ${py.toFixed(1)}px`, rotate: `${(spin * t).toFixed(1)}deg` });
+    }
+    piece.animate(frames, { duration, fill: "forwards" });
+    piece.animate([{ opacity: 1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration, fill: "forwards" });
   }
 
   let done = false;
   const remove = () => {
     if (done) return;
     done = true;
+    window.clearTimeout(timer);
     layer.remove();
   };
-  const fall = window.innerHeight - originY + 80;
-  animate(pieces, {
-    x: () => utils.random(-1, 1, 3) * Math.min(window.innerWidth * 0.45, 520),
-    y: [
-      { to: () => -utils.random(80, 260), duration: () => utils.random(350, 550), ease: "outQuad" },
-      { to: () => fall, duration: () => utils.random(1300, 2200), ease: "inQuad" },
-    ],
-    rotate: () => utils.random(-720, 720),
-    opacity: [{ to: 1, duration: 1400 }, { to: 0, duration: 500 }],
-    ease: "outSine",
-    onComplete: remove,
-  });
+  const timer = window.setTimeout(remove, longest + 100);
   return remove;
 }

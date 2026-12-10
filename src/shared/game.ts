@@ -62,6 +62,8 @@ export type AuctionLot =
       parts: BoxPart[];
       /** Parts already sold, in order (their values stay hidden until the reveal). */
       earlier: { part: BoxPart; winnerId: string | null; amount: number }[];
+      /** The bank's fee on the winning bid, in basis points (BOX_FEE_BP). */
+      feeBp: number;
     };
 
 export type AuctionStep = "sealed" | "reveal" | "live" | "result";
@@ -91,6 +93,8 @@ export interface AuctionView {
   leaderId: string | null;
   /** Smallest raise the viewing player may make right now. */
   minNextBid: number;
+  /** Highest bid the viewing player can make: their money in play, less the box fee on the bid. */
+  maxBid: number;
   /** Players who dropped out of the live auction. */
   passedIds: string[];
   /** Live bids each player has left in the box auction (BOX_LIVE_BID_LIMIT each); null in clue auctions. */
@@ -122,6 +126,8 @@ export interface BoxSale {
   lossShare: { each: number; total: number } | null;
   /** Extra value buffs added to this part, paid to its winner at the reveal (0 without buffs or a winner). */
   buffBonus: number;
+  /** The bank's fee the winner paid on top of the price (BOX_FEE_BP); 0 without a winner. */
+  fee: number;
 }
 
 /** Who called the final auction ("tranh đấu giá"), in which round, and the penalty share they owe (public). */
@@ -162,6 +168,11 @@ export interface GameView {
     balance: number;
     /** Money at the start of the current game. */
     startBalance: number;
+    /**
+     * Money set aside for the current game: what was above GAME_STAKE_CAP when it started. It's in `balance`, but
+     * can't be spent or bid until the game ends. 0 between games.
+     */
+    reserve: number;
     /** False when sitting out the current game (joined later, offline or out of money when it started). */
     playing: boolean;
   };

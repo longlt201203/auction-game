@@ -38,6 +38,10 @@ import {
   MIN_RAISE,
   PERSONAL_PURCHASE_LIMIT,
   STARTING_BALANCE,
+  BOX_FEE_BP,
+  GAME_STAKE_CAP,
+  boxFee,
+  maxBidWithFee,
   type BoxPart,
   type CluePhase,
   type GamePhase,
@@ -88,7 +92,10 @@ interface RoomPlayer {
   startBalance: number;
   /** Connected socket ids (a player may have several tabs open). */
   sockets: Set<string>;
+  /** All the player's money, the reserve included. */
   balance: number;
+  /** Set aside for the current game (above GAME_STAKE_CAP when it started): in `balance`, but not spendable. */
+  reserve: number;
   spentOnClues: number;
   spentOnBuffs: number;
   known: KnownClue[];
@@ -122,6 +129,8 @@ interface BoxSaleState {
   auctionId: string;
   winnerId: string | null;
   amount: number;
+  /** The bank's fee the winner paid with the price (BOX_FEE_BP). */
+  fee: number;
 }
 
 interface AuctionState {
@@ -235,6 +244,7 @@ export class GameRoom {
         startBalance: STARTING_BALANCE,
         sockets: new Set(),
         balance: lobby ? 0 : STARTING_BALANCE,
+        reserve: 0,
         spentOnClues: 0,
         spentOnBuffs: 0,
         known: [],
@@ -468,6 +478,8 @@ export class GameRoom {
     for (const p of seats) {
       p.playing = true;
       p.startBalance = p.balance;
+      // Section 7.1: only GAME_STAKE_CAP is in play; the rest waits for the end of the game.
+      p.reserve = Math.max(0, p.balance - GAME_STAKE_CAP);
       p.spentOnClues = 0;
       p.spentOnBuffs = 0;
       p.known = [];
@@ -624,15 +636,16 @@ export class GameRoom {
   private finishAuction() {
     const a = this.auction();
     const winner = a.leaderId ? this.players.get(a.leaderId)! : null;
-    // A box part's winner pays now, but gets its value (and any loss is shared) only at the reveal.
+    // A box part's winner pays now, price and fee, but gets its value (and any loss is shared) only at the reveal.
+    const fee = winner ? boxFee(a.price, this.feeBp(a)) : 0;
     db.settleAuction({
       auctionId: a.auctionId,
       type: a.kind,
       clueId: a.clue?.id ?? null,
-      winner: winner ? { gamePlayerId: winner.gamePlayerId!, amount: a.price } : null,
+      winner: winner ? { gamePlayerId: winner.gamePlayerId!, amount: a.price, fee } : null,
     });
     if (winner) {
-      winner.balance -= a.price;
+      winner.balance -= a.price + fee;
       if (a.kind === "clue" && a.clue) {
         winner.spentOnClues += a.price;
         this.learn(winner, a.clue.id, a.clue.content, "auction", a.price);
@@ -640,7 +653,7 @@ export class GameRoom {
     }
     a.step = "result";
     a.result = { winnerId: winner?.id ?? null, amount: winner ? a.price : 0 };
-    if (a.kind === "box") this.boxSales.push({ part: a.part!, auctionId: a.auctionId, ...a.result });
+    if (a.kind === "box") this.boxSales.push({ part: a.part!, auctionId: a.auctionId, ...a.result, fee });
     // A won clue stays on screen a little longer so its winner can read the answer.
     const resultMs = GAME_TIMINGS.auctionResultMs + (a.kind === "clue" && winner ? GAME_TIMINGS.clueReadMs : 0);
     const nextPart = a.kind === "box" ? this.boxParts[this.boxSales.length] : undefined;
@@ -663,6 +676,8 @@ export class GameRoom {
     const boxSales = this.settleBoxSales();
     const buffs = this.settleBuffs(boxSales);
     db.finishGame(this.gameId);
+    // The money set aside for this game is free again.
+    for (const p of this.seated()) p.reserve = 0;
     const standings = this.seated()
       .map((p) => ({
         playerId: p.id,
@@ -696,7 +711,7 @@ export class GameRoom {
     return this.boxSales.map((sale) => {
       const value = partValue(box.items, box.cashValue, sale.part, box).total;
       const winner = sale.winnerId ? this.players.get(sale.winnerId) : undefined;
-      if (!winner) return { part: sale.part, winnerId: null, amount: 0, value, lossShare: null, buffBonus: 0 };
+      if (!winner) return { part: sale.part, winnerId: null, amount: 0, value, lossShare: null, buffBonus: 0, fee: 0 };
       const others = this.seated().filter((p) => p !== winner);
       const loss = sale.amount - value;
       const shareEach =
@@ -716,6 +731,7 @@ export class GameRoom {
         value,
         lossShare: shareEach > 0 ? { each: shareEach, total: shareEach * others.length } : null,
         buffBonus: 0,
+        fee: sale.fee,
       };
     });
   }
@@ -869,7 +885,7 @@ export class GameRoom {
     if (bought >= PERSONAL_PURCHASE_LIMIT) {
       throw new GameError("purchase_limit", { limit: PERSONAL_PURCHASE_LIMIT });
     }
-    if (p.balance < offer.content.price) throw new GameError("cannot_afford_clue");
+    if (this.spendable(p) < offer.content.price) throw new GameError("cannot_afford_clue");
     db.purchaseClue(clueId, p.gamePlayerId!, offer.content.price);
     offer.bought = true;
     p.balance -= offer.content.price;
@@ -902,7 +918,7 @@ export class GameRoom {
     if (bought >= PERSONAL_PURCHASE_LIMIT) {
       throw new GameError("purchase_limit", { limit: PERSONAL_PURCHASE_LIMIT });
     }
-    if (p.balance < offer.content.price) throw new GameError("cannot_afford_buff");
+    if (this.spendable(p) < offer.content.price) throw new GameError("cannot_afford_buff");
     const buffId = db.purchaseBuff(p.gamePlayerId!, this.round, offer.content);
     offer.bought = true;
     p.balance -= offer.content.price;
@@ -949,10 +965,25 @@ export class GameRoom {
     const a = this.auction();
     if (a.step !== "sealed") throw new GameError("sealed_over");
     if (!Number.isInteger(amount) || amount < 0) throw new GameError("invalid_sealed_bid");
-    if (amount > p.balance) throw new GameError("bid_over_balance");
+    if (amount > this.maxBid(a, p)) throw new GameError("bid_over_balance");
     a.sealed.set(playerId, { amount, at: Date.now() });
     this.checkEarlyFinish();
     this.changed();
+  }
+
+  /** Money the player can still spend this game: their balance less the reserve set aside (section 7.1). */
+  private spendable(p: RoomPlayer): number {
+    return Math.max(0, p.balance - p.reserve);
+  }
+
+  /** The bank's fee on this auction's winning bid: box auctions only (section 7.4). */
+  private feeBp(a: AuctionState): number {
+    return a.kind === "box" ? BOX_FEE_BP[a.part!] : 0;
+  }
+
+  /** The highest bid the player can make here: price plus fee must fit in their spendable money. */
+  private maxBid(a: AuctionState, p: RoomPlayer): number {
+    return maxBidWithFee(this.spendable(p), this.feeBp(a));
   }
 
   private minNextBid(a: AuctionState): number {
@@ -968,7 +999,7 @@ export class GameRoom {
     return (
       a.leaderId !== p.id &&
       !a.passed.has(p.id) &&
-      p.balance >= this.minNextBid(a) &&
+      this.maxBid(a, p) >= this.minNextBid(a) &&
       this.bidsLeft(a, p.id) !== 0
     );
   }
@@ -982,7 +1013,7 @@ export class GameRoom {
     if (this.bidsLeft(a, playerId) === 0) throw new GameError("no_bids_left", { limit: BOX_LIVE_BID_LIMIT });
     const min = this.minNextBid(a);
     if (!Number.isInteger(amount) || amount < min) throw new GameError("bid_too_low", { min });
-    if (amount > p.balance) throw new GameError("bid_over_balance");
+    if (amount > this.maxBid(a, p)) throw new GameError("bid_over_balance");
     a.price = amount;
     a.leaderId = playerId;
     a.liveBids.set(playerId, (a.liveBids.get(playerId) ?? 0) + 1);
@@ -1062,6 +1093,7 @@ export class GameRoom {
                   earlier: this.boxSales
                     .filter((sale) => sale.auctionId !== s.auctionId)
                     .map(({ part, winnerId, amount }) => ({ part, winnerId, amount })),
+                  feeBp: this.feeBp(s),
                 },
           step: s.step,
           mySealedBid: s.sealed.get(viewer.id)?.amount ?? null,
@@ -1072,6 +1104,7 @@ export class GameRoom {
           price: s.price,
           leaderId: s.leaderId,
           minNextBid: this.minNextBid(s),
+          maxBid: this.maxBid(s, viewer),
           passedIds: [...s.passed],
           bidsLeft:
             s.kind === "box"
@@ -1102,7 +1135,13 @@ export class GameRoom {
     if (!viewer) return null;
     return {
       code: this.code,
-      you: { id: viewer.id, balance: viewer.balance, startBalance: viewer.startBalance, playing: viewer.playing },
+      you: {
+        id: viewer.id,
+        balance: viewer.balance,
+        startBalance: viewer.startBalance,
+        reserve: viewer.reserve,
+        playing: viewer.playing,
+      },
       hostId: this.hostId,
       players: [...this.players.values()].map((p) => ({
         id: p.id,

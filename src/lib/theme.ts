@@ -6,7 +6,7 @@
 // own, like the language. Effects can be turned off; `data-theme-fx="off"` on <html> then also stops the CSS
 // animations. Server-safe (no hooks): the root layout imports THEME_INIT_SCRIPT.
 
-export const THEMES = ["midnight", "winter", "casino", "velvet", "abyss", "ember"] as const;
+export const THEMES = ["midnight", "winter", "casino", "velvet", "abyss", "ember", "moon"] as const;
 export type ThemeId = (typeof THEMES)[number];
 export const DEFAULT_THEME: ThemeId = "midnight";
 export const THEME_STORAGE_KEY = "auction-game:theme";
@@ -24,7 +24,17 @@ export const THEME_INIT_SCRIPT = `try{var d=document.documentElement,t=localStor
 // ---------------------------------------------------------------------------------------------------------
 
 /** How a confetti piece is drawn (burstConfetti in src/lib/motion.ts). */
-export type ConfettiShape = "rect" | "circle" | "snowflake" | "shard" | "coin" | "petal" | "bubble" | "spark" | "star";
+export type ConfettiShape =
+  | "rect"
+  | "circle"
+  | "snowflake"
+  | "shard"
+  | "coin"
+  | "petal"
+  | "bubble"
+  | "spark"
+  | "star"
+  | "feather";
 
 export interface ConfettiStyle {
   colors: string[];
@@ -38,8 +48,8 @@ export const THEME_CONFETTI: Record<ThemeId, ConfettiStyle> = {
     shapes: ["rect", "rect", "circle", "star"],
   },
   winter: {
-    colors: ["oklch(0.99 0 0)", "oklch(0.92 0.04 220)", "oklch(0.82 0.09 225)", "oklch(0.75 0.12 240)"],
-    shapes: ["snowflake", "shard", "circle", "snowflake"],
+    colors: ["oklch(0.99 0 0)", "oklch(0.92 0.04 220)", "oklch(0.86 0.11 220)", "oklch(0.75 0.13 240)"],
+    shapes: ["shard", "snowflake", "shard", "star"],
   },
   casino: {
     colors: ["oklch(0.86 0.15 88)", "oklch(0.78 0.16 75)", "oklch(0.62 0.2 25)", "oklch(0.97 0.01 90)", "oklch(0.55 0.14 160)"],
@@ -56,6 +66,10 @@ export const THEME_CONFETTI: Record<ThemeId, ConfettiStyle> = {
   ember: {
     colors: ["oklch(0.9 0.15 90)", "oklch(0.78 0.17 60)", "oklch(0.68 0.21 38)", "oklch(0.6 0.22 28)"],
     shapes: ["spark", "spark", "shard", "circle"],
+  },
+  moon: {
+    colors: ["oklch(0.99 0.005 260)", "oklch(0.88 0.07 255)", "oklch(0.74 0.13 268)", "oklch(0.7 0.2 330)"],
+    shapes: ["feather", "feather", "petal", "star"],
   },
 };
 

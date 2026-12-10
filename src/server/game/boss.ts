@@ -48,6 +48,8 @@ export function chooseBossAction(
   );
   const { min, max } = (likely ?? guaranteed).total;
   const spread = max - min;
+  // Money above the per-game cap is set aside (section 7.1).
+  const money = you.balance - you.reserve;
 
   if (stage.type === "personal_purchase") {
     let best: { clueId: string; score: number } | undefined;
@@ -55,8 +57,8 @@ export function chooseBossAction(
       const kind = offerKinds.get(offer.clueId);
       const quality = (kind && clueQuality[kind]) || 1;
       const repeats = knownClues.filter((clue) => clue.kind === kind).length;
-      const score = Math.min(spread * 0.016, you.balance * 0.004) * quality / (1 + repeats * 0.3) - offer.price;
-      if (!offer.bought && offer.price <= you.balance && score > (best?.score ?? 0)) {
+      const score = Math.min(spread * 0.016, money * 0.004) * quality / (1 + repeats * 0.3) - offer.price;
+      if (!offer.bought && offer.price <= money && score > (best?.score ?? 0)) {
         best = { clueId: offer.clueId, score };
       }
     }
@@ -66,9 +68,11 @@ export function chooseBossAction(
   const increment = MIN_RAISE[stage.lot.kind];
   // A half is worth a bit under half the box: cut items lose value (section 7.9).
   const share = stage.lot.kind === "box" && stage.lot.part !== "whole" ? HALF_SHARE : 1;
-  const cap = Math.floor(Math.min(you.balance, stage.lot.kind === "box"
-    ? (min + spread * 0.34) * share - increment
-    : Math.min(spread * 0.032, you.balance * 0.023)));
+  // The winner also pays the bank's fee on the bid (section 7.4), so a bid is worth that much less.
+  const feeFactor = stage.lot.kind === "box" ? 1 + stage.lot.feeBp / 10_000 : 1;
+  const cap = Math.floor(Math.min(stage.maxBid, stage.lot.kind === "box"
+    ? ((min + spread * 0.34) * share) / feeFactor - increment
+    : Math.min(spread * 0.032, money * 0.023)));
   if (stage.step === "sealed") {
     // Keep the opening small so rivals have little information about our ceiling.
     const fraction = stage.lot.kind === "box" ? 0.38 : 0.55;

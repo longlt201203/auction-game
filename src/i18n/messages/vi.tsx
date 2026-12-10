@@ -38,15 +38,16 @@ export const vi: Messages = {
   theme: {
     label: "Giao diện",
     effects: "Hiệu ứng",
-    effectsHint: "Hạt bay và nền chuyển động.",
+    effectsHint: "Hạt bay, nền chuyển động và con trỏ theo giao diện.",
     effectsReducedMotion: "Hệ thống của bạn yêu cầu giảm chuyển động nên hạt bay được tắt.",
     names: {
       midnight: { name: "Nửa đêm", tagline: "Chàm và vàng, sao và sao băng" },
-      winter: { name: "Mùa đông", tagline: "Tuyết rơi, băng giá và nhũ băng" },
+      winter: { name: "Mùa đông", tagline: "Pha lê băng, tuyết rơi và sương giá" },
       casino: { name: "Sòng bài", tagline: "Nỉ xanh, vàng và đèn sân khấu" },
       velvet: { name: "Nhung đỏ", tagline: "Đỏ rượu, vàng hồng, cánh hoa rơi" },
       abyss: { name: "Biển sâu", tagline: "Đáy biển, tia sáng và bong bóng" },
       ember: { name: "Than hồng", tagline: "Than đen và tàn lửa bay" },
+      moon: { name: "Ánh trăng", tagline: "Trăng tròn, lông vũ bay và cánh hoa xanh" },
     },
   },
   home: {
@@ -73,6 +74,11 @@ export const vi: Messages = {
     final: "Chung kết",
     phase: "Giai đoạn",
     yourMoney: "Tiền của bạn",
+    inPlay: (p): ReactNode => (
+      <>
+        Đang dùng: {p.amount}. Để riêng đến hết ván: {p.reserve} (tối đa {p.cap} mỗi ván).
+      </>
+    ),
     reconnecting: "Đang kết nối lại",
     leave: "Rời phòng",
     tools: { rules: "Luật chơi", catalog: "Danh mục", values: "Giá trị" },
@@ -162,6 +168,11 @@ export const vi: Messages = {
     ),
     nobodyBid: (lot) => `Không ai đặt giá. ${lot === "clue" ? "Manh mối vẫn được giữ kín." : "Hộp không được bán."}`,
     sealedHelp: "Đặt giá mở đầu bí mật. 0 = bỏ qua.",
+    boxFee: (p): ReactNode => (
+      <>
+        Người thắng trả thêm cho nhà cái phí {p.percent} trên giá thắng. Giá cao nhất bạn có thể đặt: {p.max}.
+      </>
+    ),
     placeSealed: "Đặt giá kín",
     changeBid: "Đổi giá",
     pass: "Bỏ qua",
@@ -218,6 +229,7 @@ export const vi: Messages = {
         {p.name} đã trả {p.amount}, {p.profit ? "lãi" : "lỗ"} {p.diff}.
       </>
     ),
+    feePaid: (amount): ReactNode => <>Phí nhà cái: {amount}.</>,
     lossShared: (p): ReactNode => (
       <>
         {p.percent} khoản lỗ ({p.total}) đã được chia: mỗi người chơi khác nhận {p.each}.
@@ -262,8 +274,6 @@ export const vi: Messages = {
   finalCall: {
     title: "Tranh đấu giá",
     button: "Tranh đấu giá",
-    description: (percent) =>
-      `Vào thẳng đấu giá hộp sau giai đoạn này; khi đó cả hộp được bán một lần thay vì chia đôi. Phạt ${percent} giá trị hộp, trả khi mở hộp.`,
     notYet: (round) => `Có thể tranh đấu giá từ vòng ${round}.`,
     confirmTitle: "Tranh đấu giá ngay bây giờ?",
     confirmBody: (percent) => `Bạn sẽ trả ${percent} giá trị hộp khi mở hộp. Không thể hoàn tác.`,
@@ -357,6 +367,7 @@ export const vi: Messages = {
         points: [
           `${p.minPlayers}–${p.maxPlayers} người chơi, mỗi người ${p.start}. Ai nhiều tiền nhất khi kết thúc sẽ thắng.`,
           "Chơi tiếp trong cùng phòng thì mọi người giữ nguyên số tiền. Người hết tiền sẽ không tham gia.",
+          `Mỗi ván bạn chỉ dùng tối đa ${p.stakeCap}. Phần tiền vượt quá được để riêng đến hết ván: không dùng để mua manh mối, buff hay đặt giá.`,
         ],
       },
       {
@@ -390,7 +401,8 @@ export const vi: Messages = {
           `Ở vòng đấu giá trực tiếp, mỗi người chỉ được trả giá tối đa ${p.boxBidLimit} lần (không tính giá kín).`,
           "Hộp được cắt làm đôi (ngang hoặc dọc, ngẫu nhiên) và từng nửa được đấu giá lần lượt. Nếu có người tranh đấu giá, cả hộp được bán một lần.",
           "Vật phẩm bị đường cắt đi qua có giá trị = giá trị ÷ (rộng + cao) × số hàng hoặc cột của nó trong nửa đó. Tiền mặt chia đều.",
-          `Mỗi người thắng nhận giá trị nửa hộp của mình khi mở hộp, sau phiên đấu giá cuối. Nếu trả quá cao, ${p.lossShare} khoản lỗ được chia cho những người chơi khác.`,
+          `Người thắng trả thêm phí cho nhà cái ngoài giá thắng: ${p.boxFeeHalf} cho mỗi nửa, ${p.boxFeeWhole} cho cả hộp. Giá đặt cộng phí không được vượt quá số tiền của bạn.`,
+          `Mỗi người thắng nhận giá trị nửa hộp của mình khi mở hộp, sau phiên đấu giá cuối. Nếu trả quá cao, ${p.lossShare} khoản lỗ (không tính phí) được chia cho những người chơi khác.`,
         ],
       },
       {

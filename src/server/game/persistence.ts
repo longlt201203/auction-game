@@ -181,8 +181,9 @@ export function insertBids(auctionId: string, entries: { gamePlayerId: string; a
 }
 
 /**
- * Closes an auction and charges the winner. A clue auction's winner gets the clue. A box auction's winner is paid
- * the part's value only at the reveal (settleBoxSale), so nobody learns a half's value before the other is sold.
+ * Closes an auction and charges the winner: the price, plus the bank's fee for a box auction (`box_fee`). A clue
+ * auction's winner gets the clue. A box auction's winner is paid the part's value only at the reveal
+ * (settleBoxSale), so nobody learns a half's value before the other is sold.
  */
 export function settleAuction({
   auctionId,
@@ -193,7 +194,7 @@ export function settleAuction({
   auctionId: string;
   type: AuctionType;
   clueId: string | null;
-  winner: { gamePlayerId: string; amount: number } | null;
+  winner: { gamePlayerId: string; amount: number; fee: number } | null;
 }) {
   getDb().transaction((tx) => {
     tx.update(auctions)
@@ -212,6 +213,7 @@ export function settleAuction({
         clueId: clueId ?? undefined,
       });
     }
+    if (winner.fee > 0) applyMoneyTx(tx, winner.gamePlayerId, -winner.fee, "box_fee", { auctionId });
     if (type === "clue" && clueId) {
       tx.insert(clueGrants).values({ clueId, gamePlayerId: winner.gamePlayerId, pricePaid: winner.amount }).run();
     }

@@ -1,7 +1,16 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { FlameIcon, Flower2Icon, MoonStarIcon, SnowflakeIcon, SpadeIcon, WavesIcon, type LucideIcon } from "lucide-react";
+import {
+  FeatherIcon,
+  FlameIcon,
+  Flower2Icon,
+  MoonStarIcon,
+  SnowflakeIcon,
+  SpadeIcon,
+  WavesIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useI18n } from "@/i18n";
 import { useReducedMotion } from "@/lib/motion";
 import { THEMES, type ThemeId } from "@/lib/theme";
@@ -15,6 +24,7 @@ const THEME_ICONS: Record<ThemeId, LucideIcon> = {
   velvet: Flower2Icon,
   abyss: WavesIcon,
   ember: FlameIcon,
+  moon: FeatherIcon,
 };
 
 /**

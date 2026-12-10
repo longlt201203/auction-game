@@ -3,10 +3,25 @@
 // A full-screen canvas of ambient particles (snow, embers, bubbles…) for theme effects. Each particle kind has
 // a sprite (drawn once per colour, then scaled with drawImage) and its own motion. The loop pauses while the
 // tab is hidden. The caller only mounts this when effects are on and reduced motion is not asked for.
+//
+// Performance: the canvas is drawn at 1 device pixel per CSS pixel at most (particles are soft, so a sharper
+// canvas only costs fill rate: 4× the pixels on a 2× screen). And when frames keep running late, the particle
+// count halves (down to QUALITY_FLOOR), so a slow machine trades particles for a smooth game.
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
-export type ParticleKind = "snow" | "flake" | "star" | "meteor" | "glint" | "petal" | "bubble" | "mote" | "ember";
+export type ParticleKind =
+  | "snow"
+  | "flake"
+  | "star"
+  | "meteor"
+  | "glint"
+  | "petal"
+  | "bubble"
+  | "mote"
+  | "ember"
+  | "feather"
+  | "crystal";
 
 export interface Emitter {
   kind: ParticleKind;
@@ -42,6 +57,13 @@ interface Particle {
   sprite: HTMLCanvasElement | null;
 }
 
+/** The lowest share of each emitter's particles kept on a slow machine. */
+const QUALITY_FLOOR = 0.25;
+/** A frame slower than this counts as late (s): under ~35 fps. */
+const LATE_FRAME = 0.028;
+/** Seconds of late frames, net of good ones, before the particle count halves. */
+const LATE_BUDGET = 1.5;
+
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
@@ -57,7 +79,8 @@ function withAlpha(color: string, alpha: number) {
 const SPRITE = 64;
 const sprites = new Map<string, HTMLCanvasElement>();
 
-function sprite(kind: ParticleKind, color: string): HTMLCanvasElement | null {
+/** A particle kind's picture in a colour, drawn once and cached (also used by the cursor trail). */
+export function sprite(kind: ParticleKind, color: string): HTMLCanvasElement | null {
   if (kind === "meteor") return null;
   const key = `${kind}|${color}`;
   const cached = sprites.get(key);
@@ -150,6 +173,82 @@ function sprite(kind: ParticleKind, color: string): HTMLCanvasElement | null {
       ctx.fill();
       break;
     }
+    case "feather": {
+      // A long vane, wider at the top, on a curved quill; its colour fades from white at the tip.
+      ctx.translate(c, c);
+      ctx.rotate(-0.35);
+      const g = ctx.createLinearGradient(0, -28, 0, 28);
+      g.addColorStop(0, "oklch(1 0 0 / 0.97)");
+      g.addColorStop(1, withAlpha(color, 0.8));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -29);
+      ctx.bezierCurveTo(11, -22, 11, 6, 2, 22);
+      ctx.lineTo(-1, 22);
+      ctx.bezierCurveTo(-10, 4, -9, -20, 0, -29);
+      ctx.fill();
+      // Notches in the vane, cut out.
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.lineWidth = 1.4;
+      for (const [y, side] of [[-6, 1], [4, -1], [11, 1]] as const) {
+        ctx.beginPath();
+        ctx.moveTo(side * 1, y);
+        ctx.lineTo(side * 11, y - 7);
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = "source-over";
+      // The quill.
+      ctx.strokeStyle = withAlpha(color, 0.9);
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, -26);
+      ctx.quadraticCurveTo(2, 0, 1, 30);
+      ctx.stroke();
+      break;
+    }
+    case "crystal": {
+      // A slender hexagonal ice crystal: a lit left facet, a shaded right one, a bright ridge between them.
+      const top = 2;
+      const bottom = SPRITE - 2;
+      const half = 9;
+      const shoulder = 14;
+      const left = ctx.createLinearGradient(c - half, 0, c, 0);
+      left.addColorStop(0, "oklch(1 0 0 / 0.9)");
+      left.addColorStop(1, withAlpha(color, 0.75));
+      ctx.fillStyle = left;
+      ctx.beginPath();
+      ctx.moveTo(c, top);
+      ctx.lineTo(c - half, top + shoulder);
+      ctx.lineTo(c - half, bottom - shoulder);
+      ctx.lineTo(c, bottom);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = withAlpha(color, 0.45);
+      ctx.beginPath();
+      ctx.moveTo(c, top);
+      ctx.lineTo(c + half, top + shoulder);
+      ctx.lineTo(c + half, bottom - shoulder);
+      ctx.lineTo(c, bottom);
+      ctx.closePath();
+      ctx.fill();
+      // Outline and ridge.
+      ctx.strokeStyle = "oklch(1 0 0 / 0.85)";
+      ctx.lineWidth = 1.2;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(c, top);
+      ctx.lineTo(c + half, top + shoulder);
+      ctx.lineTo(c + half, bottom - shoulder);
+      ctx.lineTo(c, bottom);
+      ctx.lineTo(c - half, bottom - shoulder);
+      ctx.lineTo(c - half, top + shoulder);
+      ctx.closePath();
+      ctx.moveTo(c, top);
+      ctx.lineTo(c, bottom);
+      ctx.stroke();
+      break;
+    }
     case "bubble": {
       const r = c - 3;
       const g = ctx.createRadialGradient(c, c, r * 0.6, c, c, r);
@@ -204,6 +303,8 @@ function spawn(e: Emitter, w: number, h: number, initial: boolean): Particle {
     case "snow":
     case "flake":
     case "petal":
+    case "feather":
+    case "crystal":
       p.y = initial ? rand(-size, h) : -size - rand(0, 40);
       p.vx = e.kind === "petal" ? p.vy * rand(0.25, 0.6) : rand(-6, 6);
       if (e.kind === "petal") {
@@ -213,6 +314,12 @@ function spawn(e: Emitter, w: number, h: number, initial: boolean): Particle {
           p.x = -size;
           p.y = rand(0, h * 0.6);
         }
+      }
+      if (e.kind === "feather") {
+        // Feathers rock gently from side to side rather than spin.
+        p.vr = rand(0.6, 1.2);
+        p.sway = rand(20, 45);
+        p.freq = rand(0.25, 0.6);
       }
       break;
     case "bubble":
@@ -258,10 +365,14 @@ function step(e: Emitter, p: Particle, dt: number, t: number, w: number, h: numb
     case "snow":
     case "flake":
     case "petal":
+    case "feather":
+    case "crystal":
       p.y += p.vy * dt;
       p.ox += p.vx * dt;
       p.x = p.ox + Math.sin(t * p.freq + p.phase) * p.sway;
-      p.rot += p.vr * dt;
+      // A feather tilts with its sway, like a pendulum; the others spin.
+      if (e.kind === "feather") p.rot = Math.cos(t * p.freq + p.phase) * 0.6 * p.vr;
+      else p.rot += p.vr * dt;
       return p.y < h + p.size && p.x < w + p.size * 2;
     case "bubble":
       p.y -= p.vy * dt;
@@ -348,7 +459,7 @@ function draw(ctx: CanvasRenderingContext2D, e: Emitter, p: Particle, t: number)
   if (!p.sprite || alpha <= 0.005) return;
   ctx.globalAlpha = Math.min(1, alpha);
   const s = e.kind === "ember" ? p.size * (0.5 + 0.5 * (1 - p.age / p.life)) : p.size;
-  if (e.kind === "flake" || e.kind === "petal" || e.kind === "glint") {
+  if (e.kind === "flake" || e.kind === "petal" || e.kind === "glint" || e.kind === "feather" || e.kind === "crystal") {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
@@ -376,9 +487,12 @@ export function AmbientParticles({ emitters, className }: { emitters: readonly E
     let w = 0;
     let h = 0;
     const pools: Particle[][] = emitters.map(() => []);
+    // Share of each emitter's particles drawn; lowered when frames run late.
+    let quality = 1;
+    let late = 0;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1);
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = Math.round(w * dpr);
@@ -386,7 +500,7 @@ export function AmbientParticles({ emitters, className }: { emitters: readonly E
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       emitters.forEach((e, i) => {
         const pool = pools[i];
-        const target = Math.min(e.max, Math.round((e.density * w * h) / 100_000));
+        const target = Math.round(Math.min(e.max, (e.density * w * h) / 100_000) * quality);
         // Fixed-position kinds are re-scattered over the new size.
         if (e.kind === "star" || e.kind === "mote") pool.length = 0;
         while (pool.length < target) pool.push(spawn(e, w, h, true));
@@ -398,8 +512,17 @@ export function AmbientParticles({ emitters, className }: { emitters: readonly E
     let last = performance.now();
     let t = 0;
     const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const elapsed = (now - last) / 1000;
+      const dt = Math.min(0.05, elapsed);
       last = now;
+      // Frames keep running late: the page is struggling, so draw fewer particles.
+      // (One long hitch, such as a page load, counts as one late frame, not seconds of them.)
+      late = elapsed > LATE_FRAME ? late + Math.min(elapsed, 0.1) : Math.max(0, late - elapsed / 2);
+      if (late > LATE_BUDGET && quality > QUALITY_FLOOR) {
+        quality = Math.max(QUALITY_FLOOR, quality / 2);
+        late = 0;
+        resize();
+      }
       t += dt;
       ctx.clearRect(0, 0, w, h);
       emitters.forEach((e, i) => {

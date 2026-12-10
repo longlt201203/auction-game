@@ -225,7 +225,7 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
                   price={offer.price}
                   bought={offer.bought}
                   blocked={!offer.bought && limitReached}
-                  affordable={view.you.balance >= offer.price}
+                  affordable={view.you.balance - view.you.reserve >= offer.price}
                   onBuy={() => actions.buyClue(offer.clueId)}
                 />
               ))}
@@ -247,7 +247,7 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
                     price={offer.price}
                     bought={offer.bought}
                     blocked={!offer.bought && limitReached}
-                    affordable={view.you.balance >= offer.price}
+                    affordable={view.you.balance - view.you.reserve >= offer.price}
                     onBuy={() => actions.buyBuff(offer.buffId)}
                   />
                 ))}
@@ -369,7 +369,7 @@ function parseAmount(input: string): number | null {
 function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
   const { lot } = stage;
   const estimate = useBoxEstimate(view);
-  const { t, text } = useI18n();
+  const { t, n, text } = useI18n();
   const wonClue =
     lot.kind === "clue" && stage.step === "result" && stage.result?.winnerId === view.you.id
       ? view.knownClues.find((c) => c.source === "auction" && c.round === lot.round)
@@ -425,6 +425,14 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
                 : t.auction.earlierUnsold(sale.part)}
             </p>
           ))}
+        {lot.kind === "box" && (stage.step === "sealed" || stage.step === "live") && (
+          <p className="text-sm text-muted-foreground">
+            {t.auction.boxFee({
+              percent: `${n(lot.feeBp / 100)}%`,
+              max: <Money amount={stage.maxBid} tone="price" />,
+            })}
+          </p>
+        )}
         {lot.kind === "box" && estimate && (
           <div>
             <ValueEstimate estimate={estimate} />
@@ -461,10 +469,10 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
   );
 }
 
-function SealedBidForm({ view, stage, actions }: PanelProps<"auction">) {
+function SealedBidForm({ stage, actions }: PanelProps<"auction">) {
   const [input, setInput] = useState("");
   const amount = parseAmount(input);
-  const valid = amount !== null && amount <= view.you.balance;
+  const valid = amount !== null && amount <= stage.maxBid;
   const { t, n } = useI18n();
 
   function submit(e: FormEvent) {
@@ -478,7 +486,7 @@ function SealedBidForm({ view, stage, actions }: PanelProps<"auction">) {
       <form onSubmit={submit} className="flex flex-wrap gap-2">
         <Input
           inputMode="numeric"
-          placeholder={`0 – ${n(view.you.balance)}`}
+          placeholder={`0 – ${n(stage.maxBid)}`}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           aria-invalid={input !== "" && !valid}
@@ -513,12 +521,12 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
   const isLeader = stage.leaderId === view.you.id;
   const { t, n } = useI18n();
   const passed = stage.passedIds.includes(view.you.id);
-  const canAfford = view.you.balance >= stage.minNextBid;
+  const canAfford = stage.maxBid >= stage.minNextBid;
   const bidsLeft = stage.bidsLeft?.[view.you.id] ?? null;
   const outOfBids = bidsLeft === 0;
   const canBid = !isLeader && !passed && canAfford && !outOfBids;
   const quick = [stage.minNextBid, stage.minNextBid + 4 * step, stage.minNextBid + 9 * step].filter(
-    (a) => a <= view.you.balance,
+    (a) => a <= stage.maxBid,
   );
   // Every new bid bumps the price, and a new leader pops in.
   const priceRef = useAnimateOnChange<HTMLDivElement>(stage.price, (el) => pop(el, 1.2));
@@ -587,7 +595,7 @@ function LiveAuction({ view, stage, actions }: PanelProps<"auction">) {
             <Button
               type="submit"
               variant="secondary"
-              disabled={typed === null || typed < stage.minNextBid || typed > view.you.balance}
+              disabled={typed === null || typed < stage.minNextBid || typed > stage.maxBid}
             >
               {t.auction.bidAmount}
             </Button>
@@ -967,6 +975,12 @@ function SaleSummary({
         profit: sale.value >= sale.amount,
         diff: <Money amount={sale.value - sale.amount} tone="auto" signed />,
       })}
+      {sale.fee > 0 && (
+        <>
+          {" "}
+          {t.results.feePaid(<Money amount={sale.fee} tone="loss" signed />)}
+        </>
+      )}
       {buffsDone && sale.buffBonus > 0 && (
         <>
           {" "}

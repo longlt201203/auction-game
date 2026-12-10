@@ -189,6 +189,7 @@ These rules were decided with the project owner and are implemented in `src/serv
 
 - A game has 1 to 16 players (a single player can play alone). Players create a game, then share its 5-character room code or invite link.
 - Every player starts with 100,000. In later games in the same room, players keep their money (section 7.7).
+- **Stake cap:** a player plays each game with at most 150,000 (`GAME_STAKE_CAP`, a placeholder). When a game starts, anything above it is set aside: it stays part of the player's money (and of their final money), but can't pay for clues, buffs or bids until the game ends. Money won during the game (loss shares, the box's value) isn't capped. Decided with the project owner so that a player who got rich in earlier games can't simply outbid everyone. Only the player sees their own amount in play and set aside (balances are private).
 - The host (the player who created the room) starts the game.
 
 ### 7.2. Phases and Timing
@@ -216,11 +217,13 @@ The clue auction in each round and the final mystery box auction work the same w
 3. **Live auction:** it opens at the highest sealed bid, with that player leading. Ties go to whoever bid first. Players raise by at least 100 (clue) or 1,000 (box), and every raise resets the countdown. A player can drop out, and can't bid again after dropping out. In the final (box) auction each player may bid at most 3 times in the live step (`BOX_LIVE_BID_LIMIT`); the sealed opening bid doesn't count. A player out of bids can't raise again, so they count as done for the early finish. Clue auctions have no limit.
 4. **Result:** when the countdown ends, the leader wins and pays their last bid. If nobody bid, the lot goes unsold.
 
-Nobody can bid more than the money they have.
+Nobody can bid more than the money they have in play (section 7.1). In a box auction, the bid plus the bank's fee on it (section 7.4) must fit: the highest bid allowed is the largest one whose price and fee together are within the player's money in play.
 
 ### 7.4. Winning
 
 The box winner pays their bid and receives the box's total value (items plus cash). When the box is sold in halves (section 7.9), each half is its own sale: its winner receives the half's value, and everything below applies to each half separately, against that half's value. Winners pay their bid when their auction ends, but receive the value only at the reveal.
+
+**Bank fee:** a box auction's winner also pays the bank a fee on their winning bid, rounded down: 5% when the whole box is sold, 2.5% for each half (`BOX_FEE_BP`). It's charged with the price when the auction ends (a `box_fee` transaction) and goes to nobody. The fee isn't part of the loss below: the loss is the bid minus the value. Decided with the project owner to make winning by brute force costlier.
 
 If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE_BP`) is split equally among the other players, rounded down per player. The rest stays with the bank. The winner's own loss doesn't change: the shared money comes out of what they paid. Example: 4 players, Alice pays 60,000 for a box worth 40,000. She loses 20,000, and Bob, Carol and Dan each get 5,000. At the end, the player with the most money wins. Clue spending counts against you, and players with the same amount tie.
 

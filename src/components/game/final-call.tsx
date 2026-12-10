@@ -75,7 +75,6 @@ export function FinalCallCard({ view, actions }: { view: GameView; actions: Game
   return (
     <Card size="sm">
       <CardContent className="flex flex-wrap items-center gap-3">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t.finalCall.description(percent)}</p>
         <Button variant="destructive" onClick={() => setConfirming(true)}>
           <GavelIcon /> {t.finalCall.button} ({percent})
         </Button>

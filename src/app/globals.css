@@ -85,13 +85,104 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Faint glows at the top and bottom (the theme's), fixed behind the content. */
+  }
+  /* Faint glows at the top and bottom (the theme's), fixed behind the content. A fixed layer rather than
+     background-attachment: fixed, which repaints the whole page on every scroll. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -20;
+    pointer-events: none;
     background-image:
       radial-gradient(60rem 30rem at 50% -10%, var(--glow-top), transparent 70%),
       radial-gradient(50rem 30rem at 100% 110%, var(--glow-bottom), transparent 70%);
-    background-attachment: fixed;
   }
   html {
     @apply font-sans;
+  }
+}
+/* Rarity effects on the box grid (RarityAura). Opacity and transform only, so they run on the compositor
+   without repainting; each element sets --fx-duration and --fx-delay. Without motion: a steady half glow. */
+.rarity-breathe {
+  opacity: 0.5;
+}
+.rarity-flare {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rarity-breathe {
+    animation: rarity-breathe var(--fx-duration) ease-in-out var(--fx-delay) infinite alternate both;
+  }
+  .rarity-flare {
+    animation: rarity-flare 1250ms var(--fx-delay) both;
+  }
+  .rarity-shine {
+    animation: rarity-shine var(--fx-duration) ease-in-out var(--fx-delay) infinite both;
+  }
+  .rarity-rise {
+    animation: rarity-rise var(--fx-duration) ease-out var(--fx-delay) infinite both;
+  }
+  .rarity-spark {
+    animation: rarity-spark var(--fx-duration) linear var(--fx-delay) infinite both;
+  }
+}
+@keyframes rarity-breathe {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rarity-flare {
+  0% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  28% {
+    opacity: 1;
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* A sweep across the tile (60% wide, so 267% of its width), then a pause until the next. */
+@keyframes rarity-shine {
+  0% {
+    translate: 0 0;
+  }
+  22%,
+  100% {
+    translate: 267% 0;
+  }
+}
+/* The track carries its dot up out of the tile; the last 15% is the pause between particles. */
+@keyframes rarity-rise {
+  0% {
+    translate: 0 0;
+  }
+  85%,
+  100% {
+    translate: var(--rise-x) var(--rise-y);
+  }
+}
+@keyframes rarity-spark {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  28% {
+    opacity: 1;
+    scale: 1.2;
+  }
+  57% {
+    opacity: 0.9;
+  }
+  85%,
+  100% {
+    opacity: 0;
+    scale: 0.2;
   }
 }

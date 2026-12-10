@@ -51,6 +51,7 @@ export const TRANSACTION_REASONS = [
   "box_auction",
   "box_payout",
   "box_loss_share",
+  "box_fee",
   "final_call_penalty",
   "buff_purchase",
   "buff_bonus",
@@ -177,6 +178,39 @@ export const BUFF_OFFER_COUNT = 2;
  * loss is unchanged: the shared money comes out of what they paid, not on top of it.
  */
 export const BOX_LOSS_SHARE_BP = 7_500;
+
+/**
+ * The most money a player can play with in one game (section 7.1). At the start of every game, anything above it
+ * is set aside: it can't pay for clues, buffs or bids, and it comes back untouched at the end (it's part of the
+ * balance all along). Keeps a rich player from simply outbidding everyone. Placeholder value.
+ */
+export const GAME_STAKE_CAP = 150_000;
+
+/**
+ * The bank's fee on a won box auction (section 7.4), in basis points of the winning bid, charged with the price
+ * when the auction ends: 5% for the whole box, 2.5% for each half. Not part of the loss shared with others.
+ */
+export const BOX_FEE_BP: Readonly<Record<BoxPart, number>> = {
+  whole: 500,
+  top: 250,
+  bottom: 250,
+  left: 250,
+  right: 250,
+};
+
+/** The fee on a winning box bid, rounded down. */
+export function boxFee(amount: number, feeBp: number): number {
+  return Math.floor((amount * feeBp) / 10_000);
+}
+
+/** The highest bid whose price plus fee fits in `money` (no fee: `money` itself). */
+export function maxBidWithFee(money: number, feeBp: number): number {
+  if (money <= 0) return 0;
+  let bid = Math.floor((money * 10_000) / (10_000 + feeBp));
+  while (bid + 1 + boxFee(bid + 1, feeBp) <= money) bid++;
+  while (bid > 0 && bid + boxFee(bid, feeBp) > money) bid--;
+  return bid;
+}
 
 /**
  * Calling the final auction ("tranh đấu giá"): once per game, any player may cut the clue rounds short. The phase
