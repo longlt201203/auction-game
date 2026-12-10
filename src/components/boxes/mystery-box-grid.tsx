@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { ItemImage } from "@/components/items/item-image";
 import { RARITY_TILE_STYLES } from "@/components/items/item-visuals";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { animate } from "animejs";
-import { settle, useAnime } from "@/lib/motion";
+import { animate, stagger } from "animejs";
+import { prefersReducedMotion, settle } from "@/lib/motion";
 import { RarityAura } from "./rarity-aura";
+import { playItemReveal, RevealCharge } from "./reveal-effects";
+import type { BoxRevealState } from "./use-box-reveal";
 import type { PlacedItem } from "@/shared/boxes";
 import {
   EN_ITEM_TOOLTIP_LABELS,
@@ -32,7 +34,7 @@ export function MysteryBoxGrid({
   className,
   tooltipLabels = EN_ITEM_TOOLTIP_LABELS,
   formatNumber = (v) => enNumber.format(v),
-  animateIn = false,
+  reveal,
   effects = true,
 }: {
   width: number;
@@ -46,31 +48,49 @@ export function MysteryBoxGrid({
   /** Tooltip wording and number format (game screens pass the player's language). */
   tooltipLabels?: ItemTooltipLabels;
   formatNumber?: (v: number) => string;
-  /** Items pop in as a wave from the top-left corner when the grid mounts (the end-of-game reveal). */
-  animateIn?: boolean;
+  /**
+   * The end-of-game opening (useBoxReveal): only revealed items are drawn, each newly revealed one with its
+   * rarity's effect, and the next rare one's place pulses. Omit to show every item.
+   */
+  reveal?: BoxRevealState;
   /** Glow, particles and light sweeps on items by rarity (RARITY_EFFECTS). */
   effects?: boolean;
 }) {
-  // The reveal wave takes about 1.2 s whatever the box size; an item lands after its delay.
-  const step = 1200 / (width + height);
-  const landingDelay = (item: { x: number; y: number }) => (animateIn ? (item.x + item.y) * step : 0);
-  const ref = useAnime<HTMLDivElement>(
-    (root) => {
-      if (!animateIn) return;
-      animate(root.querySelectorAll<HTMLElement>("[data-grid-item]"), {
-        scale: [0, 1],
-        rotate: [-10, 0],
-        duration: 650,
-        ease: "outBack(1.7)",
-        delay: (el: unknown) => {
-          const { x, y } = (el as HTMLElement).dataset;
-          return landingDelay({ x: Number(x), y: Number(y) });
-        },
-        onComplete: settle,
-      });
-    },
-    [animateIn, width, height],
-  );
+  const ref = useRef<HTMLDivElement>(null);
+  const fxLayer = useRef<HTMLDivElement>(null);
+  const visible = reveal ? reveal.order.slice(0, reveal.count) : null;
+  const shown = visible ? new Set(visible) : null;
+
+  // Plays the effect of each newly revealed item. Items revealed together (skip) just pop in.
+  const playedCount = useRef(reveal?.count ?? 0);
+  const stopEffects = useRef(new Set<() => void>());
+  useLayoutEffect(() => {
+    if (!reveal) return;
+    const from = playedCount.current;
+    playedCount.current = reveal.count;
+    const grid = ref.current;
+    const layer = fxLayer.current;
+    if (!grid || !layer || reveal.count <= from || prefersReducedMotion()) return;
+    const tileOf = (index: number) => grid.querySelector<HTMLElement>(`[data-grid-item][data-index="${index}"]`);
+    const fresh = reveal.order.slice(from, reveal.count);
+    const effectFor = fresh.filter((_, i) => from + i < reveal.animated);
+    for (const index of effectFor) {
+      const tile = tileOf(index);
+      if (!tile) continue;
+      const stop = playItemReveal({ grid, layer, tile, rarity: items[index].rarity });
+      stopEffects.current.add(stop);
+      window.setTimeout(() => stopEffects.current.delete(stop), 2500);
+    }
+    const rest = fresh.filter((_, i) => from + i >= reveal.animated).map(tileOf).filter((t) => t !== null);
+    if (rest.length > 0) {
+      animate(rest, { scale: [0, 1], duration: 450, delay: stagger(12), ease: "outBack(1.6)", onComplete: settle });
+    }
+    // Only the effect cleanup on unmount; an effect outlives the next item's reveal.
+  }, [reveal, items]);
+  useEffect(() => {
+    const stops = stopEffects.current;
+    return () => stops.forEach((stop) => stop());
+  }, []);
 
   // A press anywhere other than an item of this grid (or an item tooltip) clears the selection. Presses on
   // items are left to their click handler, which selects that item or, on the selected one, clears it.
@@ -93,8 +113,8 @@ export function MysteryBoxGrid({
     <div
       ref={ref}
       role="grid"
-      aria-label={`Mystery box, ${width} by ${height} cells, ${items.length} items`}
-      className={cn("@container grid aspect-square w-full rounded-lg border-2 border-foreground/20 bg-muted/40 p-1", className)}
+      aria-label={`Mystery box, ${width} by ${height} cells, ${visible?.length ?? items.length} items`}
+      className={cn("@container relative grid aspect-square w-full rounded-lg border-2 border-foreground/20 bg-muted/40 p-1", className)}
       style={{
         gridTemplateColumns: `repeat(${width}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${height}, minmax(0, 1fr))`,
@@ -110,9 +130,11 @@ export function MysteryBoxGrid({
         />
       ))}
 
-      {items.map((item, index) => (
+      {items.map((item, index) =>
+        shown && !shown.has(index) ? null : (
         <GridItem
           key={`item-${index}`}
+          index={index}
           item={item}
           selected={selectedIndex === index}
           dimmed={selectedIndex !== null && selectedIndex !== index}
@@ -120,10 +142,12 @@ export function MysteryBoxGrid({
           tooltipLabels={tooltipLabels}
           formatNumber={formatNumber}
         />
-      ))}
+        ),
+      )}
 
       {effects &&
-        items.map((item, index) => (
+        items.map((item, index) =>
+          shown && !shown.has(index) ? null : (
           <RarityAura
             key={`aura-${index}`}
             rarity={item.rarity}
@@ -131,11 +155,27 @@ export function MysteryBoxGrid({
             y={item.y}
             width={item.width}
             height={item.height}
-            // Effects start once the item has (nearly) landed in the reveal.
-            startDelay={animateIn ? landingDelay(item) + 400 : 0}
+            // In the opening, the aura starts once the tile has sprung in.
+            startDelay={reveal ? 500 : 0}
             dimmed={selectedIndex !== null && selectedIndex !== index}
           />
-        ))}
+          ),
+        )}
+
+      {reveal && reveal.charging !== null && (
+        <RevealCharge
+          key={`charge-${reveal.charging}`}
+          rarity={items[reveal.charging].rarity}
+          x={items[reveal.charging].x}
+          y={items[reveal.charging].y}
+          width={items[reveal.charging].width}
+          height={items[reveal.charging].height}
+          durationMs={reveal.chargeMs}
+        />
+      )}
+
+      {/* Reveal effects draw here, outside React's children (the layer itself has none). */}
+      <div ref={fxLayer} aria-hidden className="pointer-events-none absolute inset-0 z-40" />
     </div>
     </TooltipProvider>
   );
@@ -143,6 +183,7 @@ export function MysteryBoxGrid({
 
 /** One item tile with its tooltip (hover to show, click to pin). */
 function GridItem({
+  index,
   item,
   selected,
   dimmed,
@@ -150,6 +191,7 @@ function GridItem({
   tooltipLabels,
   formatNumber,
 }: {
+  index: number;
   item: PlacedItem;
   selected: boolean;
   dimmed: boolean;
@@ -165,8 +207,7 @@ function GridItem({
     <TooltipTrigger
       ref={setTrigger}
       data-grid-item
-      data-x={item.x}
-      data-y={item.y}
+      data-index={index}
       data-rarity={item.rarity}
       closeOnClick={false}
       onClick={() => {

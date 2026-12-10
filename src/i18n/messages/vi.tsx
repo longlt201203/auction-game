@@ -150,6 +150,9 @@ export const vi: Messages = {
         {p.percent} khoản lỗ ({p.total}) đã được chia: mỗi người chơi khác nhận {p.each}.
       </>
     ),
+    revealing: (count, total) => `Đang mở hộp: ${count} / ${total} món`,
+    revealDone: (total) => `Đã mở hết ${total} món`,
+    revealSkip: "Mở tất cả",
     nobodyBought: "Không ai mua hộp.",
     finalCallPenalty: (p): ReactNode => (
       <>

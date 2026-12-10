@@ -190,6 +190,9 @@ export const en = {
         {p.percent} of the loss ({p.total}) was shared out: {p.each} to every other player.
       </>
     ),
+    revealing: (count: number, total: number) => `Opening the box: ${count} / ${total} items`,
+    revealDone: (total: number) => `All ${total} items revealed`,
+    revealSkip: "Reveal all",
     nobodyBought: "Nobody bought it.",
     finalCallPenalty: (p: FinalCallParams & { amount: ReactNode }): ReactNode => (
       <>

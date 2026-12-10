@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CopyIcon, GavelIcon, PackageOpenIcon, PlayIcon, TrophyIcon } from "lucide-react";
 import { toast } from "sonner";
 import { MysteryBoxGrid } from "@/components/boxes/mystery-box-grid";
+import { useBoxReveal } from "@/components/boxes/use-box-reveal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -558,6 +559,7 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
   const { t, n } = useI18n();
   const winners = stage.winnerIds.map((id) => nameOf(view, id, t));
   const youWon = stage.winnerIds.includes(view.you.id);
+  const reveal = useBoxReveal(box.items);
   return (
     <MotionIn stagger={150} className="flex flex-col gap-4">
       <Card>
@@ -658,20 +660,37 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
             )}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-3">
+          <div className="mx-auto flex w-full max-w-[42rem] flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="text-muted-foreground">
+              {reveal.done ? t.results.revealDone(box.items.length) : t.results.revealing(reveal.count, box.items.length)}
+              {" · "}
+              <Money amount={reveal.revealedValue} tone="gain" />
+            </span>
+            {!reveal.done && (
+              <Button size="sm" variant="outline" onClick={reveal.skip}>
+                {t.results.revealSkip}
+              </Button>
+            )}
+          </div>
           <MysteryBoxGrid
             width={box.width}
             height={box.height}
             items={box.items}
             tooltipLabels={t.itemTooltip}
             formatNumber={n}
-            animateIn
+            reveal={reveal}
             className="mx-auto max-w-[42rem]"
           />
         </CardContent>
       </Card>
 
-      <BoxStatsCard box={box} />
+      {/* The statistics would give the box away, so they wait until it is fully open. */}
+      {reveal.done && (
+        <MotionIn>
+          <BoxStatsCard box={box} />
+        </MotionIn>
+      )}
     </MotionIn>
   );
 }
