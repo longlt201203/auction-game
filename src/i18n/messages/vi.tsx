@@ -82,7 +82,7 @@ export const vi: Messages = {
     ),
     reconnecting: "Đang kết nối lại",
     leave: "Rời phòng",
-    tools: { rules: "Luật chơi", catalog: "Danh mục", values: "Giá trị" },
+    tools: { rules: "Luật chơi", catalog: "Danh mục", collections: "Bộ sưu tập", values: "Giá trị" },
   },
   stages: {
     lobby: "Phòng chờ",
@@ -225,6 +225,7 @@ export const vi: Messages = {
       boxValue: "Giá trị hộp",
       lossShares: "Chia lỗ nhận được",
       buffBonus: "Tiền từ buff",
+      collectionBonus: "Thưởng bộ sưu tập",
       finalCallPenalty: "Phạt tranh đấu giá",
       investmentFund: "Quỹ đầu tư",
     },
@@ -300,6 +301,17 @@ export const vi: Messages = {
         Buff của {p.name} đã thêm {p.amount}.
       </>
     ),
+    collectionBonus: (p): ReactNode => (
+      <>
+        Thưởng bộ sưu tập cho {p.name}: {p.amount}.
+      </>
+    ),
+    collectionApplying: (p) => `Bộ sưu tập: ${p.name} +${p.percent}`,
+    collectionsTitle: "Thưởng bộ sưu tập",
+    collectionsNone: "Không vật phẩm nào trong hộp thuộc bộ sưu tập.",
+    collectionHit: (p) => `${p.unique} vật phẩm khác nhau · +${p.percent}`,
+    collectionPartUnsold: "Không bán được: không có thưởng",
+    collectionShort: (p) => `${p.unique} trên ${p.min} vật phẩm khác nhau cần có: không có thưởng`,
     finalCallPenalty: (p): ReactNode => (
       <>
         {p.name} đã tranh đấu giá (vòng {p.round}, {p.percent}): {p.amount}.
@@ -351,6 +363,7 @@ export const vi: Messages = {
       Rarity: "Độ hiếm",
       Categories: "Danh mục",
       Layout: "Bố cục",
+      Collections: "Bộ sưu tập",
     },
     items: "Số vật phẩm",
     largeItems: (minArea) => `Vật phẩm từ ${minArea} ô trở lên`,
@@ -376,6 +389,7 @@ export const vi: Messages = {
     spaceUsed: "Diện tích đã dùng",
     cells: (n, percent) => `${n} ô (${percent})`,
     richestQuarter: "Góc phần tư giá trị nhất",
+    collectionItems: (c: string, min: string) => `${c}: vật phẩm khác nhau (cần ${min})`,
   },
   itemTooltip: {
     category: "Danh mục",
@@ -425,6 +439,7 @@ export const vi: Messages = {
         points: [
           `${p.boxSize ? `Lưới ${p.boxSize.width}×${p.boxSize.height}` : "Một lưới"} chứa vật phẩm ẩn (1×1 đến 4×4), mỗi vật phẩm có danh mục, hạng (C < B < A < S < Z) và giá trị.`,
           "Giá trị vật phẩm = giá trị theo hạng × hệ số danh mục. Hộp có thể có thêm tiền mặt (1–40% giá trị vật phẩm).",
+          "Vật phẩm có thể thuộc các bộ sưu tập, mỗi bộ có mức thưởng riêng cho mỗi vật phẩm và số vật phẩm tối thiểu (xem Bộ sưu tập). Khi mở hộp (hoặc nửa hộp), bộ sưu tập có ít nhất số vật phẩm khác nhau tối thiểu trong đó sẽ được thưởng: số vật phẩm đó × mức thưởng mỗi vật phẩm (với 1% mỗi vật phẩm, 3 vật phẩm khác nhau = 3%). Người thắng nhận thêm phần trăm đó trên giá trị các vật phẩm của bộ sưu tập. Vật phẩm thuộc nhiều bộ sưu tập chỉ tính mức thưởng cao nhất.",
         ],
       },
       {
@@ -478,6 +493,19 @@ export const vi: Messages = {
     multiplierHint: (x: string) => `Vật phẩm thuộc danh mục này có giá trị ×${x} so với giá trị theo hạng`,
     raritiesHint: (list) => `Chỉ có các độ hiếm: ${list}`,
     fixedPriceHint: "Giá cố định: luôn có giá trị đúng bằng mức này, bất kể độ hiếm (không nhân hệ số danh mục)",
+  },
+  collections: {
+    title: "Bộ sưu tập",
+    intro:
+      "Bộ sưu tập được thưởng khi hộp (hoặc nửa hộp bạn thắng) có ít nhất số vật phẩm khác nhau tối thiểu của nó: mỗi vật phẩm khác nhau cộng thêm mức thưởng mỗi vật phẩm vào thưởng của bộ sưu tập, tính trên giá trị các vật phẩm của nó khi mở hộp. Vật phẩm thuộc nhiều bộ sưu tập chỉ nhận mức thưởng cao nhất.",
+    perItem: (percent) => `+${percent} mỗi vật phẩm`,
+    minItems: (min) => `từ ${min} vật phẩm khác nhau`,
+    empty: "Ván này không có bộ sưu tập nào.",
+    itemCount: (n) => `${n} vật phẩm`,
+    maxBonus: (percent) => `tối đa +${percent}`,
+    searchPlaceholder: "Tìm bộ sưu tập hoặc vật phẩm",
+    noMatches: (q) => `Không có kết quả cho "${q}".`,
+    alsoIn: (names) => `Cũng thuộc: ${names}`,
   },
   estimate: {
     title: "Ước tính giá trị hộp của bạn",

@@ -12,6 +12,7 @@
 //
 // Every state change calls `onChange`, and the socket layer then sends each player their own view (viewFor).
 // The DB (persistence.ts) records the game; it is written as things happen but never read back during play.
+import { collectionBonus } from "@/shared/collection-bonus";
 import { createBoxForGame } from "@/server/boxes/service";
 import { createRng } from "@/server/boxes/generate";
 import { HttpError } from "@/server/errors";
@@ -809,14 +810,19 @@ export class GameRoom {
 
   /**
    * The reveal pays every sold box part: its value (without buffs) to its winner, and when the winner paid more
-   * than that, BOX_LOSS_SHARE_BP of the loss split among the other players (section 7.4), part by part.
+   * than that, BOX_LOSS_SHARE_BP of the loss split among the other players (section 7.4), part by part. The
+   * winner also gets the part's collection bonus (section 7.12), worked out on the box as generated (before item
+   * buffs); like buff bonuses, it doesn't change the part's value, so not the loss shared.
    */
   private settleBoxSales(): BoxSale[] {
     const box = this.box!;
     return this.boxSales.map((sale) => {
       const value = partValue(box.items, box.cashValue, sale.part, box).total;
       const winner = sale.winnerId ? this.players.get(sale.winnerId) : undefined;
-      if (!winner) return { part: sale.part, winnerId: null, amount: 0, value, lossShare: null, buffBonus: 0, fee: 0 };
+      if (!winner) {
+        return { part: sale.part, winnerId: null, amount: 0, value, lossShare: null, buffBonus: 0, collectionBonus: 0, fee: 0 };
+      }
+      const bonus = collectionBonus(box.items, this.valueModel!.collections, sale.part, box).total;
       const others = this.seated().filter((p) => p !== winner);
       const loss = sale.amount - value;
       const shareEach =
@@ -825,10 +831,12 @@ export class GameRoom {
         auctionId: sale.auctionId,
         winnerGamePlayerId: winner.gamePlayerId!,
         value,
+        collectionBonus: bonus,
         lossShares: shareEach > 0 ? others.map((p) => ({ gamePlayerId: p.gamePlayerId!, amount: shareEach })) : [],
       });
-      winner.balance += value;
+      winner.balance += value + bonus;
       winner.flow.boxValue += value;
+      winner.flow.collectionBonus += bonus;
       if (shareEach > 0) {
         for (const p of others) {
           p.balance += shareEach;
@@ -842,6 +850,7 @@ export class GameRoom {
         value,
         lossShare: shareEach > 0 ? { each: shareEach, total: shareEach * others.length } : null,
         buffBonus: 0,
+        collectionBonus: bonus,
         fee: sale.fee,
       };
     });
@@ -999,7 +1008,7 @@ export class GameRoom {
       case "loss_insurance": {
         const loss = sold
           .filter((sale) => sale.winnerId === p.id)
-          .reduce((sum, sale) => sum + Math.max(0, sale.amount - sale.value - sale.buffBonus), 0);
+          .reduce((sum, sale) => sum + Math.max(0, sale.amount - sale.value - sale.buffBonus - sale.collectionBonus), 0);
         return record(paid(Math.min(pct(loss, c.params.percent), loss - earlier("loss_insurance"))));
       }
       case "clue_cashback":
@@ -1024,7 +1033,35 @@ export class GameRoom {
         return paid(
           sold
             .filter((sale) => sale.winnerId === p.id)
-            .reduce((sum, sale) => sum + pct(Math.max(0, sale.value + sale.buffBonus - sale.amount), c.params.percent), 0),
+            .reduce(
+              (sum, sale) =>
+                sum + pct(Math.max(0, sale.value + sale.buffBonus + sale.collectionBonus - sale.amount), c.params.percent),
+              0,
+            ),
+        );
+      case "collection_boost":
+        return paid(
+          sold
+            .filter((sale) => sale.winnerId === p.id)
+            .reduce((sum, sale) => sum + pct(sale.collectionBonus, c.params.percent), 0),
+        );
+      case "collection_min_reduce": {
+        // Stacked ones lower the minimums together: this one pays what its count adds on top of the earlier ones.
+        const reduce = p.buffs
+          .slice(0, p.buffs.indexOf(b) + 1)
+          .reduce((sum, x) => sum + (buffParams(x.content, "collection_min_reduce")?.count ?? 0), 0);
+        const box = this.box!;
+        const lowered = this.valueModel!.collections.map((col) => ({ ...col, minItems: Math.max(1, col.minItems - reduce) }));
+        const extra = sold
+          .filter((sale) => sale.winnerId === p.id)
+          .reduce((sum, sale) => sum + collectionBonus(box.items, lowered, sale.part, box).total - sale.collectionBonus, 0);
+        return record(paid(extra - earlier("collection_min_reduce")));
+      }
+      case "collection_share":
+        return paid(
+          sold
+            .filter((sale) => sale.winnerId !== p.id)
+            .reduce((sum, sale) => sum + pct(sale.collectionBonus, c.params.percent), 0),
         );
     }
   }
@@ -1458,6 +1495,7 @@ function emptyFlow(): MoneyFlow {
     boxValue: 0,
     lossShares: 0,
     buffBonus: 0,
+    collectionBonus: 0,
     finalCallPenalty: 0,
     investmentFund: 0,
   };

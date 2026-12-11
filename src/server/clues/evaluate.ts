@@ -2,6 +2,7 @@
 // The params, placeholders and variants of every kind are documented on CLUE_KIND_PARAMS (src/shared/clues.ts).
 import type { GeneratedBox, PlacedItem } from "@/shared/boxes";
 import type { CategorySummary } from "@/shared/categories";
+import type { CatalogCollection } from "@/shared/collections";
 import {
   BOX_QUADRANTS,
   clueValueIn,
@@ -22,6 +23,8 @@ export interface ClueContext {
   box: GeneratedBox;
   /** Categories that box generation can draw from (have catalog items), for `category_count` without a category. */
   categories: Pick<CategorySummary, "id" | "name">[];
+  /** The game's collections (section 7.12), as snapshotted at game start; empty when it has none. */
+  collections: Pick<CatalogCollection, "id" | "name" | "minItems" | "itemIds">[];
 }
 
 export interface ClueResult {
@@ -351,7 +354,11 @@ const EVALUATORS: { [K in ClueKind]: Evaluator<K> } = {
     };
   },
 
-  reveal_items: ({ order, count, reveal, rarity, minRarity, category, randomCategory }, { box, categories }, rng) => {
+  reveal_items: (
+    { order, count, reveal, rarity, minRarity, category, randomCategory, collection, randomCollection },
+    { box, categories, collections },
+    rng,
+  ) => {
     let pool = box.items;
     const filter: Localized[] = [];
     if (rarity) {
@@ -367,6 +374,13 @@ const EVALUATORS: { [K in ClueKind]: Evaluator<K> } = {
       if (name === null) return null; // category not in the catalog
       pool = pool.filter((i) => i.category.name === name);
       filter.push({ en: name, vi: name });
+    }
+    if (collection || randomCollection) {
+      const c = resolveCollection(collection, collections, rng);
+      if (c === null) return null; // no such collection in this game
+      const ids = new Set(c.itemIds);
+      pool = pool.filter((i) => ids.has(i.itemDefinitionId));
+      filter.push({ en: `${c.name} collection`, vi: `thuộc bộ sưu tập ${c.name}` });
     }
     const chosen = orderItems(pool, order, rng).slice(0, count);
     const implied: ItemAttribute[] = [];
@@ -431,7 +445,57 @@ const EVALUATORS: { [K in ClueKind]: Evaluator<K> } = {
       marks: [{ type: "cells", cells }],
     };
   },
+
+  collection_count: ({ collection }, { box, collections }, rng) => {
+    const c = resolveCollection(collection, collections, rng);
+    if (c === null) return null; // the game has no (such) collection
+    const count = distinctItemsOf(c, box.items);
+    return { variant: countVariant(count), values: { count, collection: c.name, minItems: c.minItems } };
+  },
+
+  top_collection: (_p, { box, collections }) => {
+    if (collections.length === 0) return null;
+    const counts = collections.map((c) => ({ name: c.name, count: distinctItemsOf(c, box.items) }));
+    const best = Math.max(...counts.map((c) => c.count));
+    if (best === 0) return { variant: "none", values: { collection: "", count: 0 } };
+    const top = counts.filter((c) => c.count === best).map((c) => c.name).sort();
+    return { variant: top.length > 1 ? "tie" : "single", values: { collection: top.join(", "), count: best } };
+  },
+
+  active_collections: (_p, { box, collections }) => {
+    if (collections.length === 0) return null;
+    const active = collections
+      .map((c) => ({ name: c.name, count: distinctItemsOf(c, box.items), minItems: c.minItems }))
+      .filter((c) => c.count > 0 && c.count >= c.minItems)
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    return {
+      variant: countVariant(active.length),
+      values: {
+        count: active.length,
+        collections: joinLocalized(
+          active.map((c) => ({ en: `${c.name} (${c.count} different items)`, vi: `${c.name} (${c.count} vật phẩm khác nhau)` })),
+          "; ",
+        ),
+      },
+    };
+  },
 };
+
+/** Different catalog items of a collection among the given items (copies count once, as for the bonus). */
+function distinctItemsOf(c: ClueContext["collections"][number], items: readonly PlacedItem[]): number {
+  const present = new Set(items.map((i) => i.itemDefinitionId));
+  return c.itemIds.filter((id) => present.has(id)).length;
+}
+
+/** A named collection, or a random one of the game's when omitted; null when there is none (or no such name). */
+function resolveCollection(
+  name: string | undefined,
+  collections: ClueContext["collections"],
+  rng: Rng,
+): ClueContext["collections"][number] | null {
+  if (name) return collections.find((c) => c.name.toLowerCase() === name.toLowerCase()) ?? null;
+  return collections.length ? pick(rng, collections) : null;
+}
 
 /** A named category's display name, or a random drawable one when omitted; null when the name isn't in the catalog. */
 function resolveCategory(category: string | undefined, categories: ClueContext["categories"], rng: Rng): string | null {

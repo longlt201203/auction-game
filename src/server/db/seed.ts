@@ -1,6 +1,7 @@
 // `bun run db:seed`: load the admin seed (seed/seed.json, written by `bun run db:export-seed`) into the database,
 // for a new machine. Only adds, never changes or deletes:
-// - categories and items whose name already exists (ignoring case) are skipped;
+// - categories, items and collections whose name already exists (ignoring case) are skipped; a new collection
+//   gets the seed's items that exist in the database by then (by name);
 // - rarity rates and value ranges are loaded only if none are saved yet;
 // - uploaded images are copied from seed/uploads into UPLOAD_DIR.
 import { sql } from "drizzle-orm";
@@ -9,7 +10,15 @@ import { join } from "node:path";
 import { ITEM_RARITIES } from "../../shared/game-constants";
 import { uploadFileName } from "../../shared/uploads";
 import { closeDb, DATABASE_PATH, getDb, runMigrations } from "./index";
-import { boxSettings, itemCategories, itemDefinitions, rarityRates, rarityValueRanges } from "./schema";
+import {
+  boxSettings,
+  itemCategories,
+  itemCollectionItems,
+  itemCollections,
+  itemDefinitions,
+  rarityRates,
+  rarityValueRanges,
+} from "./schema";
 import { SEED_FILE, SEED_UPLOADS_DIR, seedFileSchema } from "./seed-file";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || "data/uploads";
@@ -53,6 +62,14 @@ const existingItems = new Set(
     .all()
     .map((i) => lower(i.name)),
 );
+const existingCollections = new Set(
+  db
+    .select({ name: itemCollections.name })
+    .from(itemCollections)
+    .all()
+    .map((c) => lower(c.name)),
+);
+const newCollections = seed.collections.filter((c) => !existingCollections.has(lower(c.name)));
 const newCategories = seed.categories.filter((c) => !existingCategories.has(lower(c.name)));
 const newItems = seed.items.filter((i) => !existingItems.has(lower(i.name)));
 
@@ -80,6 +97,7 @@ async function importImage(url: string | null): Promise<string | null> {
 }
 for (const c of newCategories) c.iconUrl = await importImage(c.iconUrl);
 for (const i of newItems) i.imageUrl = await importImage(i.imageUrl);
+for (const c of newCollections) c.imageUrl = await importImage(c.imageUrl);
 
 const result = db.transaction((tx) => {
   const categoryIds = new Map(existingCategories);
@@ -99,6 +117,25 @@ const result = db.transaction((tx) => {
         })),
       )
       .run();
+  }
+
+  const itemIds = new Map(
+    tx
+      .select({ id: itemDefinitions.id, name: itemDefinitions.name })
+      .from(itemDefinitions)
+      .all()
+      .map((i) => [lower(i.name), i.id]),
+  );
+  let collectionLinks = 0;
+  for (const { items, ...c } of newCollections) {
+    const id = tx.insert(itemCollections).values(c).returning({ id: itemCollections.id }).get().id;
+    const members = [...new Set(items.flatMap((name) => itemIds.get(lower(name)) ?? []))];
+    if (members.length > 0) {
+      tx.insert(itemCollectionItems)
+        .values(members.map((itemDefinitionId) => ({ collectionId: id, itemDefinitionId })))
+        .run();
+      collectionLinks += members.length;
+    }
   }
 
   const empty = (table: typeof rarityRates | typeof rarityValueRanges | typeof boxSettings) =>
@@ -136,13 +173,18 @@ const result = db.transaction((tx) => {
       boxSize = "loaded";
     } else boxSize = "kept existing";
   }
-  return { rates, ranges, boxSize };
+  return { rates, ranges, boxSize, collectionLinks };
 });
 closeDb();
 
-const skipped = seed.categories.length - newCategories.length + (seed.items.length - newItems.length);
+const skipped =
+  seed.categories.length -
+  newCategories.length +
+  (seed.items.length - newItems.length) +
+  (seed.collections.length - newCollections.length);
 console.log(
-  `Seeded ${newCategories.length} categories, ${newItems.length} items and ${imagesCopied} image(s) into ${DATABASE_PATH}; ` +
+  `Seeded ${newCategories.length} categories, ${newItems.length} items, ${newCollections.length} collections ` +
+    `(${result.collectionLinks} item links) and ${imagesCopied} image(s) into ${DATABASE_PATH}; ` +
     `rarity rates: ${result.rates}, value ranges: ${result.ranges}, box size: ${result.boxSize}` +
     (skipped ? ` (${skipped} already present, skipped)` : ""),
 );

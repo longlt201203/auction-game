@@ -113,6 +113,34 @@
       "when": 1796958390871,
       "tag": "0015_item_rarities_fixed_price",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796977030139,
+      "tag": "0016_item_collections",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796978466319,
+      "tag": "0017_collection_bonus",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796978884841,
+      "tag": "0018_collection_bonus_rate",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796980707715,
+      "tag": "0019_collection_min_items",
+      "breakpoints": true
     }
   ]
 }

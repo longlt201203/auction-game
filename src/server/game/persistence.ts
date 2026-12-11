@@ -220,20 +220,26 @@ export function settleAuction({
   });
 }
 
-/** At the reveal: a sold box part pays its value to its winner, and each other player's share of any loss. */
+/**
+ * At the reveal: a sold box part pays its value and its collection bonus to its winner, and each other player's
+ * share of any loss.
+ */
 export function settleBoxSale({
   auctionId,
   winnerGamePlayerId,
   value,
+  collectionBonus,
   lossShares,
 }: {
   auctionId: string;
   winnerGamePlayerId: string;
   value: number;
+  collectionBonus: number;
   lossShares: { gamePlayerId: string; amount: number }[];
 }) {
   getDb().transaction((tx) => {
     if (value > 0) applyMoneyTx(tx, winnerGamePlayerId, value, "box_payout", { auctionId });
+    if (collectionBonus > 0) applyMoneyTx(tx, winnerGamePlayerId, collectionBonus, "collection_bonus", { auctionId });
     for (const share of lossShares) {
       if (share.amount > 0) applyMoneyTx(tx, share.gamePlayerId, share.amount, "box_loss_share", { auctionId });
     }

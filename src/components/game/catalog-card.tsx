@@ -139,7 +139,7 @@ export function CatalogCard({ catalog }: { catalog: CatalogCategory[] }) {
 }
 
 /** Lowercase, without diacritics ("Đồng hồ" → "dong ho"), so searches match with or without accents. */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")

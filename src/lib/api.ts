@@ -2,6 +2,7 @@
 import type { ApiError } from "@/shared/api";
 import type { CategoryInput, EnabledInput, ItemCategory } from "@/shared/categories";
 import type { BoxPreview } from "@/shared/boxes";
+import type { CollectionInput, CollectionItemsInput, ItemCollection } from "@/shared/collections";
 import type { BoxSize } from "@/shared/box-size";
 import type { RarityRates } from "@/shared/rarity-rates";
 import type { RarityValueRanges } from "@/shared/rarity-value-ranges";
@@ -49,6 +50,23 @@ export const categoriesApi = {
       body: JSON.stringify({ enabled } satisfies EnabledInput),
     }),
   remove: (id: string) => request<void>(`/api/categories/${encodeURIComponent(id)}`, { method: "DELETE" }),
+};
+
+export const collectionsApi = {
+  list: () => request<ItemCollection[]>("/api/collections", { cache: "no-store" }),
+  create: (input: CollectionInput) =>
+    request<ItemCollection>("/api/collections", { method: "POST", body: JSON.stringify(input) }),
+  update: (id: string, input: CollectionInput) =>
+    request<ItemCollection>(`/api/collections/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  setItems: (id: string, itemIds: string[]) =>
+    request<ItemCollection>(`/api/collections/${encodeURIComponent(id)}/items`, {
+      method: "PUT",
+      body: JSON.stringify({ itemIds } satisfies CollectionItemsInput),
+    }),
+  remove: (id: string) => request<void>(`/api/collections/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
 
 export const itemsApi = {

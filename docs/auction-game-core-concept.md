@@ -132,12 +132,13 @@ Clues are facts about a specific mystery box, worked out from its contents when 
   | Item reveal | Chosen attributes of one item (random, most or least valuable, largest, smallest) |
   | Categories | The category with the most items or value, how many categories are present, or which of two categories has more |
   | Region | The items in a random area of the grid, or the quarter of the grid holding the most value |
-  | Box mapping | Several items at once with their positions: the most valuable, largest, smallest or least valuable, random ones, or those of a rarity or category |
+  | Box mapping | Several items at once with their positions: the most valuable, largest, smallest or least valuable, random ones, or those of a rarity, category or collection |
+  | Collections | How many different items of one collection the box holds (and its minimum), the collection with the most different items, or which collections reach their minimum in the whole box (section 7.12) |
   | Area scan | Every item touching a random area, with its full outline and optionally its name, rarity or value |
   | Line scan | Which cells of a random row or column are occupied |
 
 - **Clues on the box:** any answer that gives a position is drawn on the player's own view of the box. An item appears as its outline, with whatever the clue revealed about it. A scanned area appears as its outline, and a scanned line as occupied and empty cells (see 7.5).
-- **Drawing clues:** clues are drawn at random, weighted by each clue's weight. Every clue can be offered for every box, so being offered a clue reveals nothing by itself. When a clue finds nothing, it says so: for example, "reveal a Z-rarity item" in a box without one answers "There is no Z-rarity item in the box." The one exception: a clue about a named category that no longer exists in the catalog is not offered.
+- **Drawing clues:** clues are drawn at random, weighted by each clue's weight. Every clue can be offered for every box, so being offered a clue reveals nothing by itself. When a clue finds nothing, it says so: for example, "reveal a Z-rarity item" in a box without one answers "There is no Z-rarity item in the box." The exceptions: a clue about a named category that no longer exists in the catalog is not offered, and collection clues are not offered in a game without collections (the same for every box of that game, so this reveals nothing either).
   - **Personal purchase:** each player gets their own offers. A player is never offered the same clue twice, but two players can be offered the same clue.
   - **Shared reveal and clue auction:** the same for everyone. Each of these clues is drawn at most once per game, and once public it is no longer offered for purchase.
 - **Clues per phase:** 3 offered to each player for personal purchase, 1 shared reveal and 1 auctioned. These are placeholders.
@@ -289,6 +290,9 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 | `win_rebate` | The bank pays back `percent` of the price of every box part the buyer wins, profit or loss. | At the reveal |
 | `consolation` | If the buyer wins no box part, they get `percent` of the whole box's value. | At the reveal |
 | `profit_boost` | On box parts the buyer wins at a profit (value plus item buff bonus above the price), the bank adds `percent` of that profit. | At the reveal |
+| `collection_boost` | The collection bonus (section 7.12) of the box parts the buyer wins is raised by `percent` (100 = doubled), paid by the bank. It works on the bonus by the normal rules, not on what `collection_min_reduce` adds. | At the reveal |
+| `collection_min_reduce` | On the box parts the buyer wins, every collection needs `count` fewer different items to pay (never fewer than 1). The bank pays the extra collection bonus that brings; stacked ones lower the minimums together. | At the reveal |
+| `collection_share` | The buyer gets `percent` of the collection bonus other players get for the box parts they win, paid by the bank. | At the reveal |
 
 Stacked buffs of the same kind add up, but insurance never pays back more than the loss, and cashback never more than the clue spending. Money a rule buff pays is a `buff_bonus` transaction. It isn't part of a box part's value, so it doesn't change the loss share or the final call penalty.
 
@@ -330,7 +334,20 @@ Decided with the project owner, to give a player who falls behind a way back. Im
 Display only: no rule depends on these. Built by `GameRoom.recordStandings` (`src/server/game/room.ts`) when the game ends; the UI is `src/components/game/results-standings.tsx`.
 
 - **Standings:** the game's players, richest first, with competition ranks: players with the same money share a rank (1, 1, 3), the same tie rule as winning (section 7.4).
-- **Money flow:** for each player, where their money went this game (`MoneyFlow`): money out (clues, including clue auctions; buffs; box bids; bank fees; the final call penalty) and money in (box value, loss shares, buff payouts, the investment fund). The parts add up to the game's gain or loss. A buff's saving (like a waived fee) isn't a line: the money was never paid.
+- **Money flow:** for each player, where their money went this game (`MoneyFlow`): money out (clues, including clue auctions; buffs; box bids; bank fees; the final call penalty) and money in (box value, loss shares, buff payouts, the collection bonus, the investment fund). The parts add up to the game's gain or loss. A buff's saving (like a waived fee) isn't a line: the money was never paid.
 - **Return on spending:** gain or loss ÷ money out, as a percentage; not shown when the player spent nothing.
 - **Room record:** per player, over the games they played in the room: games, wins (ties count as wins), total gain or loss, best and worst game. Kept in memory with the room, so it's lost when the room closes or the server restarts, and a player who leaves and rejoins starts over.
 - **Room ranking:** everyone who has played a game in the room, players who sat the last one out included, richest first (money carries over, section 7.7). Shown once the room has a second game or a player who sat one out; before that it would repeat the standings.
+
+### 7.12. Collection Bonus
+
+Decided with the project owner. Admins group catalog items into collections (`/admin/collections`); an item can be in any number of collections, whatever its category. The rule is in `collectionBonus` (`src/shared/collection-bonus.ts`), paid by `GameRoom.settleBoxSales`.
+
+- **Rate:** each collection has its own bonus per item, set by admins (`bonus_per_item_bp`, default 1%, from 0.01% to 50%). For each sold part (the whole box, or each half, section 7.9), each collection counts its *different* catalog items in that part; its rate there is that count × its bonus per item: at 1%, 2 different items = 2%. Copies of the same item count once.
+- **Minimum:** each collection also has a minimum number of different items (`min_items`, set by admins, default 1, up to 50). A part with fewer of them gets nothing from that collection (its items can still earn another collection's bonus); at the minimum or above, the rate counts all of them (minimum 3, 4 different items at 1% = 4%). The results show collections that fell short ("2 of the 3 needed").
+- **Which items earn it:** every item in the part that is in a collection with a rate there earns that rate on its value; each copy of an item earns it. An item in several collections gets only the highest of their rates (on a tie, the first collection by name).
+- **Halves:** each half is counted on its own. An item the cut goes through is in both halves: it counts towards both halves' rates, and in each earns the rate on its share of value in that half (section 7.9 cut formula).
+- **Base value:** worked out on the box as generated: item buffs (section 7.8) don't change it, and cash never earns it.
+- **Paid:** at the reveal, to the part's winner, as a `collection_bonus` transaction; an unsold part pays nobody. On screen it's shown last, after the items are revealed and the buffs applied: one collection at a time, its items light up (cyan, the collection color) with what each earned. Like a buff bonus, it isn't part of the part's value: the loss shared with other players (section 7.4) and the final call penalty don't change. Rule buffs that look at the winner's result (`loss_insurance`, `profit_boost`) count it as money the part paid.
+- **Information:** collections are public: the room's Collections tool lists them, their items and the most each can pay, from a snapshot taken at game start (only items box generation can draw; collections left empty by that are hidden). The value estimate and the AI opponents don't include the bonus. Each collection's bonus per item is shown. The results show each part's collections, rates and payouts.
+- **Clues and buffs:** collection clues (section 4.5) tell how many different items of a collection the box holds, which collection has the most, which reach their minimum in the whole box, or map a collection's items. Collection buffs (section 7.8: `collection_boost`, `collection_min_reduce`, `collection_share`) raise or share the bonus; what they pay is a `buff_bonus`, shown with the buffs, not in the collection animation.

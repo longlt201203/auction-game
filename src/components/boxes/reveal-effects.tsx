@@ -4,7 +4,8 @@
 // - RevealCharge: the place of the next rare item pulses in its color, faster and faster, until it appears.
 // - playItemReveal: the item springs in with a flash, shockwave rings and sparks; S and Z also shake the box
 //   and burst confetti.
-// - playBuffEffect: after the box is open, a buff of the winner changes an item (section 7.8 of the concept doc).
+// - playBuffEffect: after the box is open, a buff of the winner changes an item (section 7.8 of the concept doc),
+//   or a collection bonus is paid on it (section 7.12, tone "collection").
 //
 // Performance: everything here is a Web Animation (`el.animate`) of transform properties and opacity, which the
 // browser runs on the compositor, so the opening stays smooth while React renders the next item. Shadows and
@@ -316,23 +317,32 @@ export function RevealCharge({
   );
 }
 
-const BUFF_RGB = "196, 181, 253"; // violet-300, the buff color in the purchase panel
+/** Whose bonus an effect shows: a buff (violet, as in the purchase panel) or a collection (cyan). */
+export type BonusTone = "buff" | "collection";
+
+const BONUS_COLORS: Record<BonusTone, { rgb: string; labelBg: string; labelText: string }> = {
+  buff: { rgb: "196, 181, 253", labelBg: "rgba(46, 16, 101, 0.92)", labelText: "#ede9fe" }, // violet-300
+  collection: { rgb: "103, 232, 249", labelBg: "rgba(8, 51, 68, 0.92)", labelText: "#ecfeff" }, // cyan-300
+};
 
 /**
- * A buff applied to a revealed item (after the box is open): violet rings and rising sparkles around the tile,
- * which pops, and a floating label with what changed ("+4,200", "B → A"). Returns a cleanup.
+ * A buff (or a collection bonus) applied to a revealed item, after the box is open: rings and rising sparkles
+ * around the tile, which pops, and a floating label with what changed ("+4,200", "B → A"). Returns a cleanup.
  */
 export function playBuffEffect({
   layer,
   tile,
   label,
+  tone = "buff",
 }: {
   layer: HTMLElement;
   tile: HTMLElement;
   /** Null: no floating label (when many items change at once). */
   label: string | null;
+  tone?: BonusTone;
 }): () => void {
   if (prefersReducedMotion()) return () => {};
+  const { rgb: BUFF_RGB, labelBg, labelText } = BONUS_COLORS[tone];
   tile.animate(
     [{ scale: 1, easing: CSS_EASE.outQuad }, { scale: 1.18, offset: 220 / 920, easing: CSS_EASE.outElastic }, { scale: 1 }],
     { duration: 920 },
@@ -387,9 +397,9 @@ export function playBuffEffect({
       whiteSpace: "nowrap",
       padding: "2px 8px",
       borderRadius: "9999px",
-      background: "rgba(46, 16, 101, 0.92)",
+      background: labelBg,
       border: `1px solid rgba(${BUFF_RGB}, 0.9)`,
-      color: "#ede9fe",
+      color: labelText,
       fontSize: "13px",
       fontWeight: "700",
       boxShadow: `0 0 16px 2px rgba(${BUFF_RGB}, 0.6)`,

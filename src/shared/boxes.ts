@@ -1,6 +1,7 @@
 // Mystery box shapes returned by the box API and rendered by MysteryBoxGrid.
 import type { CategorySummary } from "./categories";
 import type { CluePreview } from "./clues";
+import type { CatalogCollection } from "./collections";
 import type { ItemRarity } from "./game-constants";
 
 /**
@@ -37,4 +38,18 @@ export interface GeneratedBox {
 /** POST /api/boxes/preview response: a generated box plus the clues it would produce. */
 export interface BoxPreview extends GeneratedBox {
   clues: CluePreview;
+  /** The collections a game would start with now (only items box generation can draw). */
+  collections: CatalogCollection[];
+  /** The collection bonus if the whole box were sold (section 7.12). */
+  collectionBonus: {
+    total: number;
+    collections: {
+      name: string;
+      uniqueItems: number;
+      minItems: number;
+      active: boolean;
+      bonusBp: number;
+      amount: number;
+    }[];
+  };
 }

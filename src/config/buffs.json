@@ -243,6 +243,46 @@
         "vi": "Nhận 20% số tiền người chơi khác trả để thắng hộp"
       },
       "price": 2200
+    },
+    {
+      "id": "collection-boost-100",
+      "kind": "collection_boost",
+      "params": { "percent": 100 },
+      "title": {
+        "en": "Double the collection bonus on the box parts you win",
+        "vi": "Nhân đôi thưởng bộ sưu tập trên phần hộp bạn thắng"
+      },
+      "price": 300
+    },
+    {
+      "id": "collection-boost-200",
+      "kind": "collection_boost",
+      "params": { "percent": 200 },
+      "title": {
+        "en": "Triple the collection bonus on the box parts you win",
+        "vi": "Nhân ba thưởng bộ sưu tập trên phần hộp bạn thắng"
+      },
+      "price": 600
+    },
+    {
+      "id": "collection-min-reduce-1",
+      "kind": "collection_min_reduce",
+      "params": { "count": 1 },
+      "title": {
+        "en": "Collections need one fewer different item to pay on the box parts you win",
+        "vi": "Bộ sưu tập cần ít hơn một vật phẩm khác nhau để được thưởng trên phần hộp bạn thắng"
+      },
+      "price": 350
+    },
+    {
+      "id": "collection-share-50",
+      "kind": "collection_share",
+      "params": { "percent": 50 },
+      "title": {
+        "en": "Get 50% of the collection bonus other players earn",
+        "vi": "Nhận 50% thưởng bộ sưu tập mà người chơi khác nhận được"
+      },
+      "price": 250
     }
   ]
 }

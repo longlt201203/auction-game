@@ -1,4 +1,4 @@
-// `bun run db:export-seed`: write the admin data in the database (categories, items, rarity rates, value ranges
+// `bun run db:export-seed`: write the admin data in the database (categories, items, collections, rarity rates, value ranges
 // and the uploaded images they use) to seed/, to commit and load on another machine with `bun run db:seed`.
 // Replaces the previous export.
 import { asc, eq, sql } from "drizzle-orm";
@@ -9,7 +9,15 @@ import type { RarityRates } from "../../shared/rarity-rates";
 import type { RarityValueRanges } from "../../shared/rarity-value-ranges";
 import { uploadFileName } from "../../shared/uploads";
 import { closeDb, DATABASE_PATH, getDb, runMigrations } from "./index";
-import { boxSettings, itemCategories, itemDefinitions, rarityRates, rarityValueRanges } from "./schema";
+import {
+  boxSettings,
+  itemCategories,
+  itemCollectionItems,
+  itemCollections,
+  itemDefinitions,
+  rarityRates,
+  rarityValueRanges,
+} from "./schema";
 import { SEED_FILE, SEED_UPLOADS_DIR, seedFileSchema, type SeedFile } from "./seed-file";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || "data/uploads";
@@ -39,6 +47,25 @@ const items = db
   .from(itemDefinitions)
   .innerJoin(itemCategories, eq(itemCategories.id, itemDefinitions.categoryId))
   .orderBy(asc(sql`lower(${itemCategories.name})`), asc(sql`lower(${itemDefinitions.name})`))
+  .all();
+
+const collectionRows = db
+  .select({
+    id: itemCollections.id,
+    name: itemCollections.name,
+    description: itemCollections.description,
+    imageUrl: itemCollections.imageUrl,
+    bonusPerItemBp: itemCollections.bonusPerItemBp,
+    minItems: itemCollections.minItems,
+  })
+  .from(itemCollections)
+  .orderBy(asc(sql`lower(${itemCollections.name})`))
+  .all();
+const memberRows = db
+  .select({ collectionId: itemCollectionItems.collectionId, name: itemDefinitions.name })
+  .from(itemCollectionItems)
+  .innerJoin(itemDefinitions, eq(itemDefinitions.id, itemCollectionItems.itemDefinitionId))
+  .orderBy(asc(sql`lower(${itemDefinitions.name})`))
   .all();
 
 // Only saved settings: a rarity without a row uses the built-in default, so a partial table exports as null.
@@ -79,6 +106,13 @@ const seed: SeedFile = seedFileSchema.parse({
     // A stored null means every rarity; the seed lists them.
     items.map(async (i) => ({ ...i, rarities: i.rarities ?? [...ITEM_RARITIES], imageUrl: await exportImage(i.imageUrl) })),
   ),
+  collections: await Promise.all(
+    collectionRows.map(async ({ id, ...c }) => ({
+      ...c,
+      imageUrl: await exportImage(c.imageUrl),
+      items: memberRows.filter((m) => m.collectionId === id).map((m) => m.name),
+    })),
+  ),
   rarityRates: rates,
   rarityValueRanges: ranges,
   boxSize,
@@ -95,7 +129,7 @@ for (const file of await readdir(SEED_UPLOADS_DIR)) {
 }
 
 console.log(
-  `Exported ${seed.categories.length} categories, ${seed.items.length} items, ` +
+  `Exported ${seed.categories.length} categories, ${seed.items.length} items, ${seed.collections.length} collections, ` +
   `rarity rates: ${rates ? "saved" : "defaults"}, value ranges: ${ranges ? "saved" : "defaults"}, ` +
   `${kept.size} image(s) from ${DATABASE_PATH} to ${SEED_FILE}` +
   (removed ? ` (removed ${removed} unused image(s))` : ""),

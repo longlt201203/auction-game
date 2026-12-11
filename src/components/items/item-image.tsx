@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ImageIcon, TagIcon, type LucideIcon } from "lucide-react";
+import { ImageIcon, LibraryIcon, TagIcon, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CategorySummary } from "@/shared/categories";
 
@@ -91,6 +91,27 @@ export function CategoryIcon({
       sources={[category.iconUrl]}
       alt={category.name}
       fallbackIcon={TagIcon}
+      className={cn("size-4", className)}
+      iconClassName={iconClassName}
+    />
+  );
+}
+
+/** A collection's cover picture, or a generic library icon when it has none or it fails to load. */
+export function CollectionCover({
+  collection,
+  className,
+  iconClassName,
+}: {
+  collection: { name: string; imageUrl: string | null };
+  className?: string;
+  iconClassName?: string;
+}) {
+  return (
+    <ImageWithFallback
+      sources={[collection.imageUrl]}
+      alt={collection.name}
+      fallbackIcon={LibraryIcon}
       className={cn("size-4", className)}
       iconClassName={iconClassName}
     />

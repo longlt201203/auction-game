@@ -1,0 +1,1 @@
+ALTER TABLE `item_collections` ADD `min_items` integer DEFAULT 1 NOT NULL;

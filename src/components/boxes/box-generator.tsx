@@ -1,22 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { DicesIcon, PlayIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
 import { toast } from "sonner";
 import { MysteryBoxGrid } from "@/components/boxes/mystery-box-grid";
 import { useBoxReveal } from "@/components/boxes/use-box-reveal";
+import { useCollectionReveal } from "@/components/game/results-collections";
 import { useRevealSounds } from "@/components/game/use-game-sounds";
 import { CluePreview } from "@/components/clues/clue-preview";
 import { ItemImage } from "@/components/items/item-image";
 import { RarityBadge } from "@/components/items/item-visuals";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { boxesApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { BoxPreview } from "@/shared/boxes";
+import type { BoxSale } from "@/shared/game";
 import { ITEM_RARITIES } from "@/shared/game-constants";
 import { formatRateBp } from "@/shared/rarity-rates";
 
@@ -47,7 +68,8 @@ export function BoxGenerator() {
       },
       (err: unknown) => {
         if (cancelled) return;
-        const message = err instanceof Error ? err.message : "Could not generate a box";
+        const message =
+          err instanceof Error ? err.message : "Could not generate a box";
         setError(message);
         toast.error(message);
         setPending(false);
@@ -80,13 +102,22 @@ export function BoxGenerator() {
     const usedCells = box.items.reduce((sum, i) => sum + i.width * i.height, 0);
     const byRarity = ITEM_RARITIES.map((rarity) => {
       const list = box.items.filter((i) => i.rarity === rarity);
-      return { rarity, count: list.length, value: list.reduce((sum, i) => sum + i.value, 0) };
+      return {
+        rarity,
+        count: list.length,
+        value: list.reduce((sum, i) => sum + i.value, 0),
+      };
     });
     return { usedCells, fill: usedCells / (box.width * box.height), byRarity };
   }, [box]);
 
   const itemsByValue = useMemo(
-    () => (box ? box.items.map((item, index) => ({ item, index })).sort((a, b) => b.item.value - a.item.value) : []),
+    () =>
+      box
+        ? box.items
+            .map((item, index) => ({ item, index }))
+            .sort((a, b) => b.item.value - a.item.value)
+        : [],
     [box],
   );
 
@@ -96,11 +127,16 @@ export function BoxGenerator() {
         <CardHeader>
           <CardTitle>Box generator</CardTitle>
           <CardDescription>
-            Preview mystery boxes drawn from the item catalog. Each placed item&apos;s rarity, size and value are generated from the rarity rates and value ranges. Previews are not saved.
+            Preview mystery boxes drawn from the item catalog. Each placed
+            item&apos;s rarity, size and value are generated from the rarity
+            rates and value ranges. Previews are not saved.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onSubmitSeed} className="flex flex-wrap items-end gap-2">
+          <form
+            onSubmit={onSubmitSeed}
+            className="flex flex-wrap items-end gap-2"
+          >
             <div className="grid gap-2">
               <Label htmlFor="box-seed">Seed</Label>
               <Input
@@ -111,7 +147,11 @@ export function BoxGenerator() {
                 className="w-44 tabular-nums"
               />
             </div>
-            <Button type="submit" variant="outline" disabled={pending || seedInput.trim() === ""}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={pending || seedInput.trim() === ""}
+            >
               <RefreshCwIcon /> Generate from seed
             </Button>
             <Button type="button" onClick={() => generate()} disabled={pending}>
@@ -152,7 +192,10 @@ export function BoxGenerator() {
                     items={box.items}
                     selectedIndex={selected}
                     onSelect={setSelected}
-                    className={cn("mx-auto max-w-[42rem] transition-opacity", pending && "opacity-60")}
+                    className={cn(
+                      "mx-auto max-w-[42rem] transition-opacity",
+                      pending && "opacity-60",
+                    )}
                   />
                 </>
               )}
@@ -168,24 +211,65 @@ export function BoxGenerator() {
               <CardContent>
                 <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
                   <dt className="text-muted-foreground">Items</dt>
-                  <dd className="text-right tabular-nums">{box.items.length}</dd>
+                  <dd className="text-right tabular-nums">
+                    {box.items.length}
+                  </dd>
                   <dt className="text-muted-foreground">Space used</dt>
                   <dd className="text-right tabular-nums">
-                    {stats.usedCells}/{box.width * box.height} ({Math.round(stats.fill * 100)}%)
+                    {stats.usedCells}/{box.width * box.height} (
+                    {Math.round(stats.fill * 100)}%)
                   </dd>
                   <dt className="text-muted-foreground">Item value</dt>
-                  <dd className="text-right tabular-nums">{numberFormat.format(box.totalItemValue)}</dd>
+                  <dd className="text-right tabular-nums">
+                    {numberFormat.format(box.totalItemValue)}
+                  </dd>
                   <dt className="text-muted-foreground">Cash</dt>
                   <dd className="text-right tabular-nums">
                     {box.cashRatioBp > 0
                       ? `${numberFormat.format(box.cashValue)} (${formatRateBp(box.cashRatioBp)})`
                       : "None"}
                   </dd>
-                  <dt className="border-t pt-1.5 font-medium">Total box value</dt>
+                  <dt className="border-t pt-1.5 font-medium">
+                    Total box value
+                  </dt>
                   <dd className="border-t pt-1.5 text-right font-semibold tabular-nums">
                     {numberFormat.format(box.totalValue)}
                   </dd>
                 </dl>
+                {box.collectionBonus.collections.length > 0 && (
+                  <div className="mt-3 border-t pt-2 text-sm">
+                    <p className="mb-1 flex justify-between font-medium">
+                      <span>Collection bonus</span>
+                      <span className="tabular-nums text-violet-300">
+                        +{numberFormat.format(box.collectionBonus.total)}
+                      </span>
+                    </p>
+                    <ul className="flex flex-col gap-0.5 text-muted-foreground">
+                      {box.collectionBonus.collections.map((c) => (
+                        <li
+                          key={c.name}
+                          className={cn(
+                            "flex justify-between gap-2",
+                            !c.active && "opacity-60",
+                          )}
+                        >
+                          <span className="truncate">
+                            {c.name}: {c.uniqueItems} item
+                            {c.uniqueItems === 1 ? "" : "s"},{" "}
+                            {c.active
+                              ? `+${c.bonusBp / 100}%`
+                              : `needs ${c.minItems}`}
+                          </span>
+                          <span className="tabular-nums">
+                            {c.active
+                              ? `+${numberFormat.format(c.amount)}`
+                              : "—"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -204,12 +288,19 @@ export function BoxGenerator() {
                   </TableHeader>
                   <TableBody>
                     {stats.byRarity.map((r) => (
-                      <TableRow key={r.rarity} className={cn(r.count === 0 && "text-muted-foreground")}>
+                      <TableRow
+                        key={r.rarity}
+                        className={cn(r.count === 0 && "text-muted-foreground")}
+                      >
                         <TableCell>
                           <RarityBadge rarity={r.rarity} />
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{r.count}</TableCell>
-                        <TableCell className="text-right tabular-nums">{numberFormat.format(r.value)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {r.count}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {numberFormat.format(r.value)}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -221,7 +312,9 @@ export function BoxGenerator() {
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Contents</CardTitle>
-              <CardDescription>Most valuable first. Click a row or a tile to highlight it.</CardDescription>
+              <CardDescription>
+                Most valuable first. Click a row or a tile to highlight it.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
@@ -237,7 +330,10 @@ export function BoxGenerator() {
                 <TableBody>
                   {itemsByValue.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="h-16 text-center text-muted-foreground">
+                      <TableCell
+                        colSpan={5}
+                        className="h-16 text-center text-muted-foreground"
+                      >
                         The box is empty.
                       </TableCell>
                     </TableRow>
@@ -246,7 +342,9 @@ export function BoxGenerator() {
                       <TableRow
                         key={index}
                         data-state={selected === index ? "selected" : undefined}
-                        onClick={() => setSelected(selected === index ? null : index)}
+                        onClick={() =>
+                          setSelected(selected === index ? null : index)
+                        }
                         className="cursor-pointer"
                       >
                         <TableCell>
@@ -272,7 +370,9 @@ export function BoxGenerator() {
                         <TableCell className="tabular-nums">
                           {item.width}×{item.height}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{numberFormat.format(item.value)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {numberFormat.format(item.value)}
+                        </TableCell>
                       </TableRow>
                     ))
                   )}
@@ -283,25 +383,78 @@ export function BoxGenerator() {
         </div>
       )}
 
-      {box && <CluePreview preview={box.clues} className={cn("transition-opacity", pending && "opacity-60")} />}
+      {box && (
+        <CluePreview
+          preview={box.clues}
+          className={cn("transition-opacity", pending && "opacity-60")}
+        />
+      )}
     </div>
   );
 }
 
+/** The preview plays the box as sold whole to someone: no buffs, so the collection bonus follows the items. */
+const PREVIEW_SALES: BoxSale[] = [
+  {
+    part: "whole",
+    winnerId: "preview",
+    amount: 0,
+    value: 0,
+    lossShare: null,
+    buffBonus: 0,
+    collectionBonus: 0,
+    fee: 0,
+  },
+];
+
 /**
- * Plays the end-of-game box opening (useBoxReveal, with its sounds) on the previewed box, as players see it.
- * Mounted with a new key for each run, so it always starts from an empty box. No buffs are applied.
+ * Plays the end-of-game box opening on the previewed box, as players see it: the items (useBoxReveal), then the
+ * collection bonus of the whole box (useCollectionReveal), with their sounds. Mounted with a new key for each
+ * run, so it always starts from an empty box. No buffs are applied.
  */
-function RevealPreview({ box, onReplay, onStop }: { box: BoxPreview; onReplay: () => void; onStop: () => void }) {
+function RevealPreview({
+  box,
+  onReplay,
+  onStop,
+}: {
+  box: BoxPreview;
+  onReplay: () => void;
+  onStop: () => void;
+}) {
   const reveal = useBoxReveal(box.items, { startDelayMs: 400 });
-  useRevealSounds(box.items, reveal, null);
+  const collections = useCollectionReveal(
+    box.items,
+    box.collections,
+    PREVIEW_SALES,
+    box,
+    reveal.done,
+  );
+  useRevealSounds(box.items, reveal, collections.current);
+  const done = reveal.done && collections.done;
   return (
     <>
       <div className="mx-auto flex w-full max-w-[42rem] flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-muted-foreground tabular-nums">
-          {reveal.done ? `All ${box.items.length} items revealed` : `Revealing ${reveal.count}/${box.items.length}`}
+          {collections.current && !collections.done ? (
+            <span className="font-medium text-cyan-300">
+              Collection: {collections.current.name} +
+              {collections.current.bonusBp / 100}%
+            </span>
+          ) : reveal.done ? (
+            `All ${box.items.length} items revealed`
+          ) : (
+            `Revealing ${reveal.count}/${box.items.length}`
+          )}
           {" · "}
-          <span className="font-medium text-foreground">{numberFormat.format(reveal.revealedValue)}</span>
+          <span className="font-medium text-foreground">
+            {numberFormat.format(reveal.revealedValue + collections.bonus)}
+          </span>
+          {done && collections.bonus > 0 && (
+            <span className="text-cyan-300">
+              {" "}
+              (collection bonus +{numberFormat.format(collections.bonus)})
+            </span>
+          )}
         </span>
         <span className="flex gap-2">
           {!reveal.done && (
@@ -322,6 +475,7 @@ function RevealPreview({ box, onReplay, onStop }: { box: BoxPreview; onReplay: (
         height={box.height}
         items={box.items}
         reveal={reveal}
+        buffEffect={collections.current}
         className="mx-auto max-w-[42rem]"
       />
     </>

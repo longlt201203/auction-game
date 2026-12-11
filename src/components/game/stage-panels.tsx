@@ -18,6 +18,7 @@ import { MotionIn } from "@/components/motion";
 import type { AuctionView, BidEvent, BoxSale, GameView, InvestmentFund, StageView } from "@/shared/game";
 import type { PlacedItem } from "@/shared/boxes";
 import type { RevealedBuff } from "@/shared/buffs";
+import type { CatalogCollection } from "@/shared/collections";
 import {
   BOX_LOSS_SHARE_BP,
   INVESTMENT_FUND_PAYOUT_BP,
@@ -32,6 +33,7 @@ import type { Messages } from "@/i18n/messages/en";
 import type { GameActions } from "./game-room";
 import { BoxStatsCard } from "./box-stats";
 import { BuffsCard, useBuffReveal } from "./buff-reveal";
+import { CollectionBonusCard, useCollectionReveal } from "./results-collections";
 import { Money } from "./money";
 import { RoomRankingCard, StandingsTable } from "./results-standings";
 import { useBoxEstimate, ValueEstimate } from "./value-estimate";
@@ -823,6 +825,9 @@ function NextGameCard({ view, actions }: { view: GameView; actions: GameActions 
 }
 
 const NO_ITEMS: PlacedItem[] = [];
+const NO_COLLECTIONS: CatalogCollection[] = [];
+const NO_SALES: BoxSale[] = [];
+const NO_SIZE = { width: 0, height: 0 };
 const NO_BUFFS: RevealedBuff[] = [];
 
 function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
@@ -894,7 +899,16 @@ export function FinishedBox({ view }: { view: GameView }) {
   const reveal = useBoxReveal(stage?.box.items ?? NO_ITEMS);
   // Then the winner's buffs change the opened box, one item at a time.
   const buffs = useBuffReveal(stage?.box.items ?? NO_ITEMS, stage?.buffs ?? NO_BUFFS, reveal.done);
-  useRevealSounds(stage?.box.items ?? NO_ITEMS, reveal, buffs.current?.key ?? null);
+  // Last, each sold part's collection bonus (on the box as generated, before buffs: section 7.12).
+  const collections = useCollectionReveal(
+    stage?.box.items ?? NO_ITEMS,
+    view.valueModel?.collections ?? NO_COLLECTIONS,
+    stage?.boxSales ?? NO_SALES,
+    stage?.box ?? NO_SIZE,
+    buffs.done,
+  );
+  const bonusEffect = collections.current ?? buffs.current;
+  useRevealSounds(stage?.box.items ?? NO_ITEMS, reveal, bonusEffect);
   if (!stage) return null;
   const { box, boxSales } = stage;
   const split =
@@ -924,7 +938,14 @@ export function FinishedBox({ view }: { view: GameView }) {
               cash: box.cashValue > 0 ? `${n(box.cashValue)} (${formatRateBp(box.cashRatioBp)})` : null,
             })}
             {boxSales.map((sale) => (
-              <SaleSummary key={sale.part} view={view} sale={sale} halves={boxSales.length > 1} buffsDone={buffs.done} />
+              <SaleSummary
+                key={sale.part}
+                view={view}
+                sale={sale}
+                halves={boxSales.length > 1}
+                buffsDone={buffs.done}
+                collectionsDone={collections.done}
+              />
             ))}
           </CardDescription>
         </CardHeader>
@@ -933,13 +954,20 @@ export function FinishedBox({ view }: { view: GameView }) {
             <span className="text-muted-foreground">
               {buffs.current && !buffs.done ? (
                 <span className="font-medium text-violet-300">{t.results.buffApplying(text(buffs.current.title))}</span>
+              ) : collections.current && !collections.done ? (
+                <span className="font-medium text-cyan-300">
+                  {t.results.collectionApplying({
+                    name: collections.current.name,
+                    percent: `${n(collections.current.bonusBp / 100)}%`,
+                  })}
+                </span>
               ) : reveal.done ? (
                 t.results.revealDone(box.items.length)
               ) : (
                 t.results.revealing(reveal.count, box.items.length)
               )}
               {" · "}
-              <Money amount={reveal.revealedValue + buffs.bonus} tone="gain" />
+              <Money amount={reveal.revealedValue + buffs.bonus + collections.bonus} tone="gain" />
             </span>
             {!reveal.done && (
               <Button size="sm" variant="outline" onClick={reveal.skip}>
@@ -954,7 +982,7 @@ export function FinishedBox({ view }: { view: GameView }) {
             tooltipLabels={t.itemTooltip}
             formatNumber={n}
             reveal={reveal}
-            buffEffect={buffs.current}
+            buffEffect={bonusEffect}
             split={split}
             className="mx-auto max-w-[min(48rem,calc(100dvh-7rem))]"
           />
@@ -962,9 +990,15 @@ export function FinishedBox({ view }: { view: GameView }) {
       </Card>
 
       {/* The statistics would give the box away, so they wait until it is fully open. */}
-      {reveal.done && buffs.done && (
+      {reveal.done && buffs.done && collections.done && (
         <MotionIn stagger={150} className="flex flex-col gap-4">
           <BuffsCard view={view} buffs={stage.buffs} />
+          <CollectionBonusCard
+            view={view}
+            box={box}
+            sales={boxSales}
+            collections={view.valueModel?.collections ?? []}
+          />
           <BoxStatsCard box={box} />
         </MotionIn>
       )}
@@ -981,11 +1015,13 @@ function SaleSummary({
   sale,
   halves,
   buffsDone,
+  collectionsDone,
 }: {
   view: GameView;
   sale: BoxSale;
   halves: boolean;
   buffsDone: boolean;
+  collectionsDone: boolean;
 }) {
   const { t } = useI18n();
   if (!sale.winnerId) {
@@ -1016,6 +1052,12 @@ function SaleSummary({
         <>
           {" "}
           {t.results.buffBonus({ name, amount: <Money amount={sale.buffBonus} tone="gain" signed /> })}
+        </>
+      )}
+      {collectionsDone && sale.collectionBonus > 0 && (
+        <>
+          {" "}
+          {t.results.collectionBonus({ name, amount: <Money amount={sale.collectionBonus} tone="gain" signed /> })}
         </>
       )}
       {sale.lossShare && (

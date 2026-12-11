@@ -21,6 +21,8 @@ import {
   MIN_CASH_RATIO_BP,
   MIN_CATEGORY_MULTIPLIER_BP,
   DEFAULT_CATEGORY_MULTIPLIER_BP,
+  DEFAULT_COLLECTION_BONUS_PER_ITEM_BP,
+  DEFAULT_COLLECTION_MIN_ITEMS,
   RATE_TOTAL_BP,
   TRANSACTION_REASONS,
   type ItemRarity,
@@ -153,6 +155,48 @@ export const itemDefinitions = sqliteTable(
     fixedPrice: integer("fixed_price"),
   },
   (t) => [index("item_definitions_category_idx").on(t.categoryId)],
+);
+
+/**
+ * Admin-managed collections of catalog items: a many-to-many grouping (item_collection_items), separate from the
+ * item's one category. Names are unique, ignoring case. They pay the collection bonus (concept doc section 7.12).
+ */
+export const itemCollections = sqliteTable(
+  "item_collections",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    description: text("description"),
+    /** Optional cover picture: an uploaded file ("/api/uploads/<file>") or an external http(s) URL. */
+    imageUrl: text("image_url"),
+    /**
+     * Collection bonus rate per different item of the collection in a sold part, basis points (100 = 1%).
+     * Bounds (MIN/MAX_COLLECTION_BONUS_PER_ITEM_BP) checked by the API only: a CHECK would rebuild the table.
+     */
+    bonusPerItemBp: integer("bonus_per_item_bp").notNull().default(DEFAULT_COLLECTION_BONUS_PER_ITEM_BP),
+    /** The bonus applies only when a sold part holds at least this many different items of it (1 to MAX, by the API). */
+    minItems: integer("min_items").notNull().default(DEFAULT_COLLECTION_MIN_ITEMS),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("item_collections_name_uq").on(sql`lower(${t.name})`)],
+);
+
+/** Which items are in which collection. Deleting either side removes the link. */
+export const itemCollectionItems = sqliteTable(
+  "item_collection_items",
+  {
+    collectionId: text("collection_id")
+      .notNull()
+      .references(() => itemCollections.id, { onDelete: "cascade" }),
+    itemDefinitionId: text("item_definition_id")
+      .notNull()
+      .references(() => itemDefinitions.id, { onDelete: "cascade" }),
+    addedAt: createdAt("added_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.collectionId, t.itemDefinitionId] }),
+    index("item_collection_items_item_idx").on(t.itemDefinitionId),
+  ],
 );
 
 /**

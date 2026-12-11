@@ -3,6 +3,7 @@
 // until the reveal. Rules: docs/auction-game-core-concept.md (section 7 records the gameplay decisions).
 import type { GeneratedBox } from "./boxes";
 import type { BuffOffer, OwnedBuff, RevealedBuff } from "./buffs";
+import type { CatalogCollection } from "./collections";
 import type { ClueKind, ClueMark, ClueValues } from "./clues";
 import type { Localized } from "./i18n";
 import type { EstimatePrior } from "./estimate";
@@ -127,6 +128,8 @@ export interface MoneyFlow {
   lossShares: number;
   /** Buff payouts: item buffs' added value and rule buffs' bonuses. */
   buffBonus: number;
+  /** Collection bonuses on the won box parts (section 7.12). */
+  collectionBonus: number;
   /** The final call penalty (section 7.6). */
   finalCallPenalty: number;
   /** The investment fund's payout (section 7.10). */
@@ -141,6 +144,7 @@ export const MONEY_FLOW_KEYS = [
   "boxValue",
   "lossShares",
   "buffBonus",
+  "collectionBonus",
   "finalCallPenalty",
   "investmentFund",
 ] as const satisfies readonly (keyof MoneyFlow)[];
@@ -197,6 +201,11 @@ export interface BoxSale {
   lossShare: { each: number; total: number } | null;
   /** Extra value buffs added to this part, paid to its winner at the reveal (0 without buffs or a winner). */
   buffBonus: number;
+  /**
+   * The collection bonus (section 7.12) on the part, paid to its winner at the reveal; 0 without a winner. Worked
+   * out with collectionBonus() from the box and valueModel.collections, which give its breakdown.
+   */
+  collectionBonus: number;
   /** The bank's fee the winner paid on top of the price (BOX_FEE_BP); 0 without a winner. */
   fee: number;
 }
@@ -301,6 +310,8 @@ export interface BoxValueModel {
   valueRanges: RarityValueRanges;
   /** Categories box generation could draw from (those with items), highest multiplier first. */
   catalog: CatalogCategory[];
+  /** The item collections (section 7.12), by name; only items box generation could draw. */
+  collections: CatalogCollection[];
   prior: EstimatePrior;
 }
 

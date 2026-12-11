@@ -44,6 +44,21 @@ export type BoxPart = (typeof BOX_PARTS)[number];
 export const AUCTION_STATUSES = ["pending", "open", "closed", "cancelled"] as const;
 export type AuctionStatus = (typeof AUCTION_STATUSES)[number];
 
+/**
+ * Collection bonus (section 7.12): each different item of a collection in a sold box or half adds the collection's
+ * own rate per item (set by admins, basis points: 100 = 1%, so 2 different items = 2%). Paid to the part's winner
+ * at the reveal. The default for new collections, and the bounds.
+ */
+export const DEFAULT_COLLECTION_BONUS_PER_ITEM_BP = 100;
+export const MIN_COLLECTION_BONUS_PER_ITEM_BP = 1;
+export const MAX_COLLECTION_BONUS_PER_ITEM_BP = 5_000;
+/**
+ * A collection pays only when a sold part holds at least its `minItems` different items of it (set by admins).
+ * The default for new collections, and the most it can be.
+ */
+export const DEFAULT_COLLECTION_MIN_ITEMS = 1;
+export const MAX_COLLECTION_MIN_ITEMS = 50;
+
 export const TRANSACTION_REASONS = [
   "initial_balance",
   "clue_purchase",
@@ -56,6 +71,7 @@ export const TRANSACTION_REASONS = [
   "buff_purchase",
   "buff_bonus",
   "investment_fund",
+  "collection_bonus",
   "adjustment",
 ] as const;
 export type TransactionReason = (typeof TRANSACTION_REASONS)[number];

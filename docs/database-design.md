@@ -16,6 +16,8 @@ erDiagram
     games ||--|| mystery_boxes : has
     mystery_boxes ||--o{ box_items : contains
     item_definitions ||--o{ box_items : "instance of"
+    item_collections ||--o{ item_collection_items : groups
+    item_definitions ||--o{ item_collection_items : "in collection"
     games ||--o{ clues : has
     clues ||--o{ clue_grants : "known via"
     game_players ||--o{ clue_grants : knows
@@ -37,6 +39,8 @@ erDiagram
 | `game_players` | A player's seat in a game, with their current `balance`. | One seat per player per game. |
 | `item_categories` | Admin-managed categories: `name`, an optional `icon_url` (an uploaded file or an external URL) and `value_multiplier_bp`, the value multiplier in basis points (10000 = ×1, default) applied to its items' values. `enabled` (default true): a disabled category keeps its items, but box generation skips it and them. | Name unique ignoring case (unique index on `lower(name)`); multiplier between 1000 and 50000 (×0.1 to ×5). |
 | `item_definitions` | The item catalog. It holds only what an item is: name, `category_id` and an optional `image_url` (an uploaded file or an external URL; when it's empty, the category icon is shown) and `enabled` (default true): box generation only draws enabled items in enabled categories; disabling keeps the item, and the boxes it's already in, intact. `rarities` (JSON array; null = every rarity) limits the rarities its placements get, and `fixed_price` (null = none) fixes their value (concept doc sections 4.2 and 4.4). | `category_id` references `item_categories` with `ON DELETE RESTRICT`, so a category that has items can't be deleted. `rarities` (non-empty, known values) and `fixed_price` (0 to 1,000,000,000) are checked by the API only: a CHECK would rebuild the table. |
+| `item_collections` | Admin-managed groups of catalog items: `name` (unique ignoring case), optional `description` and `image_url` (cover), `bonus_per_item_bp` (default 100 = 1%) and `min_items` (default 1), bounds checked by the API. An item can be in any number of collections, separately from its one category. They pay the collection bonus (concept doc section 7.12), as a `collection_bonus` transaction at the reveal. | Deleting a collection keeps its items. |
+| `item_collection_items` | The many-to-many link: (`collection_id`, `item_definition_id`) primary key, `added_at`. | Both foreign keys `ON DELETE CASCADE`: deleting a collection or an item removes its links. Indexed by item. |
 | `rarity_rates` | The drop rate for each rarity (basis points) used by box generation; categories share each rarity's rate equally. A rarity with no row uses the default rate. | Rarity is one of the known values; rate is between 0 and 10000. The API checks that the rates add up to 10000. |
 | `rarity_value_ranges` | The minimum and maximum value for each rarity. A placed item's value is a random whole number in that range. A rarity with no row uses the default range. | Rarity is one of the known values; `min_value` ≥ 0 and `max_value` ≥ `min_value`. |
 | `box_settings` | The box grid size new games use: a single row (`id` = 1). No row: the default size (16×16). | Each side is between 8 and 24. |

@@ -67,6 +67,15 @@ export const BUFF_KIND_PARAMS = {
   consolation: z.object({ percent }).strict(),
   /** On box parts the buyer wins at a profit (value plus item buff bonus above the price), the bank adds `percent` of that profit. */
   profit_boost: z.object({ percent: z.int().min(1).max(200) }).strict(),
+  /** The collection bonus (section 7.12) of the box parts the buyer wins is raised by `percent` (100 = doubled), paid by the bank. */
+  collection_boost: z.object({ percent: z.int().min(1).max(1000) }).strict(),
+  /**
+   * On the box parts the buyer wins, every collection needs `count` fewer different items to pay (never fewer
+   * than 1). The bank pays the collection bonus that adds.
+   */
+  collection_min_reduce: z.object({ count: z.int().min(1).max(10).default(1) }).strict(),
+  /** The buyer gets `percent` of the collection bonus paid to other players for the box parts they win. */
+  collection_share: z.object({ percent }).strict(),
 } as const;
 
 /** Kinds that change the opened box's items, for box (or half) winners only. The others are rule buffs. */

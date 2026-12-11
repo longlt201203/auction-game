@@ -9,7 +9,7 @@ import { animate, stagger } from "animejs";
 import { prefersReducedMotion, settle } from "@/lib/motion";
 import { RarityAura } from "./rarity-aura";
 import { SplitOverlay, type BoxSplitView } from "./split-overlay";
-import { playBuffEffect, playItemReveal, RevealCharge } from "./reveal-effects";
+import { playBuffEffect, playItemReveal, RevealCharge, type BonusTone } from "./reveal-effects";
 import type { BoxRevealState } from "./use-box-reveal";
 import type { PlacedItem } from "@/shared/boxes";
 import {
@@ -57,8 +57,11 @@ export function MysteryBoxGrid({
    * rarity's effect, and the next rare one's place pulses. Omit to show every item.
    */
   reveal?: BoxRevealState;
-  /** Plays a buff's effect (playBuffEffect) on each target item, all at once, each time `key` changes. */
-  buffEffect?: { key: number; targets: { index: number; label: string }[] } | null;
+  /**
+   * Plays a buff's effect (playBuffEffect) on each target item, all at once, each time `key` changes. `tone`
+   * "collection" plays it in the collection bonus colors (section 7.12) instead.
+   */
+  buffEffect?: { key: number; targets: { index: number; label: string }[]; tone?: BonusTone } | null;
   /** Glow, particles and light sweeps on items by rarity (RARITY_EFFECTS). */
   effects?: boolean;
   /** A box sold in halves: the cut, and a label per half. */
@@ -110,7 +113,7 @@ export function MysteryBoxGrid({
     for (const { index, label } of buffEffect.targets) {
       const tile = grid.querySelector<HTMLElement>(`[data-grid-item][data-index="${index}"]`);
       if (!tile) continue;
-      const stop = playBuffEffect({ layer, tile, label: labelled.has(index) ? label : null });
+      const stop = playBuffEffect({ layer, tile, label: labelled.has(index) ? label : null, tone: buffEffect.tone });
       stopEffects.current.add(stop);
       window.setTimeout(() => stopEffects.current.delete(stop), 2500);
     }

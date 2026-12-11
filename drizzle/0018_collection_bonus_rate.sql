@@ -1,0 +1,1 @@
+ALTER TABLE `item_collections` ADD `bonus_per_item_bp` integer DEFAULT 100 NOT NULL;

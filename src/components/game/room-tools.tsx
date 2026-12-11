@@ -1,14 +1,16 @@
 "use client";
 
-// The room's side rail: buttons that open reference material (how to play, the item catalog, values by rarity)
+// The room's side rail: buttons that open reference material (how to play, the item catalog, collections, values
+// by rarity)
 // in a dialog, so the play area keeps the box grid and the auction in view.
 import type { ReactNode } from "react";
-import { BookOpenIcon, GemIcon, LibraryBigIcon } from "lucide-react";
+import { BookOpenIcon, GemIcon, LibraryBigIcon, LibraryIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { GameView } from "@/shared/game";
 import { CatalogCard } from "./catalog-card";
+import { CollectionsCard } from "./collections-card";
 import { RarityReferenceCard } from "./rarity-reference";
 import { RulesCard } from "./rules-card";
 
@@ -23,6 +25,11 @@ export function RoomTools({ view, className }: { view: GameView; className?: str
       {model && (
         <ToolButton icon={<LibraryBigIcon />} label={t.room.tools.catalog} title={t.catalog.title}>
           <CatalogCard catalog={model.catalog} />
+        </ToolButton>
+      )}
+      {model && model.collections.length > 0 && (
+        <ToolButton icon={<LibraryIcon />} label={t.room.tools.collections} title={t.collections.title}>
+          <CollectionsCard collections={model.collections} catalog={model.catalog} />
         </ToolButton>
       )}
       {model && (

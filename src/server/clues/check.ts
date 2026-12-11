@@ -81,6 +81,13 @@ const catalog: ItemDefinition[] = [
   standIn(byName("Jewelry"), 4, ["C"], 9_000),
   standIn(byName("Electronics"), 4, ["A", "S"]),
 ];
+// Stand-in collections (section 7.12) mixing categories, for the collection clues and filters.
+const collections: ClueContext["collections"] = [
+  { id: "c1", name: "Treasures", minItems: 2, itemIds: ["Jewelry-1", "Jewelry-2", "Electronics-3", "Food-4"] },
+  { id: "c2", name: "Kitchen", minItems: 1, itemIds: ["Food-1", "Food-2", "Household Goods-1", "Household Goods-2"] },
+  { id: "c3", name: "Gadgets", minItems: 3, itemIds: ["Electronics-1", "Electronics-2", "Electronics-4", "Household Goods-3"] },
+];
+
 // What players get: the rarity ranges widened for the fixed prices (modelValueRanges).
 const estimateRanges = widenValueRanges(
   DEFAULT_RARITY_VALUE_RANGES,
@@ -115,7 +122,7 @@ for (let seed = 1; seed <= BOXES; seed++) {
     size: DEFAULT_BOX_SIZE,
     seed,
   });
-  const ctx: ClueContext = { box, categories };
+  const ctx: ClueContext = { box, categories, collections };
   totalBoxValue += box.totalValue;
   for (const def of definitions) {
     try {

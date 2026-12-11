@@ -6,7 +6,7 @@ import type { Messages } from "@/i18n/messages/en";
 import { clueValueIn } from "@/shared/clues";
 import { formatNumber, type Locale } from "@/shared/i18n";
 
-export const FACT_GROUPS = ["Value", "Cash", "Items", "Rarity", "Categories", "Layout"] as const;
+export const FACT_GROUPS = ["Value", "Cash", "Items", "Rarity", "Categories", "Collections", "Layout"] as const;
 export type FactGroup = (typeof FACT_GROUPS)[number];
 
 export interface BoxFact {
@@ -87,6 +87,16 @@ function rawFact(c: KnownClue, locale: Locale, m: Messages["facts"]): RawFact {
     case "top_category":
     case "compare_categories":
       return sentence("Categories");
+    case "collection_count":
+      return {
+        key: `collection:${str("collection")}`,
+        group: "Collections",
+        label: m.collectionItems(str("collection"), num(v("minItems"))),
+        value: num(v("count")),
+      };
+    case "top_collection":
+    case "active_collections":
+      return sentence("Collections");
     case "filled_cells":
       return { key: "filled", group: "Layout", label: m.spaceUsed, value: m.cells(num(v("cells")), str("percent")) };
     case "quadrant_value":

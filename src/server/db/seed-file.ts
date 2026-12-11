@@ -2,10 +2,11 @@
 // data. `bun run db:export-seed` writes it from the database (export-seed.ts); `bun run db:seed` loads it
 // (seed.ts).
 //
-// seed/seed.json  categories, items, rarity rates and value ranges, box size
+// seed/seed.json  categories, items, collections, rarity rates and value ranges, box size
 // seed/uploads/   the uploaded images they use (external image URLs are kept as URLs)
 import { z } from "zod";
 import { categoryInputSchema, imageUrlSchema } from "../../shared/categories";
+import { collectionInputSchema } from "../../shared/collections";
 import { itemInputSchema } from "../../shared/items";
 import { boxSizeSchema } from "../../shared/box-size";
 import { rarityRatesSchema } from "../../shared/rarity-rates";
@@ -31,6 +32,10 @@ export const seedFileSchema = z.object({
       fixedPrice: itemInputSchema.shape.fixedPrice,
     }),
   ),
+  /** Missing (seeds from before collections existed): none. Items are listed by name. */
+  collections: z
+    .array(collectionInputSchema.extend({ items: z.array(z.string().min(1)).default([]) }))
+    .default([]),
   /** null: none saved, box generation uses the defaults. */
   rarityRates: rarityRatesSchema.nullable(),
   rarityValueRanges: rarityValueRangesSchema.nullable(),

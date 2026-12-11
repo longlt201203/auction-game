@@ -109,6 +109,10 @@ export const CLUE_KIND_PARAMS = {
       category: z.string().min(1).optional(),
       /** Only items of one drawable category picked at random. */
       randomCategory: z.boolean().optional(),
+      /** Only items of this collection (by name; section 7.12). */
+      collection: z.string().min(1).optional(),
+      /** Only items of one of the game's collections picked at random. */
+      randomCollection: z.boolean().optional(),
     })
     .strict(),
   /**
@@ -128,6 +132,22 @@ export const CLUE_KIND_PARAMS = {
    * Placeholders: {line} (e.g. "row 5"), {filled} {empty} (cell counts). Variants: empty, full, some.
    */
   line_scan: z.object({ line: z.enum(["row", "column"]) }).strict(),
+  /**
+   * {collection} {count} {minItems}: how many different items of one collection (section 7.12) the box holds.
+   * Omit collection to pick one of the game's collections at random. Variants: none, one, many.
+   * Not offered in a game without collections.
+   */
+  collection_count: z.object({ collection: z.string().min(1).optional() }).strict(),
+  /**
+   * {collection} {count}: the collection with the most different items in the box. Variants: single, tie
+   * ({collection} lists the tied ones), none (no item of any collection).
+   */
+  top_collection: z.object({}).strict(),
+  /**
+   * {count} {collections}: the collections that would pay a bonus on the whole box (at least their minimum of
+   * different items), each with its count. Variants: none, one, many.
+   */
+  active_collections: z.object({}).strict(),
 } as const;
 
 export type ClueKind = keyof typeof CLUE_KIND_PARAMS;
@@ -182,7 +202,8 @@ export const clueFileSchema = z
       const filtered =
         (c.kind === "reveal_item" && "minRarity" in c.params && c.params.minRarity) ||
         (c.kind === "reveal_items" &&
-          ("rarity" in c.params || "minRarity" in c.params || "category" in c.params || "randomCategory" in c.params));
+          ["rarity", "minRarity", "category", "randomCategory", "collection", "randomCollection"].some((k) => k in c.params)) ||
+        c.kind === "collection_count";
       if (filtered && (typeof c.text.en === "string" || !c.text.en.none)) {
         ctx.addIssue({
           code: "custom",

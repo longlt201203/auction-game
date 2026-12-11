@@ -3346,6 +3346,105 @@
         }
       },
       "price": 250
+    },
+    {
+      "id": "count-random-collection",
+      "kind": "collection_count",
+      "params": {},
+      "title": {
+        "en": "How many different items of a collection are there?",
+        "vi": "Một bộ sưu tập có bao nhiêu vật phẩm khác nhau trong hộp?"
+      },
+      "text": {
+        "en": {
+          "none": "There are no items of the {collection} collection (it needs {minItems} different ones to pay).",
+          "one": "There is exactly one item of the {collection} collection (it needs {minItems} different ones to pay).",
+          "many": "There are {count} different items of the {collection} collection (it needs {minItems} to pay)."
+        },
+        "vi": {
+          "none": "Không có vật phẩm nào của bộ sưu tập {collection} (cần {minItems} vật phẩm khác nhau để được thưởng).",
+          "one": "Có đúng một vật phẩm của bộ sưu tập {collection} (cần {minItems} vật phẩm khác nhau để được thưởng).",
+          "many": "Có {count} vật phẩm khác nhau của bộ sưu tập {collection} (cần {minItems} để được thưởng)."
+        }
+      },
+      "price": 150,
+      "weight": 2
+    },
+    {
+      "id": "top-collection",
+      "kind": "top_collection",
+      "params": {},
+      "title": {
+        "en": "Which collection has the most different items?",
+        "vi": "Bộ sưu tập nào có nhiều vật phẩm khác nhau nhất?"
+      },
+      "text": {
+        "en": {
+          "single": "The {collection} collection has the most different items ({count}).",
+          "tie": "These collections tie for the most different items, with {count} each: {collection}.",
+          "none": "The box holds no item of any collection."
+        },
+        "vi": {
+          "single": "Bộ sưu tập {collection} có nhiều vật phẩm khác nhau nhất ({count}).",
+          "tie": "Các bộ sưu tập sau cùng có nhiều vật phẩm khác nhau nhất, mỗi bộ {count} vật phẩm: {collection}.",
+          "none": "Trong hộp không có vật phẩm nào thuộc bộ sưu tập."
+        }
+      },
+      "price": 200
+    },
+    {
+      "id": "active-collections",
+      "kind": "active_collections",
+      "params": {},
+      "title": {
+        "en": "Which collections would pay a bonus on the whole box?",
+        "vi": "Những bộ sưu tập nào sẽ được thưởng nếu thắng cả hộp?"
+      },
+      "text": {
+        "en": {
+          "none": "No collection reaches its minimum in the whole box.",
+          "one": "One collection reaches its minimum in the whole box: {collections}.",
+          "many": "{count} collections reach their minimum in the whole box: {collections}."
+        },
+        "vi": {
+          "none": "Không bộ sưu tập nào đạt số vật phẩm tối thiểu trong cả hộp.",
+          "one": "Một bộ sưu tập đạt số vật phẩm tối thiểu trong cả hộp: {collections}.",
+          "many": "{count} bộ sưu tập đạt số vật phẩm tối thiểu trong cả hộp: {collections}."
+        }
+      },
+      "price": 400
+    },
+    {
+      "id": "map-collection-items",
+      "kind": "reveal_items",
+      "params": {
+        "order": "most_valuable",
+        "count": 4,
+        "randomCollection": true,
+        "reveal": [
+          "name",
+          "rarity",
+          "size",
+          "position"
+        ]
+      },
+      "title": {
+        "en": "Map the best items of a random collection",
+        "vi": "Định vị các vật phẩm giá trị nhất của một bộ sưu tập ngẫu nhiên"
+      },
+      "text": {
+        "en": {
+          "none": "There are no {filter} items in the box.",
+          "one": "The only {filter} item: {items}.",
+          "many": "The {count} most valuable {filter} items: {items}."
+        },
+        "vi": {
+          "none": "Trong hộp không có vật phẩm {filter} nào.",
+          "one": "Vật phẩm {filter} duy nhất: {items}.",
+          "many": "{count} vật phẩm {filter} giá trị nhất: {items}."
+        }
+      },
+      "price": 1000
     }
   ]
 }

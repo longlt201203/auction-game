@@ -95,7 +95,8 @@ export function useTickSounds(view: GameView | null, secondsLeft: number | null)
 export function useRevealSounds(
   items: PlacedItem[],
   reveal: Pick<BoxReveal, "order" | "count" | "animated" | "charging" | "chargeMs">,
-  buffKey: number | null,
+  /** The buff or collection bonus step being played on the grid (MysteryBoxGrid's buffEffect). */
+  bonusEffect: { key: number; tone?: "buff" | "collection" } | null,
 ) {
   const shown = useRef(reveal.count);
   useEffect(() => {
@@ -117,7 +118,11 @@ export function useRevealSounds(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal.charging]);
 
+  const bonusKey = bonusEffect?.key ?? null;
+  const bonusTone = bonusEffect?.tone ?? "buff";
   useEffect(() => {
-    if (buffKey !== null) playSound("buffApply");
-  }, [buffKey]);
+    if (bonusKey !== null) playSound(bonusTone === "collection" ? "coin" : "buffApply");
+    // Once per step: the tone comes with the key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bonusKey]);
 }

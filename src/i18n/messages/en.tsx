@@ -133,7 +133,7 @@ export const en = {
     reconnecting: "Reconnecting",
     leave: "Leave",
     /** Short labels of the side rail buttons. */
-    tools: { rules: "Rules", catalog: "Catalog", values: "Values" },
+    tools: { rules: "Rules", catalog: "Catalog", collections: "Collections", values: "Values" },
   },
   stages: {
     lobby: "Lobby",
@@ -277,6 +277,7 @@ export const en = {
       boxValue: "Box value",
       lossShares: "Loss shares",
       buffBonus: "Buff payouts",
+      collectionBonus: "Collection bonus",
       finalCallPenalty: "Final call penalty",
       investmentFund: "Investment fund",
     },
@@ -354,6 +355,18 @@ export const en = {
         {p.name}&apos;s buffs added {p.amount}.
       </>
     ),
+    collectionBonus: (p: { name: string; amount: ReactNode }): ReactNode => (
+      <>
+        Collection bonus for {p.name}: {p.amount}.
+      </>
+    ),
+    collectionApplying: (p: { name: string; percent: string }) => `Collection: ${p.name} +${p.percent}`,
+    collectionsTitle: "Collection bonus",
+    collectionsNone: "No item in this box belongs to a collection.",
+    collectionHit: (p: { unique: number; percent: string }) =>
+      `${p.unique} different item${p.unique === 1 ? "" : "s"} · +${p.percent}`,
+    collectionPartUnsold: "Not sold: no bonus",
+    collectionShort: (p: { unique: number; min: number }) => `${p.unique} of the ${p.min} different items needed: no bonus`,
     finalCallPenalty: (p: FinalCallParams & { amount: ReactNode }): ReactNode => (
       <>
         {p.name} called the final auction (round {p.round}, {p.percent}): {p.amount}.
@@ -406,6 +419,7 @@ export const en = {
       Rarity: "Rarity",
       Categories: "Categories",
       Layout: "Layout",
+      Collections: "Collections",
     },
     items: "Items",
     largeItems: (minArea: number) => `Items of ${minArea}+ cells`,
@@ -431,6 +445,7 @@ export const en = {
     spaceUsed: "Space used",
     cells: (n: string, percent: string) => `${n} cells (${percent})`,
     richestQuarter: "Most valuable quarter",
+    collectionItems: (c: string, min: string) => `${c}: different items (needs ${min})`,
   },
   itemTooltip: {
     category: "Category",
@@ -480,6 +495,7 @@ export const en = {
         points: [
           `${p.boxSize ? `A ${p.boxSize.width}×${p.boxSize.height}` : "A"} grid of hidden items (1×1 to 4×4), each with a category, a rarity (C < B < A < S < Z) and a value.`,
           "Item value = rarity value × category bonus. The box may also hold cash (1–40% of the item value).",
+          "Items can belong to collections, each with its own bonus per item and minimum number of items (see Collections). When the box (or a half) is opened, a collection with at least its minimum of different items in it pays a bonus: that many items × its bonus per item (at 1% per item, 3 different items = 3%). The winner gets that share of the collection's items' value on top. An item in several collections counts only its highest bonus.",
         ],
       },
       {
@@ -533,6 +549,19 @@ export const en = {
     multiplierHint: (x: string) => `Items in this category are worth ×${x} their rarity value`,
     raritiesHint: (list: string) => `Only comes in these rarities: ${list}`,
     fixedPriceHint: "Fixed price: always worth exactly this, whatever its rarity (no category multiplier)",
+  },
+  collections: {
+    title: "Collections",
+    intro:
+      "A collection pays when the box (or the half you win) holds at least its minimum of different items of it: each different item adds the collection's bonus per item to its bonus, paid on its items' value when the box opens. An item in several collections gets only the highest bonus.",
+    perItem: (percent: string) => `+${percent} per item`,
+    minItems: (min: number) => `from ${min} different items`,
+    empty: "There are no collections in this game.",
+    itemCount: (n: number) => (n === 1 ? "1 item" : `${n} items`),
+    maxBonus: (percent: string) => `up to +${percent}`,
+    searchPlaceholder: "Search collections or items",
+    noMatches: (q: string) => `Nothing matches "${q}".`,
+    alsoIn: (names: string) => `Also in: ${names}`,
   },
   estimate: {
     title: "Your estimate of the box value",

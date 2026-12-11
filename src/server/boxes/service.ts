@@ -1,4 +1,5 @@
 // Box generation wired to the DB: reads the catalog and rarity rates, optionally persists for a game.
+import { collectionsForGame } from "@/server/collections";
 import { getDb } from "@/server/db";
 import { boxItems, mysteryBoxes } from "@/server/db/schema";
 import { HttpError } from "@/server/errors";
@@ -10,6 +11,8 @@ import { getClueDefinitions } from "@/server/clues/definitions";
 import { drawGameClues } from "@/server/clues/draw";
 import { buildClue, type ClueContext } from "@/server/clues/evaluate";
 import type { BoxPreview, GeneratedBox } from "@/shared/boxes";
+import { collectionBonus } from "@/shared/collection-bonus";
+import type { CatalogCollection } from "@/shared/collections";
 import type { ItemDefinition } from "@/shared/items";
 import type { BoxValueModel, CatalogCategory } from "@/shared/game";
 import { simulateEstimatePrior } from "./prior";
@@ -31,10 +34,10 @@ function generate(
   }
 }
 
-/** Clue context for a box: the categories box generation could draw from. */
-export function clueContext(box: GeneratedBox, catalog: ItemDefinition[]): ClueContext {
+/** Clue context for a box: the categories box generation could draw from, and the game's collections. */
+export function clueContext(box: GeneratedBox, catalog: ItemDefinition[], collections: CatalogCollection[]): ClueContext {
   const categories = new Map(catalog.map((i) => [i.category.id, i.category]));
-  return { box, categories: [...categories.values()] };
+  return { box, categories: [...categories.values()], collections };
 }
 
 /** The catalog as players see it: categories that have items, highest multiplier first, then by name. */
@@ -65,7 +68,8 @@ export function previewBox(seed?: number): BoxPreview {
   const catalog = listPlayableItems();
   const box = generate(catalog, seed);
   const definitions = getClueDefinitions();
-  const ctx = clueContext(box, catalog);
+  const collections = collectionsForGame(new Set(catalog.map((i) => i.id)));
+  const ctx = clueContext(box, catalog, collections);
   // Clue randomness derives from the box seed, so the same seed previews the same clues.
   const clueSeed = (box.seed ^ 0x9e3779b9) >>> 0;
   const all = definitions.map((def) => {
@@ -74,7 +78,17 @@ export function previewBox(seed?: number): BoxPreview {
     // The admin preview is English.
     return { id, kind, title: title.en, price, text: clue?.text.en ?? null };
   });
-  return { ...box, clues: { draw: drawGameClues(definitions, ctx, createRng(clueSeed), PREVIEW_PLAYERS), all } };
+  const bonus = collectionBonus(box.items, collections, "whole", box);
+  const names = new Map(collections.map((c) => [c.id, c.name]));
+  return {
+    ...box,
+    clues: { draw: drawGameClues(definitions, ctx, createRng(clueSeed), PREVIEW_PLAYERS), all },
+    collections,
+    collectionBonus: {
+      total: bonus.total,
+      collections: bonus.collections.map(({ collectionId, ...hit }) => ({ name: names.get(collectionId)!, ...hit })),
+    },
+  };
 }
 
 /**
@@ -122,9 +136,16 @@ export function createBoxForGame(
         .run();
     }
     });
+  const collections = collectionsForGame(new Set(catalog.map((i) => i.id)));
   return {
     box,
-    clueContext: clueContext(box, catalog),
-    valueModel: { boxSize: size, valueRanges, catalog: catalogForPlayers(catalog), prior },
+    clueContext: clueContext(box, catalog, collections),
+    valueModel: {
+      boxSize: size,
+      valueRanges,
+      catalog: catalogForPlayers(catalog),
+      collections,
+      prior,
+    },
   };
 }
