@@ -237,6 +237,16 @@ export function ItemCatalog() {
           </Select>
         </div>
 
+        {items && (
+          <p className="-mt-1 text-sm text-muted-foreground tabular-nums" aria-live="polite">
+            {visible.length === items.length
+              ? `${items.length} item${items.length === 1 ? "" : "s"}`
+              : `Showing ${visible.length} of ${items.length} items`}
+            {" · "}
+            {visible.filter((i) => i.enabled && i.categoryEnabled).length} in play
+          </p>
+        )}
+
         <Table>
           <TableHeader>
             <TableRow>

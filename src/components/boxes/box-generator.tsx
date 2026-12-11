@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { DicesIcon, RefreshCwIcon } from "lucide-react";
+import { DicesIcon, PlayIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
 import { toast } from "sonner";
 import { MysteryBoxGrid } from "@/components/boxes/mystery-box-grid";
+import { useBoxReveal } from "@/components/boxes/use-box-reveal";
+import { useRevealSounds } from "@/components/game/use-game-sounds";
 import { CluePreview } from "@/components/clues/clue-preview";
 import { ItemImage } from "@/components/items/item-image";
 import { RarityBadge } from "@/components/items/item-visuals";
@@ -27,6 +29,8 @@ export function BoxGenerator() {
   const [pending, setPending] = useState(true);
   const [seedInput, setSeedInput] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
+  // Non-zero while the end-of-game opening is playing; a new value replays it from the start.
+  const [revealRun, setRevealRun] = useState(0);
 
   /** Requests a box and applies the result; returns a cancel function so a stale response is ignored. */
   const fetchBox = useCallback((seed?: number) => {
@@ -37,6 +41,7 @@ export function BoxGenerator() {
         setBox(result);
         setSeedInput(String(result.seed));
         setSelected(null);
+        setRevealRun(0);
         setError(null);
         setPending(false);
       },
@@ -121,15 +126,36 @@ export function BoxGenerator() {
       {box && stats && (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <Card>
-            <CardContent>
-              <MysteryBoxGrid
-                width={box.width}
-                height={box.height}
-                items={box.items}
-                selectedIndex={selected}
-                onSelect={setSelected}
-                className={cn("mx-auto max-w-[42rem] transition-opacity", pending && "opacity-60")}
-              />
+            <CardContent className="flex flex-col gap-3">
+              {revealRun > 0 ? (
+                <RevealPreview
+                  key={revealRun}
+                  box={box}
+                  onReplay={() => setRevealRun((r) => r + 1)}
+                  onStop={() => setRevealRun(0)}
+                />
+              ) : (
+                <>
+                  <div className="mx-auto flex w-full max-w-[42rem] justify-end">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRevealRun(1)}
+                      disabled={pending || box.items.length === 0}
+                    >
+                      <PlayIcon /> Play reveal
+                    </Button>
+                  </div>
+                  <MysteryBoxGrid
+                    width={box.width}
+                    height={box.height}
+                    items={box.items}
+                    selectedIndex={selected}
+                    onSelect={setSelected}
+                    className={cn("mx-auto max-w-[42rem] transition-opacity", pending && "opacity-60")}
+                  />
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -259,5 +285,45 @@ export function BoxGenerator() {
 
       {box && <CluePreview preview={box.clues} className={cn("transition-opacity", pending && "opacity-60")} />}
     </div>
+  );
+}
+
+/**
+ * Plays the end-of-game box opening (useBoxReveal, with its sounds) on the previewed box, as players see it.
+ * Mounted with a new key for each run, so it always starts from an empty box. No buffs are applied.
+ */
+function RevealPreview({ box, onReplay, onStop }: { box: BoxPreview; onReplay: () => void; onStop: () => void }) {
+  const reveal = useBoxReveal(box.items, { startDelayMs: 400 });
+  useRevealSounds(box.items, reveal, null);
+  return (
+    <>
+      <div className="mx-auto flex w-full max-w-[42rem] flex-wrap items-center justify-between gap-2 text-sm">
+        <span className="text-muted-foreground tabular-nums">
+          {reveal.done ? `All ${box.items.length} items revealed` : `Revealing ${reveal.count}/${box.items.length}`}
+          {" · "}
+          <span className="font-medium text-foreground">{numberFormat.format(reveal.revealedValue)}</span>
+        </span>
+        <span className="flex gap-2">
+          {!reveal.done && (
+            <Button size="sm" variant="outline" onClick={reveal.skip}>
+              Skip
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={onReplay}>
+            <RefreshCwIcon /> Replay
+          </Button>
+          <Button size="sm" variant="outline" onClick={onStop}>
+            <SquareIcon /> Stop
+          </Button>
+        </span>
+      </div>
+      <MysteryBoxGrid
+        width={box.width}
+        height={box.height}
+        items={box.items}
+        reveal={reveal}
+        className="mx-auto max-w-[42rem]"
+      />
+    </>
   );
 }
