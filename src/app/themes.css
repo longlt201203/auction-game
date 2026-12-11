@@ -182,6 +182,23 @@
   /* Snow lying along a top edge, and icicles hanging from a bottom edge. */
   --texture-snowcap: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='10' viewBox='0 0 90 10' preserveAspectRatio='none'><path d='M0 0H90V4C82 9 74 5 66 7S50 10 42 6S26 9 18 6S6 8 0 5Z' fill='white' fill-opacity='0.88'/></svg>");
   --texture-icicles: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='16' viewBox='0 0 64 16'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='white' stop-opacity='0.95'/><stop offset='1' stop-color='%23bfe3ff' stop-opacity='0.3'/></linearGradient></defs><path fill='url(%23g)' d='M0 0H64V2H0Z M2 2L5 10L8 2Z M12 2L14.5 7L17 2Z M21 2L25 15.5L29 2Z M34 2L36.5 8L39 2Z M44 2L47.5 12L51 2Z M56 2L58 5.5L60 2Z'/></svg>");
+  /* Card textures, one set per theme (Winter's are the frost and snowcap above). */
+  /* Midnight: an art-deco gold band along the top edge, and a faint gold sunburst rising from under it. */
+  --texture-deco: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='9' viewBox='0 0 48 9'><path d='M0 1.5H48' stroke='%23f0c75e' stroke-opacity='0.5'/><path d='M0 4.25H48' stroke='%23f0c75e' stroke-opacity='0.18' stroke-width='0.5'/><path d='M24 1.5L27 4.75L24 8L21 4.75Z' fill='%23f0c75e' fill-opacity='0.55'/><circle cx='0' cy='4.5' r='1' fill='%23f0c75e' fill-opacity='0.35'/><circle cx='48' cy='4.5' r='1' fill='%23f0c75e' fill-opacity='0.35'/></svg>");
+  --texture-sunburst: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='130' viewBox='0 0 240 130'><defs><radialGradient id='g' gradientUnits='userSpaceOnUse' cx='120' cy='0' r='130'><stop offset='0' stop-color='%23f0c75e' stop-opacity='0.13'/><stop offset='1' stop-color='%23f0c75e' stop-opacity='0'/></radialGradient></defs><path fill='url(%23g)' d='M120 0L249.9 6.2L249.1 15.3ZM120 0L247.1 27.5L244.8 36.3ZM120 0L240.8 48.0L237.2 56.4ZM120 0L231.3 67.3L226.3 74.9ZM120 0L218.7 84.6L212.5 91.3ZM120 0L203.4 99.7L196.2 105.3ZM120 0L185.8 112.1L177.8 116.4ZM120 0L166.5 121.4L157.9 124.4ZM120 0L145.9 127.4L136.9 128.9ZM120 0L124.5 129.9L115.5 129.9ZM120 0L103.1 128.9L94.1 127.4ZM120 0L82.1 124.4L73.5 121.4ZM120 0L62.2 116.4L54.2 112.1ZM120 0L43.8 105.3L36.6 99.7ZM120 0L27.5 91.3L21.3 84.6ZM120 0L13.7 74.9L8.7 67.3ZM120 0L2.8 56.4L-0.8 48.0ZM120 0L-4.8 36.3L-7.1 27.5ZM120 0L-9.1 15.3L-9.9 6.2Z'/></svg>");
+  /* Casino: the diamond lattice on the back of a playing card. */
+  --texture-cardback: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'><path d='M9 0L18 9L9 18L0 9Z' fill='none' stroke='%23f0c75e' stroke-opacity='0.08'/><path d='M9 6L12 9L9 12L6 9Z' fill='%23f0c75e' fill-opacity='0.05'/></svg>");
+  /* Velvet: buttoned (tufted) upholstery, seams with a rose-gold button at each crossing. */
+  --texture-tufted: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><defs><radialGradient id='p'><stop offset='0' stop-color='white' stop-opacity='0.045'/><stop offset='1' stop-color='white' stop-opacity='0'/></radialGradient></defs><circle cx='18' cy='0' r='13' fill='url(%23p)'/><circle cx='0' cy='18' r='13' fill='url(%23p)'/><circle cx='36' cy='18' r='13' fill='url(%23p)'/><circle cx='18' cy='36' r='13' fill='url(%23p)'/><path d='M0 0L36 36M36 0L0 36' stroke='black' stroke-opacity='0.3'/><path d='M0 1L35 36M36 1L1 36' stroke='%23f2bfa6' stroke-opacity='0.05'/><g fill='%23f2bfa6' fill-opacity='0.3'><circle cx='18' cy='18' r='1.5'/><circle cx='0' cy='0' r='1.5'/><circle cx='36' cy='0' r='1.5'/><circle cx='0' cy='36' r='1.5'/><circle cx='36' cy='36' r='1.5'/></g></svg>");
+  /* Abyss: the rippling surface along the top edge, caustic light below it, and a few rising bubbles. */
+  --texture-surface: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6'><path d='M0 3Q10 0.5 20 3T40 3' fill='none' stroke='%2388eeff' stroke-opacity='0.45'/></svg>");
+  --texture-caustics: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='160' viewBox='0 0 400 160' preserveAspectRatio='none'><defs><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='0.022 0.035' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 0.55  0 0 0 0 0.93  0 0 0 0 1  -7 0 0 0 0.85'/></filter><linearGradient id='f' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='white'/><stop offset='1' stop-color='white' stop-opacity='0'/></linearGradient><mask id='m'><rect width='400' height='160' fill='url(%23f)'/></mask></defs><g opacity='0.16' mask='url(%23m)'><rect width='400' height='160' filter='url(%23n)'/></g></svg>");
+  --texture-bubbles: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='72' viewBox='0 0 48 72'><g fill='none' stroke='%2388eeff' stroke-opacity='0.28'><circle cx='32' cy='62' r='5.5'/><circle cx='18' cy='44' r='3.5'/><circle cx='34' cy='28' r='2.5'/><circle cx='24' cy='12' r='1.7'/><circle cx='38' cy='5' r='1.1'/></g><g fill='white' fill-opacity='0.3'><circle cx='30' cy='60' r='1.2'/><circle cx='17' cy='43' r='0.8'/></g></svg>");
+  /* Ember: glowing cracks in the coal, hottest at the bottom edge. */
+  --texture-cracks: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='120' viewBox='0 0 400 120' preserveAspectRatio='none'><defs><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='0.03 0.045' numOctaves='2' seed='9'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 0.58  0 0 0 0 0.22  -9 0 0 0 0.95'/></filter><linearGradient id='f' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='white' stop-opacity='0'/><stop offset='1' stop-color='white'/></linearGradient><mask id='m'><rect width='400' height='120' fill='url(%23f)'/></mask></defs><g opacity='0.4' mask='url(%23m)'><rect width='400' height='120' filter='url(%23n)'/></g></svg>");
+  /* Moonlight: a sky of small stars with the odd sparkle, and a wisp of cloud along the top. */
+  --texture-stars: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'><g fill='%23dde3ff'><circle cx='12' cy='18' r='0.8' fill-opacity='0.5'/><circle cx='58' cy='9' r='0.5' fill-opacity='0.4'/><circle cx='131' cy='14' r='0.5' fill-opacity='0.35'/><circle cx='30' cy='62' r='0.6' fill-opacity='0.45'/><circle cx='76' cy='54' r='0.5' fill-opacity='0.3'/><circle cx='118' cy='78' r='0.7' fill-opacity='0.45'/><circle cx='8' cy='104' r='0.5' fill-opacity='0.35'/><circle cx='88' cy='112' r='0.55' fill-opacity='0.4'/><circle cx='128' cy='124' r='0.6' fill-opacity='0.4'/><circle cx='66' cy='134' r='0.45' fill-opacity='0.3'/><circle cx='22' cy='132' r='0.5' fill-opacity='0.3'/><path d='M97 26L97.7 29.3L101 30L97.7 30.7L97 34L96.3 30.7L93 30L96.3 29.3Z' fill-opacity='0.55'/><path d='M48 93L48.5 95.5L51 96L48.5 96.5L48 99L47.5 96.5L45 96L47.5 95.5Z' fill-opacity='0.4'/></g></svg>");
+  --texture-mist: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='70' viewBox='0 0 400 70' preserveAspectRatio='none'><defs><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.008 0.04' numOctaves='3' seed='2'/><feColorMatrix values='0 0 0 0 0.88  0 0 0 0 0.9  0 0 0 0 1  2.4 0 0 0 -1'/></filter><linearGradient id='f' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='white'/><stop offset='1' stop-color='white' stop-opacity='0'/></linearGradient><mask id='m'><rect width='400' height='70' fill='url(%23f)'/></mask></defs><g opacity='0.14' mask='url(%23m)'><rect width='400' height='70' filter='url(%23n)'/></g></svg>");
 }
 
 /* ======================================================================================================= */
@@ -349,8 +366,15 @@
 
 /* --- Midnight --------------------------------------------------------------------------------------- */
 
+/* An art-deco card: a gold band along the top with a sunburst fanning out beneath it. */
 :root:is([data-theme="midnight"], :not([data-theme])) :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
-  background-image: linear-gradient(180deg, oklch(1 0 0 / 3%), transparent 40%);
+  background-image:
+    var(--texture-deco),
+    var(--texture-sunburst),
+    linear-gradient(180deg, oklch(1 0 0 / 3%), transparent 40%);
+  background-repeat: repeat-x, no-repeat, no-repeat;
+  background-size: 48px 9px, 240px 130px, auto;
+  background-position: top center, top center, 0 0;
 }
 :root:is([data-theme="midnight"], :not([data-theme])) [data-box-grid] {
   box-shadow: 0 0 30px oklch(0.82 0.15 82 / 6%), inset 0 0 40px oklch(0.1 0.03 275 / 50%);
@@ -418,13 +442,17 @@
 
 /* --- Casino ------------------------------------------------------------------------------------------ */
 
-/* A gold hairline along the top of each card. */
+/* A gold hairline along the top of each card, over felt printed like the back of a playing card. */
 :root[data-theme="casino"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
   background-image:
     linear-gradient(90deg, transparent, oklch(0.82 0.15 82 / 55%), transparent),
-    linear-gradient(180deg, oklch(0.82 0.15 82 / 5%), transparent 35%);
-  background-repeat: no-repeat;
-  background-size: 100% 1px, auto;
+    linear-gradient(90deg, transparent, oklch(0.82 0.15 82 / 25%), transparent),
+    linear-gradient(180deg, oklch(0.82 0.15 82 / 5%), transparent 35%),
+    var(--texture-grain),
+    var(--texture-cardback);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat;
+  background-size: 100% 1px, 100% 1px, auto, 160px 160px, 18px 18px;
+  background-position: top, 0 4px, 0 0, 0 0, center;
 }
 /* Gold coin metal. */
 :root[data-theme="casino"] [data-slot="button"].bg-primary {
@@ -459,12 +487,14 @@
 
 /* --- Velvet ------------------------------------------------------------------------------------------ */
 
-/* The sheen of velvet: a soft diagonal highlight over a fine pile. */
+/* Buttoned velvet upholstery: a soft diagonal sheen over a fine pile, tufted with rose-gold buttons. */
 :root[data-theme="velvet"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
   background-image:
     linear-gradient(115deg, oklch(1 0 0 / 6%), transparent 35%, transparent 70%, oklch(0.8 0.11 45 / 5%)),
-    var(--texture-grain);
-  background-size: auto, 160px 160px;
+    var(--texture-grain),
+    var(--texture-tufted);
+  background-size: auto, 160px 160px, 36px 36px;
+  background-position: 0 0, 0 0, center;
 }
 :root[data-theme="velvet"] [data-slot="button"].bg-primary {
   background-image: linear-gradient(180deg, oklch(0.9 0.08 50), oklch(0.75 0.12 40) 60%, oklch(0.68 0.12 35));
@@ -482,11 +512,18 @@
 
 /* --- Abyss ------------------------------------------------------------------------------------------- */
 
-/* Glass, lit from above, with a faint glow at the bottom. */
+/* Under water: the surface rippling along the top, caustic light below it, a faint glow at the bottom and a few
+   bubbles rising in the corner. */
 :root[data-theme="abyss"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
   background-image:
+    var(--texture-surface),
+    var(--texture-bubbles),
+    var(--texture-caustics),
     linear-gradient(180deg, oklch(0.9 0.08 195 / 7%), transparent 30%),
     linear-gradient(0deg, oklch(0.75 0.12 190 / 6%), transparent 35%);
+  background-repeat: repeat-x, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-size: 40px 6px, 48px 72px, 100% 160px, auto, auto;
+  background-position: 0 1px, right 10px bottom 8px, top, 0 0, 0 0;
 }
 :root[data-theme="abyss"] [data-slot="button"].bg-primary {
   background-image: linear-gradient(180deg, oklch(1 0 0 / 30%), transparent 60%);
@@ -514,12 +551,15 @@
 
 /* --- Ember ------------------------------------------------------------------------------------------- */
 
-/* Coal lit from below. */
+/* Coal lit from below, cracked and glowing along the bottom edge. */
 :root[data-theme="ember"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
   background-image:
+    var(--texture-cracks),
     linear-gradient(0deg, oklch(0.65 0.2 40 / 10%), transparent 40%),
     var(--texture-grain);
-  background-size: auto, 160px 160px;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 120px, auto, 160px 160px;
+  background-position: bottom, 0 0, 0 0;
 }
 :root[data-theme="ember"] [data-slot="button"].bg-primary {
   background-image: linear-gradient(180deg, oklch(0.88 0.14 80), oklch(0.72 0.18 50) 60%, oklch(0.62 0.2 35));
@@ -550,11 +590,17 @@
 
 /* --- Moonlight --------------------------------------------------------------------------------------- */
 
-/* Moonlight from above, a faint magenta glow at the bottom corner. */
+/* A night sky: moonlight and a wisp of cloud along the top, scattered stars, a faint magenta glow at the bottom
+   corner. */
 :root[data-theme="moon"] :is([data-slot="card"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
   background-image:
+    var(--texture-mist),
     linear-gradient(180deg, oklch(0.9 0.06 255 / 7%), transparent 40%),
-    radial-gradient(120% 70% at 100% 100%, oklch(0.6 0.2 330 / 6%), transparent 60%);
+    radial-gradient(120% 70% at 100% 100%, oklch(0.6 0.2 330 / 6%), transparent 60%),
+    var(--texture-stars);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-size: 100% 70px, auto, auto, 140px 140px;
+  background-position: top, 0 0, 0 0, 0 0;
 }
 /* Pearl. */
 :root[data-theme="moon"] [data-slot="button"].bg-primary {
