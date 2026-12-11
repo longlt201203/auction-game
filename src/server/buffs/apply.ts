@@ -1,7 +1,8 @@
-// Buff kinds: what each kind does to the opened box. Pure and deterministic for a given RNG.
-// The params of every kind are documented on BUFF_KIND_PARAMS (src/shared/buffs.ts).
+// Item buff kinds: what each one does to the opened box. Pure and deterministic for a given RNG. Rule buffs
+// (the other kinds) are applied by GameRoom (room.ts). The params of every kind are documented on
+// BUFF_KIND_PARAMS (src/shared/buffs.ts).
 import type { GeneratedBox, PlacedItem } from "@/shared/boxes";
-import type { BuffContent, BuffEffect, BuffKind, BuffParams, BuffResult } from "@/shared/buffs";
+import type { BuffEffect, BuffParams, BuffResult, ItemBuffContent, ItemBuffKind } from "@/shared/buffs";
 import { applyCategoryMultiplier, ITEM_RARITIES, type ItemRarity } from "@/shared/game-constants";
 import type { RarityValueRanges } from "@/shared/rarity-value-ranges";
 
@@ -33,14 +34,14 @@ function upgradedValue(item: PlacedItem, next: ItemRarity, ranges: RarityValueRa
 }
 
 /** Indices of the items a buff changes; `items` reflects buffs applied before it. */
-type Apply<K extends BuffKind> = (
+type Apply<K extends ItemBuffKind> = (
   params: BuffParams<K>,
   items: PlacedItem[],
   ranges: RarityValueRanges,
   rng: Rng,
 ) => { index: number; rarity: ItemRarity; value: number }[];
 
-const KINDS: { [K in BuffKind]: Apply<K> } = {
+const KINDS: { [K in ItemBuffKind]: Apply<K> } = {
   upgrade_rarity: ({ count, maxRarity }, items, ranges, rng) => {
     const top = rank(ITEM_RARITIES[ITEM_RARITIES.length - 1]);
     const limit = maxRarity ? Math.min(rank(maxRarity), top - 1) : top - 1;
@@ -117,7 +118,7 @@ export interface ApplyBuffsOptions {
  */
 export function applyBuffs(
   box: GeneratedBox,
-  buffs: BuffContent[],
+  buffs: ItemBuffContent[],
   ranges: RarityValueRanges,
   rng: Rng,
   { items: start = box.items, eligible }: ApplyBuffsOptions = {},
@@ -126,9 +127,9 @@ export function applyBuffs(
   // The pool is fixed up front: a buff never moves an item, so the same items stay eligible.
   const pool = items.map((_, i) => i).filter((i) => !eligible || eligible(items[i], i));
   const results = buffs.map((buff): BuffResult => {
-    const apply = KINDS[buff.kind] as Apply<BuffKind>;
+    const apply = KINDS[buff.kind] as Apply<ItemBuffKind>;
     const sub = pool.map((i) => items[i]);
-    const effects: BuffEffect[] = apply(buff.params as BuffParams<BuffKind>, sub, ranges, rng).map(
+    const effects: BuffEffect[] = apply(buff.params as BuffParams<ItemBuffKind>, sub, ranges, rng).map(
       ({ index: subIndex, rarity, value }) => {
         const index = pool[subIndex];
         const before = { rarity: items[index].rarity, value: items[index].value };

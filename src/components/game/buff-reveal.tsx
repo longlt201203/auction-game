@@ -97,8 +97,8 @@ export function BuffsCard({ view, buffs }: { view: GameView; buffs: RevealedBuff
       <CardContent>
         <ul className="flex flex-col gap-2 text-sm">
           {buffs.map((b) => {
-            // Only buffs of players who won the box, or a half of it, have a result.
-            const applied = b.result !== null;
+            // Item buffs of players who won nothing have no result; rule buffs always have one.
+            const applied = b.result !== null && (b.result.bonus > 0 || !!b.result.used);
             return (
               <li
                 key={b.buffId}
@@ -110,11 +110,15 @@ export function BuffsCard({ view, buffs }: { view: GameView; buffs: RevealedBuff
                 <span className="font-medium">{nameOf(b.playerId)}</span>
                 <span className="min-w-0 flex-1">{text(b.title)}</span>
                 <span className="text-xs text-muted-foreground">
-                  {!applied
+                  {b.result === null
                     ? t.results.buffWasted
-                    : b.result!.bonus > 0
-                      ? t.results.buffAdded(<Money amount={b.result!.bonus} tone="gain" signed />)
-                      : t.results.buffNoTarget}
+                    : b.result.bonus > 0
+                      ? b.result.saved
+                        ? t.results.buffSaved(<Money amount={b.result.bonus} tone="gain" />)
+                        : t.results.buffAdded(<Money amount={b.result.bonus} tone="gain" signed />)
+                      : b.result.used
+                        ? t.results.buffUsed
+                        : t.results.buffNoTarget}
                 </span>
               </li>
             );

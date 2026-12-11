@@ -262,19 +262,36 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 
 ### 7.8. Buffs
 
-- In the personal purchase phase of every round (x.1), each player also gets their own buff offers (`BUFF_OFFER_COUNT`, 2), drawn from `src/config/buffs.json`. The panel has a Clues tab and a Buffs tab. A buff takes the place of a clue: the round's one purchase is a clue or a buff (`PERSONAL_PURCHASE_LIMIT`).
-- A buff only counts for its buyer, and only if the buyer wins the final box auction, or one of its halves (section 7.9). If the buyer wins nothing, the buff does nothing and its price is lost.
-- Buffs are secret until the reveal: other players don't see that a buff was bought, or which.
-- **When it applies:** at the reveal, once the box is open, the winner's buffs change it one at a time, in the order they were bought. A later buff sees the earlier ones' changes; for example, an upgraded item can then be the most valuable one. Random choices (which item, which category) are made at the reveal, seeded from the box.
+- In the personal purchase phase of every round (x.1), each player also gets their own buff offers (`BUFF_OFFER_COUNT`, 2), drawn from `src/config/buffs.json`. The panel has a Clues tab and a Buffs tab. A buff takes the place of a clue: the round's one purchase is a clue or a buff (`PERSONAL_PURCHASE_LIMIT`), unless a buff gives extra purchases.
+- Buffs are secret until the reveal: other players don't see that a buff was bought, or which. Nothing a buff changes during play shows in another player's view (a waived fee only changes the buyer's own bidding limit).
+- The results list every buff bought, by whom, and what each one did: the money it paid or saved, or that it was used.
+- Prices, percentages and the offer count are placeholders. `bun run buffs:check` validates the file and reports what the buffs it can simulate add on average.
+
+**Rule buffs** (decided with the project owner, replacing the item buffs below in the offered set, to make buying a buff pay off whether or not the buyer wins the box). Each one bends a rule for its buyer only, whatever happens at the final auction:
+
+| Kind | Effect | When |
+|---|---|---|
+| `waive_final_penalty` | If the buyer calls the final auction, they pay no penalty (section 7.6). | At the reveal |
+| `loss_share_boost` | Every loss share the buyer receives from another player's box (section 7.4) is raised by `percent` (100 = doubled). The bank pays the extra. | At the reveal |
+| `box_value_share` | The buyer gets `percent` of the whole box's value (items plus cash, without item buffs), paid by the bank. | At the reveal |
+| `free_purchases` | The buyer's next `count` personal purchases (clues or buffs) cost nothing. A free purchase buff never pays for itself. | When buying |
+| `extra_purchases` | The buyer may make `count` more personal purchases beyond a phase's limit, in the same phase or a later one. | When buying |
+| `waive_box_fee` | The buyer pays no bank fee (section 7.4) on box auctions they win, so they can also bid all their spendable money. More than one changes nothing. | During the box auction |
+| `loss_insurance` | On box parts the buyer wins at a loss (price above the part's value plus its item buff bonus), the bank pays back `percent` of the loss. The loss shared with the other players doesn't change. | At the reveal |
+| `clue_cashback` | The buyer gets back `percent` of what they spent on clues this game (personal purchases and clue auctions). | At the reveal |
+| `commission` | The buyer gets `percent` of what other players paid for the box parts they won (price only, not the fee). | At the reveal |
+
+Stacked buffs of the same kind add up, but insurance never pays back more than the loss, and cashback never more than the clue spending. Money a rule buff pays is a `buff_bonus` transaction. It isn't part of a box part's value, so it doesn't change the loss share or the final call penalty.
+
+**Item buffs** (`upgrade_rarity`, `boost_value`; still supported by the code, not in the current `buffs.json`). These change items of the opened box and only count for a buyer who wins the final box auction, or one of its halves (section 7.9); otherwise they do nothing and their price is lost.
+- **When it applies:** at the reveal, once the box is open, the winner's item buffs change it one at a time, in the order they were bought. A later buff sees the earlier ones' changes; for example, an upgraded item can then be the most valuable one. Random choices (which item, which category) are made at the reveal, seeded from the box.
 - **What the winner gets:** the extra value of the changed items, paid to the winner as a bonus (`buff_bonus` transaction) on top of the box's value. The box's own value doesn't change for anything else: the loss shared with the other players (section 7.4) and the final call penalty (section 7.6) use the value without buffs. Buffs only touch items; the cash stays as it was.
 - **Kinds:**
   - *Upgrade:* random items go up one rarity (Z items can't, so they're never picked). The value keeps its relative place in the new rarity's value range: the middle of B becomes the middle of A. It never goes down.
   - *Value boost:* items chosen by a rule (most valuable, largest, random within a value range, a whole rarity or a random category, every item) are worth a percentage more; +100% doubles.
 - If no item qualifies (for example, no item worth 2,000 to 10,000), the buff does nothing.
-- Buffs don't change the estimated box value (section 7.5): it stays an estimate of the box itself, from clues only.
-- The results list every buff bought, by whom, and what each of the winner's buffs added.
 - **With halves** (section 7.9): a winner's buffs pick only from the items in the half or halves they won. An item the cut goes through is in both halves, so it can get the buffs of both halves' winners. The buffs are applied first, winners in the order the halves were sold, and then the cut formula splits the buffed value. Each half's winner is paid what the buffs added to their half's value. A buff on a cut item can therefore also raise the other half's value, which pays that half's winner.
-- Prices and offer count are placeholders. `bun run buffs:check` reports how often each buff applies and what it adds on average.
+- Buffs don't change the estimated box value (section 7.5): it stays an estimate of the box itself, from clues only.
 
 ### 7.9. Selling the Box in Halves
 

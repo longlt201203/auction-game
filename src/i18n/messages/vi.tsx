@@ -96,7 +96,7 @@ export const vi: Messages = {
   },
   buffs: {
     mine: "Buff của bạn",
-    mineHint: "Chỉ áp dụng nếu bạn thắng hộp",
+    mineHint: "Giữ bí mật đến khi mở hộp",
   },
   players: {
     title: (n) => `Người chơi (${n})`,
@@ -137,7 +137,10 @@ export const vi: Messages = {
     noOffers: "Không còn manh mối nào để mời bạn.",
     tabs: { clues: "Manh mối", buffs: "Buff" },
     noBuffOffers: "Không có buff nào để mời bạn.",
-    buffNote: "Buff chỉ có tác dụng nếu bạn thắng hộp: nó được áp dụng khi mở hộp. Không ai khác biết bạn đã mua.",
+    buffNote: "Buff thay đổi luật chơi có lợi cho bạn, dù thắng hay thua. Không ai khác biết bạn đã mua cho đến khi mở hộp.",
+    free: "Miễn phí",
+    purchasesLeft: (left) => `còn ${left} lượt mua`,
+    freeLeft: (left) => (left === 1 ? "lượt mua tiếp theo miễn phí" : `${left} lượt mua tiếp theo miễn phí`),
     paid: (amount): ReactNode => <>Đã trả {amount}</>,
     limitReached: "Đã đủ lượt mua",
     done: "Tôi mua xong rồi",
@@ -245,7 +248,9 @@ export const vi: Messages = {
     buffsNone: "Không ai mua buff.",
     buffApplying: (title) => `Buff: ${title}`,
     buffAdded: (amount): ReactNode => <>Thêm {amount}</>,
-    buffNoTarget: "Không có vật phẩm nào để áp dụng",
+    buffNoTarget: "Không có tác dụng trong ván này",
+    buffSaved: (amount): ReactNode => <>Tiết kiệm {amount}</>,
+    buffUsed: "Đã dùng",
     buffWasted: "Không có tác dụng: không thắng hộp hay nửa hộp nào",
     buffBonus: (p): ReactNode => (
       <>
@@ -383,7 +388,7 @@ export const vi: Messages = {
         title: `${p.rounds} vòng manh mối`,
         points: [
           `Mua riêng (${p.purchaseSec} giây): ${p.offers} manh mối và ${p.buffOffers} buff riêng, được mua ${p.purchaseLimit === 1 ? "một trong số đó" : `tối đa ${p.purchaseLimit}`}.`,
-          "Buff làm hộp có giá trị hơn với bạn, nhưng chỉ khi bạn thắng hộp. Buff được giữ bí mật và áp dụng khi mở hộp.",
+          "Buff thay đổi luật chơi có lợi cho bạn, dù thắng hay thua: không mất phí phạt hay phí ngân hàng, nhận một phần giá trị hộp, nhận thêm tiền lỗ, mua miễn phí hoặc mua thêm… Buff được giữ bí mật đến khi mở hộp.",
           "Manh mối chung: miễn phí cho mọi người.",
           "Đấu giá manh mối: chỉ người thắng thấy câu trả lời.",
           `Từ vòng ${p.finalCallFirstRound}, bất kỳ ai cũng có thể "tranh đấu giá" để vào chung kết sớm. Phạt khi mở hộp: ${p.finalCallPenalties.map((x) => `${x.percent} (vòng ${x.round})`).join(", ")} giá trị hộp.`,

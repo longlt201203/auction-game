@@ -1,207 +1,118 @@
 {
   "buffs": [
     {
-      "id": "upgrade-random",
-      "kind": "upgrade_rarity",
+      "id": "no-final-call-penalty",
+      "kind": "waive_final_penalty",
+      "params": {},
+      "title": {
+        "en": "You pay no penalty if you call the final auction",
+        "vi": "Bạn sẽ không mất tiền phí tranh đấu giá"
+      },
+      "price": 600,
+      "weight": 2
+    },
+    {
+      "id": "double-loss-share",
+      "kind": "loss_share_boost",
+      "params": { "percent": 100 },
+      "title": {
+        "en": "Double the loss shares you receive from other players",
+        "vi": "Nhân đôi số tiền lỗ của người chơi khác mà bạn được nhận"
+      },
+      "price": 300,
+      "weight": 2
+    },
+    {
+      "id": "box-value-share-5",
+      "kind": "box_value_share",
+      "params": { "percent": 5 },
+      "title": {
+        "en": "Get 5% of the box's value, whether you win it or not",
+        "vi": "Nhận 5% giá trị hộp dù bạn có thắng hay không"
+      },
+      "price": 900,
+      "weight": 2
+    },
+    {
+      "id": "free-next-purchase",
+      "kind": "free_purchases",
       "params": { "count": 1 },
       "title": {
-        "en": "Upgrade a random item one rarity",
-        "vi": "Nâng bậc cho một vật phẩm ngẫu nhiên"
+        "en": "Your next clue or buff is free",
+        "vi": "Miễn phí manh mối hoặc buff tiếp theo"
       },
-      "price": 1050,
+      "price": 100,
       "weight": 2
     },
     {
-      "id": "upgrade-two-common",
-      "kind": "upgrade_rarity",
-      "params": { "count": 2, "maxRarity": "B" },
+      "id": "free-next-two-purchases",
+      "kind": "free_purchases",
+      "params": { "count": 2 },
       "title": {
-        "en": "Upgrade 2 random C- or B-rarity items one rarity",
-        "vi": "Nâng bậc cho 2 vật phẩm hạng C hoặc B ngẫu nhiên"
+        "en": "Your next 2 clues or buffs are free",
+        "vi": "Miễn phí 2 manh mối hoặc buff tiếp theo"
+      },
+      "price": 300
+    },
+    {
+      "id": "extra-purchase",
+      "kind": "extra_purchases",
+      "params": { "count": 1 },
+      "title": {
+        "en": "Buy one more clue or buff, this round or later",
+        "vi": "Được mua thêm một manh mối hoặc buff, ngay vòng này hoặc vòng sau"
+      },
+      "price": 200
+    },
+    {
+      "id": "no-box-fee",
+      "kind": "waive_box_fee",
+      "params": {},
+      "title": {
+        "en": "You pay no bank fee when you win the box or a half",
+        "vi": "Bạn không mất phí ngân hàng khi thắng hộp hoặc một nửa hộp"
       },
       "price": 500
     },
     {
-      "id": "boost-most-valuable-20",
-      "kind": "boost_value",
-      "params": { "pick": "most_valuable", "percent": 20 },
+      "id": "loss-insurance-50",
+      "kind": "loss_insurance",
+      "params": { "percent": 50 },
       "title": {
-        "en": "The most valuable item is worth 20% more",
-        "vi": "Vật phẩm có giá trị cao nhất được tăng 20% giá trị"
-      },
-      "price": 1750,
-      "weight": 2
-    },
-    {
-      "id": "double-random-2000-10000",
-      "kind": "boost_value",
-      "params": { "pick": "random", "percent": 100, "minValue": 2000, "maxValue": 10000 },
-      "title": {
-        "en": "A random item worth 2,000 to 10,000 is doubled",
-        "vi": "Vật phẩm ngẫu nhiên có giá trị từ 2.000 đến 10.000 được nhân đôi"
-      },
-      "price": 1400,
-      "weight": 2
-    },
-    {
-      "id": "boost-largest-50",
-      "kind": "boost_value",
-      "params": { "pick": "largest", "percent": 50 },
-      "title": {
-        "en": "The largest item is worth 50% more",
-        "vi": "Vật phẩm lớn nhất được tăng 50% giá trị"
+        "en": "Get back 50% of what you lose on a box you win",
+        "vi": "Được hoàn 50% số tiền lỗ khi bạn thắng hộp"
       },
       "price": 500
     },
     {
-      "id": "triple-cheapest-3",
-      "kind": "boost_value",
-      "params": { "pick": "least_valuable", "count": 3, "percent": 200 },
+      "id": "clue-cashback-50",
+      "kind": "clue_cashback",
+      "params": { "percent": 50 },
       "title": {
-        "en": "The 3 least valuable items are tripled",
-        "vi": "3 vật phẩm rẻ nhất được nhân ba giá trị"
+        "en": "Get back 50% of what you spend on clues this game",
+        "vi": "Hoàn lại 50% số tiền bạn chi cho manh mối trong ván này"
       },
-      "price": 50
+      "price": 250
     },
     {
-      "id": "boost-category-15",
-      "kind": "boost_value",
-      "params": { "pick": "all", "percent": 15, "randomCategory": true },
+      "id": "commission-10",
+      "kind": "commission",
+      "params": { "percent": 10 },
       "title": {
-        "en": "Every item of a random category is worth 15% more",
-        "vi": "Mọi vật phẩm thuộc một danh mục ngẫu nhiên được tăng 15% giá trị"
-      },
-      "price": 700
-    },
-    {
-      "id": "boost-all-c-50",
-      "kind": "boost_value",
-      "params": { "pick": "all", "percent": 50, "rarity": "C" },
-      "title": {
-        "en": "Every C-rarity item is worth 50% more",
-        "vi": "Mọi vật phẩm hạng C được tăng 50% giá trị"
-      },
-      "price": 350
-    },
-    {
-      "id": "boost-top-3-10",
-      "kind": "boost_value",
-      "params": { "pick": "most_valuable", "count": 3, "percent": 10 },
-      "title": {
-        "en": "The 3 most valuable items are worth 10% more",
-        "vi": "3 vật phẩm giá trị nhất được tăng 10% giá trị"
-      },
-      "price": 1550
-    },
-    {
-      "id": "boost-all-5",
-      "kind": "boost_value",
-      "params": { "pick": "all", "percent": 5 },
-      "title": {
-        "en": "Every item is worth 5% more",
-        "vi": "Mọi vật phẩm được tăng 5% giá trị"
+        "en": "Get 10% of what other players pay for the box",
+        "vi": "Nhận 10% số tiền người chơi khác trả để thắng hộp"
       },
       "price": 1000
     },
     {
-      "id": "upgrade-two-random",
-      "kind": "upgrade_rarity",
-      "params": { "count": 2 },
+      "id": "box-value-share-10",
+      "kind": "box_value_share",
+      "params": { "percent": 10 },
       "title": {
-        "en": "Upgrade 2 random items one rarity",
-        "vi": "Nâng bậc cho 2 vật phẩm ngẫu nhiên"
+        "en": "Get 10% of the box's value, whether you win it or not",
+        "vi": "Nhận 10% giá trị hộp dù bạn có thắng hay không"
       },
-      "price": 2450
-    },
-    {
-      "id": "upgrade-three-c",
-      "kind": "upgrade_rarity",
-      "params": { "count": 3, "maxRarity": "C" },
-      "title": {
-        "en": "Upgrade 3 random C-rarity items to B",
-        "vi": "Nâng 3 vật phẩm hạng C ngẫu nhiên lên hạng B"
-      },
-      "price": 500
-    },
-    {
-      "id": "double-smallest-3",
-      "kind": "boost_value",
-      "params": { "pick": "smallest", "count": 3, "percent": 100 },
-      "title": {
-        "en": "The 3 smallest items are doubled",
-        "vi": "3 vật phẩm nhỏ nhất được nhân đôi giá trị"
-      },
-      "price": 2650
-    },
-    {
-      "id": "boost-largest-3-25",
-      "kind": "boost_value",
-      "params": { "pick": "largest", "count": 3, "percent": 25 },
-      "title": {
-        "en": "The 3 largest items are worth 25% more",
-        "vi": "3 vật phẩm lớn nhất được tăng 25% giá trị"
-      },
-      "price": 600
-    },
-    {
-      "id": "boost-random-3-30",
-      "kind": "boost_value",
-      "params": { "pick": "random", "count": 3, "percent": 30 },
-      "title": {
-        "en": "3 random items are worth 30% more",
-        "vi": "3 vật phẩm ngẫu nhiên được tăng 30% giá trị"
-      },
-      "price": 500
-    },
-    {
-      "id": "boost-all-b-30",
-      "kind": "boost_value",
-      "params": { "pick": "all", "percent": 30, "rarity": "B" },
-      "title": {
-        "en": "Every B-rarity item is worth 30% more",
-        "vi": "Mọi vật phẩm hạng B được tăng 30% giá trị"
-      },
-      "price": 650
-    },
-    {
-      "id": "boost-all-a-20",
-      "kind": "boost_value",
-      "params": { "pick": "all", "percent": 20, "rarity": "A" },
-      "title": {
-        "en": "Every A-rarity item is worth 20% more",
-        "vi": "Mọi vật phẩm hạng A được tăng 20% giá trị"
-      },
-      "price": 850
-    },
-    {
-      "id": "boost-all-z-30",
-      "kind": "boost_value",
-      "params": { "pick": "all", "percent": 30, "rarity": "Z" },
-      "title": {
-        "en": "Every Z-rarity item is worth 30% more",
-        "vi": "Mọi vật phẩm hạng Z được tăng 30% giá trị"
-      },
-      "price": 1950
-    },
-    {
-      "id": "boost-category-top-2-40",
-      "kind": "boost_value",
-      "params": { "pick": "most_valuable", "count": 2, "percent": 40, "randomCategory": true },
-      "title": {
-        "en": "The 2 most valuable items of a random category are worth 40% more",
-        "vi": "2 vật phẩm giá trị nhất của một danh mục ngẫu nhiên được tăng 40% giá trị"
-      },
-      "price": 1600
-    },
-    {
-      "id": "double-cheap-2",
-      "kind": "boost_value",
-      "params": { "pick": "random", "count": 2, "percent": 100, "maxValue": 2000 },
-      "title": {
-        "en": "2 random items worth up to 2,000 are doubled",
-        "vi": "2 vật phẩm ngẫu nhiên có giá trị đến 2.000 được nhân đôi"
-      },
-      "price": 300
+      "price": 2000
     }
   ]
 }

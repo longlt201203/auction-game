@@ -145,7 +145,7 @@ export const en = {
   },
   buffs: {
     mine: "Your buffs",
-    mineHint: "Applied only if you win the box",
+    mineHint: "Secret until the box is opened",
   },
   players: {
     title: (n: number) => `Players (${n})`,
@@ -186,7 +186,10 @@ export const en = {
     noOffers: "No clues are left to offer you.",
     tabs: { clues: "Clues", buffs: "Buffs" },
     noBuffOffers: "No buffs to offer you.",
-    buffNote: "A buff only counts if you win the box: it applies when the box is opened. Nobody else knows you bought it.",
+    buffNote: "A buff bends a rule in your favour, win or lose. Nobody else knows you bought it until the box is opened.",
+    free: "Free",
+    purchasesLeft: (left: number) => `${left} ${left === 1 ? "purchase" : "purchases"} left`,
+    freeLeft: (left: number) => `next ${left === 1 ? "purchase is" : `${left} purchases are`} free`,
     paid: (amount: ReactNode): ReactNode => <>Paid {amount}</>,
     limitReached: "Limit reached",
     done: "I'm done buying",
@@ -295,7 +298,9 @@ export const en = {
     buffsNone: "Nobody bought a buff.",
     buffApplying: (title: string) => `Buff: ${title}`,
     buffAdded: (amount: ReactNode): ReactNode => <>Added {amount}</>,
-    buffNoTarget: "Nothing to apply it to",
+    buffNoTarget: "No effect this game",
+    buffSaved: (amount: ReactNode): ReactNode => <>Saved {amount}</>,
+    buffUsed: "Used",
     buffWasted: "No effect: didn't win the box or a half of it",
     buffBonus: (p: { name: string; amount: ReactNode }): ReactNode => (
       <>
@@ -434,7 +439,7 @@ export const en = {
         title: `${p.rounds} clue rounds`,
         points: [
           `Personal purchase (${p.purchaseSec}s): ${p.offers} private clue offers and ${p.buffOffers} buffs, buy ${p.purchaseLimit === 1 ? "one of them" : `up to ${p.purchaseLimit}`}.`,
-          "A buff makes the box worth more to you, but only if you win it. It's secret and applies when the box is opened.",
+          "A buff bends a rule for you, win or lose: no penalty or fee, a share of the box, bigger loss shares, free or extra purchases… It's secret until the box is opened.",
           "Shared clue: free for everyone.",
           "Clue auction: only the winner sees the answer.",
           `From round ${p.finalCallFirstRound}, anyone can call the final auction early. Penalty at the reveal: ${p.finalCallPenalties.map((x) => `${x.percent} (round ${x.round})`).join(", ")} of the box's value.`,

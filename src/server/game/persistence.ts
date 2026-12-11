@@ -130,15 +130,15 @@ export function purchaseClue(clueId: string, gamePlayerId: string, price: number
   });
 }
 
-/** Personal purchase: pay for a buff. Returns the purchase id. */
-export function purchaseBuff(gamePlayerId: string, round: number, content: BuffContent): string {
+/** Personal purchase: pay for a buff (`price`: what the player pays, 0 for a free purchase). Returns the purchase id. */
+export function purchaseBuff(gamePlayerId: string, round: number, content: BuffContent, price: number): string {
   return getDb().transaction((tx) => {
     const id = tx
       .insert(buffPurchases)
-      .values({ gamePlayerId, round, content, pricePaid: content.price })
+      .values({ gamePlayerId, round, content, pricePaid: price })
       .returning({ id: buffPurchases.id })
       .get().id;
-    if (content.price > 0) applyMoneyTx(tx, gamePlayerId, -content.price, "buff_purchase", { buffPurchaseId: id });
+    if (price > 0) applyMoneyTx(tx, gamePlayerId, -price, "buff_purchase", { buffPurchaseId: id });
     return id;
   });
 }

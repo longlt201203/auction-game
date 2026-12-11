@@ -1,9 +1,12 @@
-// `bun run buffs:check`: validates src/config/buffs.json and applies every buff to generated boxes, reporting how
-// often it changes something and what it adds on average next to its price.
+// `bun run buffs:check`: validates src/config/buffs.json and applies every item buff to generated boxes, reporting
+// how often it changes something and what it adds on average next to its price. Rule buffs depend on how the game
+// is played (who wins, at what price), so only the ones paid from the box's value (box_value_share) get an
+// average; the others are listed with "in play".
 import buffsFile from "@/config/buffs.json";
 import { createRng, generateBox } from "@/server/boxes/generate";
 import { DEFAULT_BOX_SIZE, DEFAULT_RARITY_RATES_BP, DEFAULT_RARITY_VALUE_RANGES } from "@/shared/game-constants";
 import type { ItemDefinition } from "@/shared/items";
+import { isItemBuff } from "@/shared/buffs";
 import { applyBuffs } from "./apply";
 import { BuffConfigError, buffContent, parseBuffFile } from "./definitions";
 
@@ -46,8 +49,16 @@ for (let seed = 1; seed <= BOXES; seed++) {
   });
   boxValue += box.totalValue;
   for (const def of definitions) {
-    const { items, results, bonus } = applyBuffs(box, [buffContent(def)], DEFAULT_RARITY_VALUE_RANGES, createRng(seed));
+    const content = buffContent(def);
     const s = stats.get(def.id)!;
+    if (!isItemBuff(content)) {
+      if (content.kind === "box_value_share") {
+        s.hits++;
+        s.bonus += Math.floor((box.totalValue * content.params.percent) / 100);
+      }
+      continue;
+    }
+    const { items, results, bonus } = applyBuffs(box, [content], DEFAULT_RARITY_VALUE_RANGES, createRng(seed));
     if (results[0].effects.length > 0) s.hits++;
     s.bonus += bonus;
     if (bonus < 0) problems.push(`"${def.id}" lowered the box value (seed ${seed})`);
@@ -61,9 +72,10 @@ console.log(`${definitions.length} buffs, ${BOXES} boxes (average box value ${fm
 console.log("  applies   avg bonus      price  id");
 for (const def of definitions) {
   const s = stats.get(def.id)!;
-  console.log(
-    `  ${`${Math.round((s.hits / BOXES) * 100)}%`.padStart(7)}  ${fmt(s.bonus / BOXES).padStart(10)}  ${fmt(def.price).padStart(9)}  ${def.id}`,
-  );
+  const known = def.kind === "box_value_share" || isItemBuff(buffContent(def));
+  const applies = known ? `${Math.round((s.hits / BOXES) * 100)}%` : "in play";
+  const bonus = known ? fmt(s.bonus / BOXES) : "—";
+  console.log(`  ${applies.padStart(7)}  ${bonus.padStart(10)}  ${fmt(def.price).padStart(9)}  ${def.id}`);
 }
 if (problems.length > 0) {
   console.error(problems.slice(0, 20).join("\n"));

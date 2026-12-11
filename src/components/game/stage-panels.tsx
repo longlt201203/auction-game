@@ -176,8 +176,10 @@ function DoneFooter({ view, actions, label }: { view: GameView; actions: GameAct
 
 function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_purchase">) {
   const answers = new Map(view.knownClues.map((c) => [c.clueId, c.text]));
-  const boughtCount = stage.offers.filter((o) => o.bought).length + stage.buffOffers.filter((o) => o.bought).length;
-  const limitReached = boughtCount >= PERSONAL_PURCHASE_LIMIT;
+  // Buffs can add purchases (extra_purchases) or make the next ones free (free_purchases).
+  const limitReached = stage.purchasesLeft === 0;
+  const free = stage.freePurchases > 0;
+  const canPay = (price: number) => free || view.you.balance - view.you.reserve >= price;
   const [tab, setTab] = useState<"clues" | "buffs">("clues");
   const { t, text } = useI18n();
   const tabs = [
@@ -188,7 +190,16 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
     <Card>
       <CardHeader>
         <CardTitle>{t.purchase.title(stage.round)}</CardTitle>
-        <CardDescription>{t.purchase.description(PERSONAL_PURCHASE_LIMIT)}</CardDescription>
+        <CardDescription>
+          {t.purchase.description(PERSONAL_PURCHASE_LIMIT)}
+          {(stage.purchasesLeft > 1 || free) && (
+            <span className="mt-1 block text-violet-300">
+              {[stage.purchasesLeft > 1 && t.purchase.purchasesLeft(stage.purchasesLeft), free && t.purchase.freeLeft(stage.freePurchases)]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          )}
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {/* Clues or buffs: the same purchase, so switching back and forth keeps the limit. */}
@@ -221,10 +232,11 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
                   key={offer.clueId}
                   title={text(offer.title)}
                   detail={offer.bought && answers.has(offer.clueId) ? text(answers.get(offer.clueId)!) : null}
-                  price={offer.price}
+                  price={offer.pricePaid ?? offer.price}
                   bought={offer.bought}
+                  free={free}
                   blocked={!offer.bought && limitReached}
-                  affordable={view.you.balance - view.you.reserve >= offer.price}
+                  affordable={canPay(offer.price)}
                   onBuy={() => actions.buyClue(offer.clueId)}
                 />
               ))}
@@ -243,10 +255,11 @@ function PersonalPurchasePanel({ view, stage, actions }: PanelProps<"personal_pu
                     icon={<SparklesIcon className="size-4 shrink-0 text-violet-300" aria-hidden />}
                     title={text(offer.title)}
                     detail={null}
-                    price={offer.price}
+                    price={offer.pricePaid ?? offer.price}
                     bought={offer.bought}
+                    free={free}
                     blocked={!offer.bought && limitReached}
-                    affordable={view.you.balance - view.you.reserve >= offer.price}
+                    affordable={canPay(offer.price)}
                     onBuy={() => actions.buyBuff(offer.buffId)}
                   />
                 ))}
@@ -267,6 +280,7 @@ function OfferRow({
   detail,
   price,
   bought,
+  free,
   blocked,
   affordable,
   onBuy,
@@ -277,6 +291,8 @@ function OfferRow({
   detail: string | null;
   price: number;
   bought: boolean;
+  /** The player's next purchase costs nothing (a free_purchases buff). */
+  free: boolean;
   /** The round's purchase is used up. */
   blocked: boolean;
   affordable: boolean;
@@ -301,7 +317,18 @@ function OfferRow({
         <p className="shrink-0 text-xs text-muted-foreground">{t.purchase.paid(<Money amount={price} tone="loss" />)}</p>
       ) : (
         <Button variant="outline" className="shrink-0" onClick={onBuy} disabled={!affordable || blocked}>
-          {blocked ? t.purchase.limitReached : <Money amount={price} tone="price" />}
+          {blocked ? (
+            t.purchase.limitReached
+          ) : free && price > 0 ? (
+            <span className="flex items-center gap-1.5">
+              <span className="text-muted-foreground line-through">
+                <Money amount={price} tone="price" />
+              </span>
+              <span className="text-violet-300">{t.purchase.free}</span>
+            </span>
+          ) : (
+            <Money amount={price} tone="price" />
+          )}
         </Button>
       )}
     </OfferCard>

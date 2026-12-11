@@ -20,7 +20,7 @@ import { GameClueDrawer } from "@/server/clues/draw";
 import { applyBuffs, drawBuffOffers } from "@/server/buffs/apply";
 import { buffContent, getBuffDefinitions } from "@/server/buffs/definitions";
 import type { GeneratedBox } from "@/shared/boxes";
-import type { BuffContent, RevealedBuff } from "@/shared/buffs";
+import { buffParams, isItemBuff, type BuffContent, type BuffKind, type BuffParams, type BuffResult, type RevealedBuff } from "@/shared/buffs";
 import type { ClueContent } from "@/shared/clues";
 import { itemInPart, itemShare, partValue, SPLIT_HALVES } from "@/shared/box-split";
 import {
@@ -109,6 +109,8 @@ interface Offer {
   clueId: string;
   content: ClueContent;
   bought: boolean;
+  /** What the player paid, once bought (0 for a free purchase). */
+  pricePaid?: number;
 }
 
 interface BuffOfferState {
@@ -116,6 +118,8 @@ interface BuffOfferState {
   offerId: string;
   content: BuffContent;
   bought: boolean;
+  /** What the player paid, once bought (0 for a free purchase). */
+  pricePaid?: number;
 }
 
 interface OwnedBuffState {
@@ -123,6 +127,12 @@ interface OwnedBuffState {
   buffId: string;
   round: number;
   content: BuffContent;
+  /** What the buyer paid (0 when a free purchase buff paid for it). */
+  pricePaid: number;
+  /** Rule buffs: times used so far (free or extra purchases, a waived penalty). */
+  uses: number;
+  /** Rule buffs: money the buyer didn't have to pay thanks to it so far. */
+  saved: number;
 }
 
 interface BoxSaleState {
@@ -178,6 +188,8 @@ type Stage =
     }
   | { type: "abandoned" };
 
+type PurchaseStage = Extract<Stage, { type: "personal_purchase" }>;
+
 export class GameRoom {
   readonly players = new Map<string, RoomPlayer>();
   hostId: string | null = null;
@@ -192,6 +204,8 @@ export class GameRoom {
   private drawer: GameClueDrawer | null = null;
   /** Buff offers and buff effects, seeded from the box like the clue draws. */
   private buffRng: (() => number) | null = null;
+  /** At the reveal: what each capped rule buff paid, so stacked ones of the same kind don't pay twice. */
+  private ruleBonus = new Map<string, number>();
   /** The final auction's parts, in the order sold: ["whole"] after a final call, otherwise the two halves. */
   private boxParts: BoxPart[] = [];
   /** Box parts sold so far: winners have paid, but get the parts' value only at the reveal. */
@@ -654,7 +668,7 @@ export class GameRoom {
     const a = this.auction();
     const winner = a.leaderId ? this.players.get(a.leaderId)! : null;
     // A box part's winner pays now, price and fee, but gets its value (and any loss is shared) only at the reveal.
-    const fee = winner ? boxFee(a.price, this.feeBp(a)) : 0;
+    const fee = winner ? boxFee(a.price, this.feeBp(a, winner)) : 0;
     db.settleAuction({
       auctionId: a.auctionId,
       type: a.kind,
@@ -685,7 +699,14 @@ export class GameRoom {
     let finalCall: (FinalCall & { amount: number }) | null = null;
     if (this.finalCall) {
       const caller = this.players.get(this.finalCall.playerId)!;
-      const amount = finalCallPenalty(this.box!.totalValue, this.finalCall.penaltyBp);
+      const penalty = finalCallPenalty(this.box!.totalValue, this.finalCall.penaltyBp);
+      // A waive_final_penalty buff cancels it (the first one gets the credit).
+      const waiver = this.buffsOf(caller, "waive_final_penalty")[0]?.buff;
+      if (waiver) {
+        waiver.uses++;
+        waiver.saved += penalty;
+      }
+      const amount = waiver ? 0 : penalty;
       if (amount > 0) db.applyMoney(caller.gamePlayerId!, -amount, "final_call_penalty");
       caller.balance -= amount;
       finalCall = { ...this.finalCall, amount };
@@ -766,18 +787,21 @@ export class GameRoom {
     const sold = sales.filter((s): s is BoxSale & { winnerId: string } => s.winnerId !== null);
     const winners = [...new Set(sold.map((s) => s.winnerId))].map((id) => this.players.get(id)!);
     const results = new Map<string, RevealedBuff["result"]>();
+    this.ruleBonus.clear();
     const settled: { buffPurchaseId: string; result: NonNullable<RevealedBuff["result"]> }[] = [];
     const payouts: { gamePlayerId: string; buffPurchaseId: string; amount: number }[] = [];
     let items = box.items;
     for (const winner of winners) {
-      if (winner.buffs.length === 0) continue;
+      const itemBuffs = winner.buffs.filter((b) => isItemBuff(b.content));
+      if (itemBuffs.length === 0) continue;
       const parts = sold.filter((s) => s.winnerId === winner.id).map((s) => s.part);
-      const applied = applyBuffs(box, winner.buffs.map((b) => b.content), this.valueModel!.valueRanges, this.buffRng!, {
+      const contents = itemBuffs.map((b) => b.content).filter(isItemBuff);
+      const applied = applyBuffs(box, contents, this.valueModel!.valueRanges, this.buffRng!, {
         items,
         eligible: (item) => parts.some((part) => itemInPart(item, part, box)),
       });
       items = applied.items;
-      winner.buffs.forEach((b, i) => {
+      itemBuffs.forEach((b, i) => {
         const effects = applied.results[i].effects;
         let bonus = 0;
         for (const sale of sold) {
@@ -797,6 +821,19 @@ export class GameRoom {
         settled.push({ buffPurchaseId: b.buffId, result });
       });
     }
+    // Then the rule buffs, every player's, whether they won or not.
+    for (const p of this.seated()) {
+      for (const b of p.buffs) {
+        if (isItemBuff(b.content)) continue;
+        const result = this.settleRuleBuff(p, b, sold);
+        if (result.bonus > 0 && !result.saved) {
+          p.balance += result.bonus;
+          payouts.push({ gamePlayerId: p.gamePlayerId!, buffPurchaseId: b.buffId, amount: result.bonus });
+        }
+        results.set(b.buffId, result);
+        settled.push({ buffPurchaseId: b.buffId, result });
+      }
+    }
     if (settled.length > 0) db.settleBuffs(settled, payouts);
     // Applied buffs first, in the order they were applied (the reveal replays them in list order), then the rest.
     const order = new Map(settled.map((x, i) => [x.buffPurchaseId, i]));
@@ -808,11 +845,74 @@ export class GameRoom {
           playerId: p.id,
           round: b.round,
           title: b.content.title,
-          pricePaid: b.content.price,
+          pricePaid: b.pricePaid,
           result: results.get(b.buffId) ?? null,
         })),
       )
       .sort((a, b) => rank(a.buffId) - rank(b.buffId));
+  }
+
+  /**
+   * What one rule buff did at the reveal (section 7.8): money to pay its buyer (`bonus`), or money it already
+   * saved them (`saved`). Called once per buff, in purchase order, after the box sales and item buffs are settled;
+   * `sold` are the sales with a winner, their buffBonus filled in. Stacked buffs of the same kind never pay back
+   * more than there is: insurance at most the loss, cashback at most the clue spending.
+   */
+  private settleRuleBuff(p: RoomPlayer, b: OwnedBuffState, sold: (BoxSale & { winnerId: string })[]): BuffResult {
+    const c = b.content;
+    const pct = (amount: number, percent: number) => Math.floor((amount * percent) / 100);
+    const paid = (bonus: number): BuffResult => ({ effects: [], bonus: Math.max(0, bonus) });
+    const saved = (): BuffResult => ({ effects: [], bonus: b.saved, saved: true, used: b.uses > 0 });
+    // Money already paid back by earlier buffs of the same kind and player (they're settled in order).
+    const earlier = (kind: BuffKind) =>
+      p.buffs
+        .slice(0, p.buffs.indexOf(b))
+        .filter((x) => x.content.kind === kind)
+        .reduce((sum, x) => sum + (this.ruleBonus.get(x.buffId) ?? 0), 0);
+    const record = (r: BuffResult) => {
+      this.ruleBonus.set(b.buffId, r.bonus);
+      return r;
+    };
+    switch (c.kind) {
+      case "upgrade_rarity":
+      case "boost_value":
+        return { effects: [], bonus: 0 };
+      case "waive_final_penalty":
+      case "free_purchases":
+        return saved();
+      case "extra_purchases":
+        return { effects: [], bonus: 0, used: b.uses > 0 };
+      case "waive_box_fee": {
+        // Only the first one counts: one waiver is enough.
+        if (this.buffsOf(p, "waive_box_fee")[0]?.buff !== b) return { effects: [], bonus: 0, saved: true };
+        const fees = sold
+          .filter((sale) => sale.winnerId === p.id)
+          .reduce((sum, sale) => sum + boxFee(sale.amount, BOX_FEE_BP[sale.part]), 0);
+        return { effects: [], bonus: fees, saved: true, used: fees > 0 };
+      }
+      case "loss_share_boost":
+        return paid(
+          sold
+            .filter((sale) => sale.winnerId !== p.id && sale.lossShare)
+            .reduce((sum, sale) => sum + pct(sale.lossShare!.each, c.params.percent), 0),
+        );
+      case "box_value_share":
+        return paid(pct(this.box!.totalValue, c.params.percent));
+      case "loss_insurance": {
+        const loss = sold
+          .filter((sale) => sale.winnerId === p.id)
+          .reduce((sum, sale) => sum + Math.max(0, sale.amount - sale.value - sale.buffBonus), 0);
+        return record(paid(Math.min(pct(loss, c.params.percent), loss - earlier("loss_insurance"))));
+      }
+      case "clue_cashback":
+        return record(
+          paid(Math.min(pct(p.spentOnClues, c.params.percent), p.spentOnClues - earlier("clue_cashback"))),
+        );
+      case "commission":
+        return paid(
+          sold.filter((sale) => sale.winnerId !== p.id).reduce((sum, sale) => sum + pct(sale.amount, c.params.percent), 0),
+        );
+    }
   }
 
   /**
@@ -897,32 +997,75 @@ export class GameRoom {
     const offer = s.offers.get(playerId)?.find((o) => o.clueId === clueId);
     if (!offer) throw new GameError("clue_not_offered");
     if (offer.bought) throw new GameError("clue_already_bought");
-    const bought = this.purchasesThisRound(s, playerId);
-    if (bought >= PERSONAL_PURCHASE_LIMIT) {
-      throw new GameError("purchase_limit", { limit: PERSONAL_PURCHASE_LIMIT });
-    }
-    if (this.spendable(p) < offer.content.price) throw new GameError("cannot_afford_clue");
-    db.purchaseClue(clueId, p.gamePlayerId!, offer.content.price);
+    const pay = this.purchasePrice(s, p, offer.content.price, "cannot_afford_clue");
+    db.purchaseClue(clueId, p.gamePlayerId!, pay);
     offer.bought = true;
-    p.balance -= offer.content.price;
-    p.spentOnClues += offer.content.price;
-    this.learn(p, clueId, offer.content, "purchase", offer.content.price);
-    // Nothing more to buy this round: the player is done with the phase.
-    if (bought + 1 >= PERSONAL_PURCHASE_LIMIT) {
-      s.done.add(playerId);
-      this.checkEarlyFinish();
-    }
-    this.changed();
+    offer.pricePaid = pay;
+    p.balance -= pay;
+    p.spentOnClues += pay;
+    this.learn(p, clueId, offer.content, "purchase", pay);
+    this.afterPurchase(s, p, offer.content.price, pay);
   }
 
   /** Clues and buffs bought this phase: they share PERSONAL_PURCHASE_LIMIT. */
-  private purchasesThisRound(s: Extract<Stage, { type: "personal_purchase" }>, playerId: string): number {
+  private purchasesThisRound(s: PurchaseStage, playerId: string): number {
     const clues = s.offers.get(playerId)?.filter((o) => o.bought).length ?? 0;
     const buffs = s.buffOffers.get(playerId)?.filter((o) => o.bought).length ?? 0;
     return clues + buffs;
   }
 
-  /** Personal purchase: buy a buff instead of a clue (section 7.8). It only matters if this player wins the box. */
+  /** The player's buffs of one kind, in purchase order, with their params. */
+  private buffsOf<K extends BuffKind>(p: RoomPlayer, kind: K): { buff: OwnedBuffState; params: BuffParams<K> }[] {
+    return p.buffs.flatMap((buff) => {
+      const params = buffParams(buff.content, kind);
+      return params ? [{ buff, params }] : [];
+    });
+  }
+
+  /** Uses left on the player's buffs of a counted kind (free or extra purchases). */
+  private usesLeft(p: RoomPlayer, kind: "free_purchases" | "extra_purchases"): number {
+    return this.buffsOf(p, kind).reduce((sum, { buff, params }) => sum + Math.max(0, params.count - buff.uses), 0);
+  }
+
+  /** Purchases the player can still make this phase: what's left of the limit, plus extra purchases from buffs. */
+  private purchasesLeft(s: PurchaseStage, p: RoomPlayer): number {
+    return Math.max(0, PERSONAL_PURCHASE_LIMIT - this.purchasesThisRound(s, p.id)) + this.usesLeft(p, "extra_purchases");
+  }
+
+  /** Checks a personal purchase is allowed and affordable, and returns what the player pays (0 with a free purchase). */
+  private purchasePrice(s: PurchaseStage, p: RoomPlayer, price: number, cannotAfford: "cannot_afford_clue" | "cannot_afford_buff") {
+    if (this.purchasesLeft(s, p) === 0) throw new GameError("purchase_limit", { limit: PERSONAL_PURCHASE_LIMIT });
+    const pay = this.usesLeft(p, "free_purchases") > 0 ? 0 : price;
+    if (this.spendable(p) < pay) throw new GameError(cannotAfford);
+    return pay;
+  }
+
+  /**
+   * After a personal purchase: uses up a free purchase (when it paid nothing) and, past the phase's limit, an
+   * extra purchase; ends the phase for the player once nothing is left to buy. Call it after recording the
+   * purchase (and the buff, if one was bought).
+   */
+  private afterPurchase(s: PurchaseStage, p: RoomPlayer, price: number, pay: number) {
+    if (pay === 0 && price > 0) {
+      const free = this.buffsOf(p, "free_purchases").find(({ buff, params }) => buff.uses < params.count)?.buff;
+      if (free) {
+        free.uses++;
+        free.saved += price;
+      }
+    }
+    if (this.purchasesThisRound(s, p.id) > PERSONAL_PURCHASE_LIMIT) {
+      const extra = this.buffsOf(p, "extra_purchases").find(({ buff, params }) => buff.uses < params.count)?.buff;
+      if (extra) extra.uses++;
+    }
+    // Nothing more to buy this round: the player is done with the phase.
+    if (this.purchasesLeft(s, p) === 0) {
+      s.done.add(p.id);
+      this.checkEarlyFinish();
+    }
+    this.changed();
+  }
+
+  /** Personal purchase: buy a buff instead of a clue (section 7.8). */
   buyBuff(playerId: string, offerId: string) {
     const p = this.seatedPlayer(playerId);
     const s = this.stage;
@@ -930,21 +1073,17 @@ export class GameRoom {
     const offer = s.buffOffers.get(playerId)?.find((o) => o.offerId === offerId);
     if (!offer) throw new GameError("buff_not_offered");
     if (offer.bought) throw new GameError("buff_already_bought");
-    const bought = this.purchasesThisRound(s, playerId);
-    if (bought >= PERSONAL_PURCHASE_LIMIT) {
-      throw new GameError("purchase_limit", { limit: PERSONAL_PURCHASE_LIMIT });
-    }
-    if (this.spendable(p) < offer.content.price) throw new GameError("cannot_afford_buff");
-    const buffId = db.purchaseBuff(p.gamePlayerId!, this.round, offer.content);
+    const pay = this.purchasePrice(s, p, offer.content.price, "cannot_afford_buff");
+    const buffId = db.purchaseBuff(p.gamePlayerId!, this.round, offer.content, pay);
     offer.bought = true;
-    p.balance -= offer.content.price;
-    p.spentOnBuffs += offer.content.price;
-    p.buffs.push({ buffId, round: this.round, content: offer.content });
-    if (bought + 1 >= PERSONAL_PURCHASE_LIMIT) {
-      s.done.add(playerId);
-      this.checkEarlyFinish();
-    }
-    this.changed();
+    offer.pricePaid = pay;
+    p.balance -= pay;
+    p.spentOnBuffs += pay;
+    // Added before afterPurchase, so an extra purchase buff can be used in the phase it was bought in. It can't
+    // pay for itself: afterPurchase uses the oldest free or extra purchase left, and this purchase needed one
+    // already to be made.
+    p.buffs.push({ buffId, round: this.round, content: offer.content, pricePaid: pay, uses: 0, saved: 0 });
+    this.afterPurchase(s, p, offer.content.price, pay);
   }
 
   done(playerId: string) {
@@ -992,14 +1131,15 @@ export class GameRoom {
     return Math.max(0, p.balance - p.reserve);
   }
 
-  /** The bank's fee on this auction's winning bid: box auctions only (section 7.4). */
-  private feeBp(a: AuctionState): number {
-    return a.kind === "box" ? BOX_FEE_BP[a.part!] : 0;
+  /** The bank's fee on this auction's winning bid for this player: box auctions only (section 7.4), none with a waive_box_fee buff. */
+  private feeBp(a: AuctionState, p: RoomPlayer): number {
+    if (a.kind !== "box" || this.buffsOf(p, "waive_box_fee").length > 0) return 0;
+    return BOX_FEE_BP[a.part!];
   }
 
   /** The highest bid the player can make here: price plus fee must fit in their spendable money. */
   private maxBid(a: AuctionState, p: RoomPlayer): number {
-    return maxBidWithFee(this.spendable(p), this.feeBp(a));
+    return maxBidWithFee(this.spendable(p), this.feeBp(a, p));
   }
 
   private minNextBid(a: AuctionState): number {
@@ -1086,13 +1226,17 @@ export class GameRoom {
             title: o.content.title,
             price: o.content.price,
             bought: o.bought,
+            pricePaid: o.pricePaid ?? null,
           })),
           buffOffers: (s.buffOffers.get(viewer.id) ?? []).map((o) => ({
             buffId: o.offerId,
             title: o.content.title,
             price: o.content.price,
             bought: o.bought,
+            pricePaid: o.pricePaid ?? null,
           })),
+          purchasesLeft: this.purchasesLeft(s, viewer),
+          freePurchases: this.usesLeft(viewer, "free_purchases"),
         };
       case "shared_reveal":
         return { type: "shared_reveal", round: this.round, clue: { title: s.clue.title, text: s.clue.text } };
@@ -1109,7 +1253,7 @@ export class GameRoom {
                   earlier: this.boxSales
                     .filter((sale) => sale.auctionId !== s.auctionId)
                     .map(({ part, winnerId, amount }) => ({ part, winnerId, amount })),
-                  feeBp: this.feeBp(s),
+                  feeBp: this.feeBp(s, viewer),
                 },
           step: s.step,
           mySealedBid: s.sealed.get(viewer.id)?.amount ?? null,
@@ -1177,7 +1321,7 @@ export class GameRoom {
         buffId: b.buffId,
         round: b.round,
         title: b.content.title,
-        pricePaid: b.content.price,
+        pricePaid: b.pricePaid,
       })),
       finalCall: this.finalCall,
       valueModel: this.valueModel,

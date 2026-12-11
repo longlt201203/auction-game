@@ -50,6 +50,8 @@ export interface ClueOffer {
   title: Localized;
   price: number;
   bought: boolean;
+  /** What the viewer paid, once bought (0 for a free purchase); null before. */
+  pricePaid: number | null;
 }
 
 export type AuctionLot =
@@ -142,7 +144,16 @@ export interface FinalCall {
 
 export type StageView =
   | { type: "lobby" }
-  | { type: "personal_purchase"; round: number; offers: ClueOffer[]; buffOffers: BuffOffer[] }
+  | {
+      type: "personal_purchase";
+      round: number;
+      offers: ClueOffer[];
+      buffOffers: BuffOffer[];
+      /** Purchases the viewer can still make this phase: the limit's rest plus extra purchases from buffs. */
+      purchasesLeft: number;
+      /** The viewer's free purchases left (free_purchases buffs): their next purchases cost nothing. */
+      freePurchases: number;
+    }
   | { type: "shared_reveal"; round: number; clue: { title: Localized; text: Localized } }
   | AuctionView
   | {
