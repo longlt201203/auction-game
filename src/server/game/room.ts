@@ -206,6 +206,8 @@ export class GameRoom {
   private buffRng: (() => number) | null = null;
   /** At the reveal: what each capped rule buff paid, so stacked ones of the same kind don't pay twice. */
   private ruleBonus = new Map<string, number>();
+  /** At the reveal: the final call penalty actually charged, for final_penalty_share buffs. */
+  private penaltyPaid: { callerId: string; amount: number } | null = null;
   /** The final auction's parts, in the order sold: ["whole"] after a final call, otherwise the two halves. */
   private boxParts: BoxPart[] = [];
   /** Box parts sold so far: winners have paid, but get the parts' value only at the reveal. */
@@ -695,6 +697,7 @@ export class GameRoom {
 
   private finishGame() {
     this.clearTimer();
+    this.penaltyPaid = null;
     // The final call's penalty is only charged now, so the caller's balance never hints at the box's value.
     let finalCall: (FinalCall & { amount: number }) | null = null;
     if (this.finalCall) {
@@ -707,6 +710,7 @@ export class GameRoom {
         waiver.saved += penalty;
       }
       const amount = waiver ? 0 : penalty;
+      this.penaltyPaid = { callerId: caller.id, amount };
       if (amount > 0) db.applyMoney(caller.gamePlayerId!, -amount, "final_call_penalty");
       caller.balance -= amount;
       finalCall = { ...this.finalCall, amount };
@@ -911,6 +915,22 @@ export class GameRoom {
       case "commission":
         return paid(
           sold.filter((sale) => sale.winnerId !== p.id).reduce((sum, sale) => sum + pct(sale.amount, c.params.percent), 0),
+        );
+      case "final_penalty_share": {
+        const penalty = this.penaltyPaid;
+        return paid(penalty && penalty.callerId !== p.id ? pct(penalty.amount, c.params.percent) : 0);
+      }
+      case "win_rebate":
+        return paid(
+          sold.filter((sale) => sale.winnerId === p.id).reduce((sum, sale) => sum + pct(sale.amount, c.params.percent), 0),
+        );
+      case "consolation":
+        return paid(sold.some((sale) => sale.winnerId === p.id) ? 0 : pct(this.box!.totalValue, c.params.percent));
+      case "profit_boost":
+        return paid(
+          sold
+            .filter((sale) => sale.winnerId === p.id)
+            .reduce((sum, sale) => sum + pct(Math.max(0, sale.value + sale.buffBonus - sale.amount), c.params.percent), 0),
         );
     }
   }

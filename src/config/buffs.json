@@ -113,6 +113,136 @@
         "vi": "Nhận 10% giá trị hộp dù bạn có thắng hay không"
       },
       "price": 2000
+    },
+    {
+      "id": "final-penalty-share-50",
+      "kind": "final_penalty_share",
+      "params": { "percent":  50 },
+      "title": {
+        "en": "If another player calls the final auction, you get 50% of their penalty",
+        "vi": "Nếu người chơi khác tranh đấu giá, bạn nhận 50% tiền phí của họ"
+      },
+      "price": 300
+    },
+    {
+      "id": "final-penalty-share-100",
+      "kind": "final_penalty_share",
+      "params": { "percent":  100 },
+      "title": {
+        "en": "If another player calls the final auction, you get their whole penalty",
+        "vi": "Nếu người chơi khác tranh đấu giá, bạn nhận toàn bộ tiền phí của họ"
+      },
+      "price": 600
+    },
+    {
+      "id": "win-rebate-10",
+      "kind": "win_rebate",
+      "params": { "percent":  10 },
+      "title": {
+        "en": "Get back 10% of the price of any box or half you win",
+        "vi": "Được hoàn 10% số tiền trả cho hộp hoặc nửa hộp bạn thắng"
+      },
+      "price": 800
+    },
+    {
+      "id": "consolation-10",
+      "kind": "consolation",
+      "params": { "percent":  10 },
+      "title": {
+        "en": "If you win no box or half, get 10% of the box's value",
+        "vi": "Nếu không thắng hộp hay nửa hộp nào, nhận 10% giá trị hộp"
+      },
+      "price": 700
+    },
+    {
+      "id": "profit-boost-50",
+      "kind": "profit_boost",
+      "params": { "percent":  50 },
+      "title": {
+        "en": "Make 50% more profit on a box or half you win at a profit",
+        "vi": "Tăng 50% tiền lời khi bạn thắng hộp hoặc nửa hộp có lời"
+      },
+      "price": 600
+    },
+    {
+      "id": "triple-loss-share",
+      "kind": "loss_share_boost",
+      "params": { "percent":  200 },
+      "title": {
+        "en": "Triple the loss shares you receive from other players",
+        "vi": "Nhân ba số tiền lỗ của người chơi khác mà bạn được nhận"
+      },
+      "price": 700
+    },
+    {
+      "id": "box-value-share-3",
+      "kind": "box_value_share",
+      "params": { "percent":  3 },
+      "title": {
+        "en": "Get 3% of the box's value, whether you win it or not",
+        "vi": "Nhận 3% giá trị hộp dù bạn có thắng hay không"
+      },
+      "price": 500
+    },
+    {
+      "id": "free-next-three-purchases",
+      "kind": "free_purchases",
+      "params": { "count":  3 },
+      "title": {
+        "en": "Your next 3 clues or buffs are free",
+        "vi": "Miễn phí 3 manh mối hoặc buff tiếp theo"
+      },
+      "price": 550
+    },
+    {
+      "id": "extra-two-purchases",
+      "kind": "extra_purchases",
+      "params": { "count":  2 },
+      "title": {
+        "en": "Buy two more clues or buffs, this round or later",
+        "vi": "Được mua thêm hai manh mối hoặc buff, ngay vòng này hoặc vòng sau"
+      },
+      "price": 450
+    },
+    {
+      "id": "loss-insurance-100",
+      "kind": "loss_insurance",
+      "params": { "percent":  100 },
+      "title": {
+        "en": "Lose nothing on a box you win: the whole loss comes back",
+        "vi": "Không lỗ khi thắng hộp: được hoàn toàn bộ số tiền lỗ"
+      },
+      "price": 1200
+    },
+    {
+      "id": "clue-cashback-100",
+      "kind": "clue_cashback",
+      "params": { "percent":  100 },
+      "title": {
+        "en": "Get back everything you spend on clues this game",
+        "vi": "Hoàn lại toàn bộ số tiền bạn chi cho manh mối trong ván này"
+      },
+      "price": 600
+    },
+    {
+      "id": "commission-5",
+      "kind": "commission",
+      "params": { "percent":  5 },
+      "title": {
+        "en": "Get 5% of what other players pay for the box",
+        "vi": "Nhận 5% số tiền người chơi khác trả để thắng hộp"
+      },
+      "price": 450
+    },
+    {
+      "id": "commission-20",
+      "kind": "commission",
+      "params": { "percent":  20 },
+      "title": {
+        "en": "Get 20% of what other players pay for the box",
+        "vi": "Nhận 20% số tiền người chơi khác trả để thắng hộp"
+      },
+      "price": 2200
     }
   ]
 }

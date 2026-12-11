@@ -59,6 +59,14 @@ export const BUFF_KIND_PARAMS = {
   extra_purchases: z.object({ count: z.int().min(1).max(5).default(1) }).strict(),
   /** The buyer gets `percent` of what other players pay for the box parts they win. */
   commission: z.object({ percent }).strict(),
+  /** If another player calls the final auction, the buyer gets `percent` of the penalty that player pays (section 7.6). */
+  final_penalty_share: z.object({ percent: z.int().min(1).max(200) }).strict(),
+  /** The bank pays back `percent` of the price of every box part the buyer wins, profit or loss. */
+  win_rebate: z.object({ percent }).strict(),
+  /** If the buyer wins no box part, they get `percent` of the whole box's value (items plus cash, without item buffs). */
+  consolation: z.object({ percent }).strict(),
+  /** On box parts the buyer wins at a profit (value plus item buff bonus above the price), the bank adds `percent` of that profit. */
+  profit_boost: z.object({ percent: z.int().min(1).max(200) }).strict(),
 } as const;
 
 /** Kinds that change the opened box's items, for box (or half) winners only. The others are rule buffs. */

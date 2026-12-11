@@ -280,6 +280,10 @@ If the winner paid more than the box is worth, 75% of that loss (`BOX_LOSS_SHARE
 | `loss_insurance` | On box parts the buyer wins at a loss (price above the part's value plus its item buff bonus), the bank pays back `percent` of the loss. The loss shared with the other players doesn't change. | At the reveal |
 | `clue_cashback` | The buyer gets back `percent` of what they spent on clues this game (personal purchases and clue auctions). | At the reveal |
 | `commission` | The buyer gets `percent` of what other players paid for the box parts they won (price only, not the fee). | At the reveal |
+| `final_penalty_share` | If another player calls the final auction, the buyer gets `percent` of the penalty that player actually pays (nothing if theirs was waived). The bank pays it. | At the reveal |
+| `win_rebate` | The bank pays back `percent` of the price of every box part the buyer wins, profit or loss. | At the reveal |
+| `consolation` | If the buyer wins no box part, they get `percent` of the whole box's value. | At the reveal |
+| `profit_boost` | On box parts the buyer wins at a profit (value plus item buff bonus above the price), the bank adds `percent` of that profit. | At the reveal |
 
 Stacked buffs of the same kind add up, but insurance never pays back more than the loss, and cashback never more than the clue spending. Money a rule buff pays is a `buff_bonus` transaction. It isn't part of a box part's value, so it doesn't change the loss share or the final call penalty.
 
