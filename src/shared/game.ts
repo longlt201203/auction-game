@@ -134,6 +134,20 @@ export interface BoxSale {
   fee: number;
 }
 
+/**
+ * The investment fund at the reveal (section 7.10): what players paid for clues and buffs this game, and the share
+ * paid to the poorest player who won no box part. Hidden during play: it would give away private purchases.
+ */
+export interface InvestmentFund {
+  /** Everything paid for clues and buffs this game (personal purchases and clue auctions). */
+  total: number;
+  /** What was paid out: `each` × the recipients (0 when nobody could get it). */
+  payout: number;
+  each: number;
+  /** The poorest players who won no box part (several on a tie); empty when there was nothing to pay. */
+  recipientIds: string[];
+}
+
 /** Who called the final auction ("tranh đấu giá"), in which round, and the penalty share they owe (public). */
 export interface FinalCall {
   playerId: string;
@@ -166,6 +180,8 @@ export type StageView =
       winnerIds: string[];
       /** The final call and the penalty its caller paid at the reveal (included in their final money). */
       finalCall: (FinalCall & { amount: number }) | null;
+      /** The investment fund and who it paid (section 7.10). */
+      investmentFund: InvestmentFund;
       /**
        * Every buff bought in the game (secret until now). Applied ones (box or half winners') come first, in the
        * order they were applied; then the rest, by player and purchase order.

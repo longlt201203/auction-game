@@ -216,6 +216,20 @@ export const vi: Messages = {
     boxBadge: "hộp",
     partName: (part) => PART_NAMES[part],
     partBadge: (part) => (part === "whole" ? "hộp" : PART_LOWER[part]),
+    fundBadge: "quỹ",
+    investmentFund: (p): ReactNode => (
+      <>
+        Quỹ đầu tư: {p.total} đã được chi cho manh mối và buff. Phần {p.percent} của quỹ, {p.payout}, thuộc về{" "}
+        {p.names.join(" và ")}
+        {p.names.length > 1 ? ", chia đều: những người chơi nghèo nhất" : ": người chơi nghèo nhất"} không thắng phần hộp nào.
+      </>
+    ),
+    investmentFundKept: (p): ReactNode => (
+      <>
+        Quỹ đầu tư: {p.total} đã được chi cho manh mối và buff. Ai cũng thắng một phần hộp, nên toàn bộ quỹ thuộc về
+        ngân hàng.
+      </>
+    ),
     saleWorth: (p): ReactNode => (
       <>
         {PART_NAMES[p.part]}, trị giá {p.worth}:
@@ -412,6 +426,7 @@ export const vi: Messages = {
           "Vật phẩm bị đường cắt đi qua có giá trị = giá trị ÷ (rộng + cao) × số hàng hoặc cột của nó trong nửa đó. Tiền mặt chia đều.",
           `Người thắng trả thêm phí cho nhà cái ngoài giá thắng: ${p.boxFeeHalf} cho mỗi nửa, ${p.boxFeeWhole} cho cả hộp. Giá đặt cộng phí không được vượt quá số tiền của bạn.`,
           `Mỗi người thắng nhận giá trị nửa hộp của mình khi mở hộp, sau phiên đấu giá cuối. Nếu trả quá cao, ${p.lossShare} khoản lỗ (không tính phí) được chia cho những người chơi khác.`,
+          `Mọi khoản chi cho manh mối và buff (kể cả đấu giá manh mối) được đưa vào quỹ đầu tư. Khi mở hộp, ${p.fundShare} quỹ thuộc về người chơi nghèo nhất không thắng phần hộp nào.`,
         ],
       },
       {

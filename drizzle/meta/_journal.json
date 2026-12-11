@@ -92,6 +92,13 @@
       "when": 1796903148137,
       "tag": "0012_box_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796956928883,
+      "tag": "0013_investment_fund",
+      "breakpoints": true
     }
   ]
 }

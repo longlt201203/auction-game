@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { CopyIcon, GavelIcon, PackageOpenIcon, PlayIcon, SearchIcon, SparklesIcon, TrophyIcon } from "lucide-react";
+import { CopyIcon, GavelIcon, PackageOpenIcon, PiggyBankIcon, PlayIcon, SearchIcon, SparklesIcon, TrophyIcon } from "lucide-react";
 import { toast } from "sonner";
 import { MysteryBoxGrid } from "@/components/boxes/mystery-box-grid";
 import { useBoxReveal } from "@/components/boxes/use-box-reveal";
@@ -15,11 +15,12 @@ import { cn } from "@/lib/utils";
 import { animate } from "animejs";
 import { burstConfetti, enter, pop, settle, useAnime, useAnimateOnChange } from "@/lib/motion";
 import { MotionIn } from "@/components/motion";
-import type { AuctionView, BidEvent, BoxSale, GameView, StageView } from "@/shared/game";
+import type { AuctionView, BidEvent, BoxSale, GameView, InvestmentFund, StageView } from "@/shared/game";
 import type { PlacedItem } from "@/shared/boxes";
 import type { RevealedBuff } from "@/shared/buffs";
 import {
   BOX_LOSS_SHARE_BP,
+  INVESTMENT_FUND_PAYOUT_BP,
   MAX_PLAYERS,
   MIN_PLAYERS,
   MIN_RAISE,
@@ -95,6 +96,29 @@ function StageContent({ view, actions }: { view: GameView; actions: GameActions 
         </Card>
       );
   }
+}
+
+/** The investment fund at the results (section 7.10): what went in, and who got its share. Nothing if empty. */
+function InvestmentFundNote({ view, fund }: { view: GameView; fund: InvestmentFund }) {
+  const { t, n } = useI18n();
+  if (fund.total === 0) return null;
+  const percent = `${n(INVESTMENT_FUND_PAYOUT_BP / 100)}%`;
+  const total = <Money amount={fund.total} tone="price" />;
+  return (
+    <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+      <PiggyBankIcon className="mt-0.5 size-4 shrink-0 text-emerald-300" aria-hidden />
+      <span>
+        {fund.recipientIds.length > 0
+          ? t.results.investmentFund({
+              total,
+              percent,
+              payout: <Money amount={fund.payout} tone="gain" signed />,
+              names: fund.recipientIds.map((id) => nameOf(view, id, t)),
+            })
+          : t.results.investmentFundKept({ total })}
+      </span>
+    </p>
+  );
 }
 
 function nameOf(view: GameView, playerId: string | null, t: Messages): string {
@@ -838,6 +862,11 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
                           {t.results.partBadge(sale.part)}
                         </Badge>
                       ))}
+                    {stage.investmentFund.recipientIds.includes(s.playerId) && (
+                      <Badge className="ml-2 bg-emerald-500/15 text-emerald-300">
+                        {t.results.fundBadge}
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
                     {s.spentOnClues + s.spentOnBuffs > 0 ? (
@@ -866,6 +895,7 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
               })}
             </p>
           )}
+          <InvestmentFundNote view={view} fund={stage.investmentFund} />
         </CardContent>
         <CardFooter>
           <Link href="/" className={buttonVariants()}>

@@ -55,6 +55,7 @@ export const TRANSACTION_REASONS = [
   "final_call_penalty",
   "buff_purchase",
   "buff_bonus",
+  "investment_fund",
   "adjustment",
 ] as const;
 export type TransactionReason = (typeof TRANSACTION_REASONS)[number];
@@ -177,6 +178,13 @@ export const BUFF_OFFER_COUNT = 2;
  * loss is unchanged: the shared money comes out of what they paid, not on top of it.
  */
 export const BOX_LOSS_SHARE_BP = 7_500;
+
+/**
+ * The investment fund ("quỹ đầu tư", section 7.10 of the concept doc): everything players pay for clues and buffs
+ * in a game (personal purchases and clue auctions) goes into it. At the reveal this share of it goes to the poorest
+ * player who won no box part (split on a tie); the rest stays with the bank. Basis points.
+ */
+export const INVESTMENT_FUND_PAYOUT_BP = 3_000;
 
 /**
  * The most money a player can play with in one game (section 7.1). At the start of every game, anything above it

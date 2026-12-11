@@ -11,6 +11,7 @@ import type { BoxSize } from "@/shared/box-size";
 import {
   LIVE_BID_LIMIT,
   BOX_LOSS_SHARE_BP,
+  INVESTMENT_FUND_PAYOUT_BP,
   BOX_FEE_BP,
   GAME_STAKE_CAP,
   CLUE_DRAW_COUNTS,
@@ -57,6 +58,7 @@ export function RulesCard({
     boxBidLimit: LIVE_BID_LIMIT.box,
     clueBidLimit: LIVE_BID_LIMIT.clue,
     lossShare: `${BOX_LOSS_SHARE_BP / 100}%`,
+    fundShare: `${INVESTMENT_FUND_PAYOUT_BP / 100}%`,
     stakeCap: n(GAME_STAKE_CAP),
     boxFeeWhole: `${n(BOX_FEE_BP.whole / 100)}%`,
     boxFeeHalf: `${n(BOX_FEE_BP.top / 100)}%`,

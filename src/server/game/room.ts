@@ -25,6 +25,7 @@ import type { ClueContent } from "@/shared/clues";
 import { itemInPart, itemShare, partValue, SPLIT_HALVES } from "@/shared/box-split";
 import {
   BOX_LOSS_SHARE_BP,
+  INVESTMENT_FUND_PAYOUT_BP,
   BUFF_OFFER_COUNT,
   CLUE_ROUNDS,
   canCallFinal,
@@ -55,6 +56,7 @@ import type {
   BoxValueModel,
   ClueSource,
   FinalCall,
+  InvestmentFund,
   GameView,
   KnownClue,
   StageView,
@@ -182,6 +184,7 @@ type Stage =
       type: "finished";
       boxSales: BoxSale[];
       finalCall: (FinalCall & { amount: number }) | null;
+      investmentFund: InvestmentFund;
       /** Frozen when the game ends, so players leaving afterwards don't change the results. */
       standings: Standing[];
       buffs: RevealedBuff[];
@@ -208,6 +211,8 @@ export class GameRoom {
   private ruleBonus = new Map<string, number>();
   /** At the reveal: the final call penalty actually charged, for final_penalty_share buffs. */
   private penaltyPaid: { callerId: string; amount: number } | null = null;
+  /** The investment fund (section 7.10): what players paid for clues and buffs this game. */
+  private fund = 0;
   /** The final auction's parts, in the order sold: ["whole"] after a final call, otherwise the two halves. */
   private boxParts: BoxPart[] = [];
   /** Box parts sold so far: winners have paid, but get the parts' value only at the reveal. */
@@ -500,6 +505,7 @@ export class GameRoom {
     // Clue draws are seeded from the box so a game is reproducible from its box seed.
     this.drawer = new GameClueDrawer(getClueDefinitions(), clueContext, createRng((box.seed ^ 0x9e3779b9) >>> 0));
     this.buffRng = createRng((box.seed ^ 0x5bd1e995) >>> 0);
+    this.fund = 0;
     this.boxParts = [];
     this.boxSales = [];
     this.finalCall = null;
@@ -681,6 +687,7 @@ export class GameRoom {
       winner.balance -= a.price + fee;
       if (a.kind === "clue" && a.clue) {
         winner.spentOnClues += a.price;
+        this.fund += a.price;
         this.learn(winner, a.clue.id, a.clue.content, "auction", a.price);
       }
     }
@@ -717,6 +724,8 @@ export class GameRoom {
     }
     const boxSales = this.settleBoxSales();
     const buffs = this.settleBuffs(boxSales);
+    // Last, so "poorest" counts everything else the reveal paid.
+    const investmentFund = this.payInvestmentFund(boxSales);
     db.finishGame(this.gameId);
     // The money set aside for this game is free again.
     for (const p of this.seated()) p.reserve = 0;
@@ -737,6 +746,7 @@ export class GameRoom {
       finalCall,
       standings,
       buffs,
+      investmentFund,
     };
     this.ready.clear();
     this.updateAbandonTimer();
@@ -854,6 +864,28 @@ export class GameRoom {
         })),
       )
       .sort((a, b) => rank(a.buffId) - rank(b.buffId));
+  }
+
+  /**
+   * The investment fund (section 7.10): INVESTMENT_FUND_PAYOUT_BP of it goes to the player with the least money
+   * (their whole balance, after everything else the reveal paid) among those who won no box part. A tie splits it
+   * evenly, rounded down. The rest, and all of it when every player won a part, stays with the bank.
+   */
+  private payInvestmentFund(sales: BoxSale[]): InvestmentFund {
+    const total = this.fund;
+    const winners = new Set(sales.map((sale) => sale.winnerId));
+    const candidates = this.seated().filter((p) => !winners.has(p.id));
+    const share = Math.floor((total * INVESTMENT_FUND_PAYOUT_BP) / 10_000);
+    if (share === 0 || candidates.length === 0) return { total, payout: 0, each: 0, recipientIds: [] };
+    const lowest = Math.min(...candidates.map((p) => p.balance));
+    const poorest = candidates.filter((p) => p.balance === lowest);
+    const each = Math.floor(share / poorest.length);
+    if (each === 0) return { total, payout: 0, each: 0, recipientIds: [] };
+    for (const p of poorest) {
+      db.applyMoney(p.gamePlayerId!, each, "investment_fund");
+      p.balance += each;
+    }
+    return { total, payout: each * poorest.length, each, recipientIds: poorest.map((p) => p.id) };
   }
 
   /**
@@ -1023,6 +1055,7 @@ export class GameRoom {
     offer.pricePaid = pay;
     p.balance -= pay;
     p.spentOnClues += pay;
+    this.fund += pay;
     this.learn(p, clueId, offer.content, "purchase", pay);
     this.afterPurchase(s, p, offer.content.price, pay);
   }
@@ -1099,6 +1132,7 @@ export class GameRoom {
     offer.pricePaid = pay;
     p.balance -= pay;
     p.spentOnBuffs += pay;
+    this.fund += pay;
     // Added before afterPurchase, so an extra purchase buff can be used in the phase it was bought in. It can't
     // pay for itself: afterPurchase uses the oldest free or extra purchase left, and this purchase needed one
     // already to be made.
@@ -1301,6 +1335,7 @@ export class GameRoom {
           standings,
           winnerIds: standings.filter((x) => x.balance === top).map((x) => x.playerId),
           finalCall: s.finalCall,
+          investmentFund: s.investmentFund,
           buffs: s.buffs,
         };
       }

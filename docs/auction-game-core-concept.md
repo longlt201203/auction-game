@@ -308,3 +308,14 @@ Decided with the project owner. Implemented in `src/shared/box-split.ts` (the ru
 - **One reveal:** a winner pays their bid when their half's auction ends. Values, loss shares (section 7.4) and buff bonuses (section 7.8) are paid together at the reveal, after the last auction, so nobody learns a half's value before the other half is sold.
 - **Estimate:** the estimated box value (section 7.5) stays an estimate of the whole box. The final auction panel says so while a half is on sale.
 - **Results:** the opened box shows the cut and each half's winner. Each sale lists the half's value, the price paid, the profit or loss, the buff bonus and any loss shared. The standings show which half or halves each player won.
+
+### 7.10. Investment Fund ("quỹ đầu tư")
+
+Decided with the project owner, to give a player who falls behind a way back. Implemented in `GameRoom.payInvestmentFund` (`src/server/game/room.ts`).
+
+- **What goes in:** every amount a player actually pays for clues and buffs during a game: personal clue and buff purchases (a free purchase adds nothing) and won clue auctions. Bank fees, box prices and the final call penalty don't go in. The fund starts empty in every game.
+- **Payout:** at the reveal, after everything else is settled (box values, loss shares, final call penalty, buffs), `INVESTMENT_FUND_PAYOUT_BP` (30%) of the fund goes to the player with the least money among those who won no box part. With halves, both halves' winners are excluded. Money is the whole balance, the reserve above the stake cap included (section 7.1).
+- **Ties:** players tied for the least money split the payout evenly, rounded down.
+- **The rest:** the other 70%, any rounding, and the whole fund when every player won a part (or nobody spent anything), stays with the bank. Nothing carries over to the next game.
+- **Paid by:** the bank, as an `investment_fund` transaction. Buffs that pay back clue spending (`clue_cashback`) don't take anything out of the fund.
+- **Information:** the fund isn't shown during play, because its total would give away private purchases and secret buffs (section 7.5). The results show its total, the payout and who got it.

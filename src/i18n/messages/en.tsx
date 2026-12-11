@@ -37,6 +37,8 @@ export interface RuleParams {
   boxBidLimit: number;
   clueBidLimit: number;
   lossShare: string;
+  /** Share of the investment fund paid to the poorest player at the reveal ("50%"). */
+  fundShare: string;
   /** Most money a player can play with in one game (GAME_STAKE_CAP). */
   stakeCap: string;
   /** The bank's fee on a won box auction: whole box and each half ("5%"). */
@@ -266,6 +268,20 @@ export const en = {
     boxBadge: "box",
     partName: (part: BoxPart) => PART_NAMES[part],
     partBadge: (part: BoxPart) => (part === "whole" ? "box" : PART_LOWER[part]),
+    fundBadge: "fund",
+    investmentFund: (p: { total: ReactNode; percent: string; payout: ReactNode; names: string[] }): ReactNode => (
+      <>
+        Investment fund: {p.total} was paid for clues and buffs. Its {p.percent} share, {p.payout}, goes to{" "}
+        {p.names.join(" and ")}
+        {p.names.length > 1 ? ", split evenly: the poorest players" : ": the poorest player"} who won no part of the box.
+      </>
+    ),
+    investmentFundKept: (p: { total: ReactNode }): ReactNode => (
+      <>
+        Investment fund: {p.total} was paid for clues and buffs. Everyone won a part of the box, so the whole fund goes
+        to the bank.
+      </>
+    ),
     saleWorth: (p: { part: BoxPart; worth: ReactNode }): ReactNode => (
       <>
         {PART_NAMES[p.part]}, worth {p.worth}:
@@ -463,6 +479,7 @@ export const en = {
           "An item the cut goes through is worth value ÷ (width + height) × its rows or columns in that half. Cash is split evenly.",
           `The winner pays the bank a fee on top of their bid: ${p.boxFeeHalf} for a half, ${p.boxFeeWhole} for the whole box. Your bid plus the fee must fit in your money.`,
           `Each winner gets their half's value when the box opens, after the last auction. If they overpaid, ${p.lossShare} of the loss (without the fee) goes to the other players.`,
+          `Everything paid for clues and buffs (clue auctions included) goes into an investment fund. When the box opens, ${p.fundShare} of it goes to the poorest player who won no part of the box.`,
         ],
       },
       {
