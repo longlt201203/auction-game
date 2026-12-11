@@ -54,14 +54,15 @@ The size is a global admin setting (`/admin/box-size`). A game's box keeps the s
 
 ## 4. Item System
 
-The item catalog defines only what an item is: its name, category and picture. Its size, rarity and monetary value are not fixed. They are generated each time the item is placed in a mystery box, so the same catalog item can appear with a different size, rarity and value in different boxes.
+The item catalog defines what an item is: its name, category and picture, plus two optional limits an admin can set: the rarities it may have and a fixed price. Otherwise its size, rarity and monetary value are not fixed. They are generated each time the item is placed in a mystery box, so the same catalog item can appear with a different size, rarity and value in different boxes.
 
 | Attribute | Source |
 | --- | --- |
 | Name, category, picture | Item catalog |
-| Rarity | Generated per placement, using the configured rarity rates |
+| Allowed rarities, fixed price | Item catalog (optional; every rarity and no fixed price by default) |
+| Rarity | Generated per placement, using the configured rarity rates, among the item's allowed rarities |
 | Size | Generated per placement |
-| Value | Generated per placement: within the configured value range for its rarity, times its category's value multiplier |
+| Value | The item's fixed price, if it has one; otherwise generated per placement: within the configured value range for its rarity, times its category's value multiplier |
 
 ### 4.1. Item Size
 
@@ -83,6 +84,8 @@ There are five rarity tiers, listed from lowest to highest. Each tier has a conf
 | S | |
 | Z | Highest |
 
+**Allowed rarities per item** (decided with the project owner): an admin can limit an item to some rarities (at least one). Generation draws the rarity first, by the rates, and then the category and item among those that allow that rarity: a category has an equal chance among the categories with an item allowing the drawn rarity, and an item an equal chance among those items in it. So the rarity rates still hold as long as every rarity has at least one item that allows it; a rarity no enabled item allows is never drawn, and the other rarities share its weight. Players see an item's allowed rarities in the in-game catalog (they're public, like multipliers).
+
 ### 4.3. Item Categories
 
 Each catalog item belongs to one category. Categories are managed by admins: each has a name, an optional icon (also shown for its items that have no picture) and a **value multiplier**. When an item is drawn for a box, every category that has at least one item has an equal chance of being chosen.
@@ -103,6 +106,8 @@ These multipliers are placeholders for balancing.
 ### 4.4. Item Value
 
 Each placed item has a monetary value that contributes to the total value of the mystery box. A base value is drawn uniformly from a configurable value range (minimum and maximum) for the item's rarity, then multiplied by the category's value multiplier and rounded to a whole number. For example, a base value of 1,000 in a ×1.5 category gives 1,500. The value stored for a placement is the final value, so later multiplier changes don't affect past boxes.
+
+**Fixed price** (decided with the project owner): an admin can give a catalog item a fixed price (a whole number ≥ 0). Every placement of that item is then worth exactly that price, whatever rarity it gets, and the category multiplier doesn't apply. The price is public: players see it in the in-game catalog. The players' value estimate widens each rarity's range so it still covers fixed-price items that may get that rarity (`widenValueRanges` in `src/shared/estimate.ts`), which keeps the guaranteed range guaranteed; the rarity reference card still shows the configured ranges. Item buffs (section 7.8) ignore both limits: an upgrade can lift an item out of its allowed rarities, and change a fixed price. No item buff is currently in the buff config.
 
 ### 4.5. Clues
 
@@ -319,3 +324,13 @@ Decided with the project owner, to give a player who falls behind a way back. Im
 - **The rest:** the other 70%, any rounding, and the whole fund when every player won a part (or nobody spent anything), stays with the bank. Nothing carries over to the next game.
 - **Paid by:** the bank, as an `investment_fund` transaction. Buffs that pay back clue spending (`clue_cashback`) don't take anything out of the fund.
 - **Information:** the fund isn't shown during play, because its total would give away private purchases and secret buffs (section 7.5). The results show its total, the payout and who got it.
+
+### 7.11. Results Statistics and Ranking
+
+Display only: no rule depends on these. Built by `GameRoom.recordStandings` (`src/server/game/room.ts`) when the game ends; the UI is `src/components/game/results-standings.tsx`.
+
+- **Standings:** the game's players, richest first, with competition ranks: players with the same money share a rank (1, 1, 3), the same tie rule as winning (section 7.4).
+- **Money flow:** for each player, where their money went this game (`MoneyFlow`): money out (clues, including clue auctions; buffs; box bids; bank fees; the final call penalty) and money in (box value, loss shares, buff payouts, the investment fund). The parts add up to the game's gain or loss. A buff's saving (like a waived fee) isn't a line: the money was never paid.
+- **Return on spending:** gain or loss ÷ money out, as a percentage; not shown when the player spent nothing.
+- **Room record:** per player, over the games they played in the room: games, wins (ties count as wins), total gain or loss, best and worst game. Kept in memory with the room, so it's lost when the room closes or the server restarts, and a player who leaves and rejoins starts over.
+- **Room ranking:** everyone who has played a game in the room, players who sat the last one out included, richest first (money carries over, section 7.7). Shown once the room has a second game or a player who sat one out; before that it would repeat the standings.

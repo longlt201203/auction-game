@@ -23,6 +23,7 @@ import {
   DEFAULT_CATEGORY_MULTIPLIER_BP,
   RATE_TOTAL_BP,
   TRANSACTION_REASONS,
+  type ItemRarity,
 } from "../../shared/game-constants";
 
 const id = () =>
@@ -110,6 +111,8 @@ export const itemCategories = sqliteTable(
     iconUrl: text("icon_url"),
     /** Value multiplier in basis points (10000 = ×1): an item's value is its rarity value × this. */
     valueMultiplierBp: integer("value_multiplier_bp").notNull().default(DEFAULT_CATEGORY_MULTIPLIER_BP),
+    /** Disabled categories keep their items but box generation skips them (and the players' catalog omits them). */
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [
@@ -135,6 +138,19 @@ export const itemDefinitions = sqliteTable(
       .references(() => itemCategories.id, { onDelete: "restrict" }),
     /** Optional picture: an uploaded file ("/api/uploads/<file>") or an external http(s) URL. */
     imageUrl: text("image_url"),
+    /** Disabled items stay in the catalog (and in past boxes) but box generation skips them. */
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    /**
+     * The rarities a placement of this item may get (JSON array of ITEM_RARITIES, non-empty, validated by the
+     * API); null = every rarity.
+     */
+    rarities: text("rarities", { mode: "json" }).$type<ItemRarity[]>(),
+    /**
+     * Fixed value: every placement of the item is worth exactly this, whatever its rarity, without the category
+     * multiplier. null = drawn from the rarity's value range as usual. ≥ 0, validated by the API (no CHECK, which
+     * would rebuild the table).
+     */
+    fixedPrice: integer("fixed_price"),
   },
   (t) => [index("item_definitions_category_idx").on(t.categoryId)],
 );

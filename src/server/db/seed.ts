@@ -89,7 +89,14 @@ const result = db.transaction((tx) => {
   if (newItems.length > 0) {
     tx.insert(itemDefinitions)
       .values(
-        newItems.map((i) => ({ name: i.name, categoryId: categoryIds.get(lower(i.category))!, imageUrl: i.imageUrl })),
+        newItems.map((i) => ({
+          name: i.name,
+          categoryId: categoryIds.get(lower(i.category))!,
+          imageUrl: i.imageUrl,
+          enabled: i.enabled,
+          rarities: i.rarities.length === ITEM_RARITIES.length ? null : i.rarities,
+          fixedPrice: i.fixedPrice,
+        })),
       )
       .run();
   }

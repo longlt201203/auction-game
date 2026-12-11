@@ -1,5 +1,5 @@
 ﻿import type { ClueKind } from "@/shared/clues";
-import { estimateBoxValue } from "@/shared/estimate";
+import { estimateBoxValue, modelValueRanges } from "@/shared/estimate";
 import type { GameView } from "@/shared/game";
 import { MIN_RAISE } from "@/shared/game-constants";
 
@@ -66,7 +66,7 @@ export function chooseBossAction(
 
   const { likely, guaranteed } = estimateBoxValue(
     knownClues,
-    valueModel.valueRanges,
+    modelValueRanges(valueModel),
     valueModel.catalog.map(({ name, valueMultiplierBp }) => ({ name, multiplierBp: valueMultiplierBp })),
     valueModel.boxSize.width * valueModel.boxSize.height,
     valueModel.prior,

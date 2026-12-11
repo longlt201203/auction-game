@@ -99,6 +99,20 @@
       "when": 1796956928883,
       "tag": "0013_investment_fund",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796958070134,
+      "tag": "0014_catalog_enabled",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796958390871,
+      "tag": "0015_item_rarities_fixed_price",
+      "breakpoints": true
     }
   ]
 }

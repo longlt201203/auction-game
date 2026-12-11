@@ -3,7 +3,7 @@
 // The player's estimate of the box's total value, from their own clues (src/shared/estimate.ts).
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
-import { estimateBoxValue, type BoxEstimate, type Range } from "@/shared/estimate";
+import { estimateBoxValue, modelValueRanges, type BoxEstimate, type Range } from "@/shared/estimate";
 import type { GameView } from "@/shared/game";
 import { useI18n } from "@/i18n";
 
@@ -16,7 +16,7 @@ export function useBoxEstimate(view: GameView | null): BoxEstimate | null {
       knownClues && valueModel
         ? estimateBoxValue(
             knownClues,
-            valueModel.valueRanges,
+            modelValueRanges(valueModel),
             valueModel.catalog.map((c) => ({ name: c.name, multiplierBp: c.valueMultiplierBp })),
             valueModel.boxSize.width * valueModel.boxSize.height,
             valueModel.prior,

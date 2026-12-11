@@ -6,6 +6,9 @@
 import { useMemo, useState } from "react";
 import { ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
 import { CategoryIcon, ItemImage } from "@/components/items/item-image";
+import { RarityBadge } from "@/components/items/item-visuals";
+import { ITEM_RARITIES } from "@/shared/game-constants";
+import { Money } from "./money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/i18n";
@@ -110,6 +113,18 @@ export function CatalogCard({ catalog }: { catalog: CatalogCategory[] }) {
                           iconClassName="size-4 text-muted-foreground"
                         />
                         <span className="truncate">{item.name}</span>
+                        {item.rarities && item.rarities.length < ITEM_RARITIES.length && (
+                          <span className="flex shrink-0 gap-0.5" title={t.catalog.raritiesHint(item.rarities.join(", "))}>
+                            {item.rarities.map((r) => (
+                              <RarityBadge key={r} rarity={r} className="h-4 w-5 px-0 text-[10px]" />
+                            ))}
+                          </span>
+                        )}
+                        {item.fixedPrice != null && (
+                          <span className="ml-auto shrink-0 text-xs" title={t.catalog.fixedPriceHint}>
+                            <Money amount={item.fixedPrice} tone="price" />
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

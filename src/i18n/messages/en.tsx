@@ -269,6 +269,37 @@ export const en = {
     partName: (part: BoxPart) => PART_NAMES[part],
     partBadge: (part: BoxPart) => (part === "whole" ? "box" : PART_LOWER[part]),
     fundBadge: "fund",
+    flow: {
+      clues: "Clues",
+      buffs: "Buffs",
+      boxBids: "Box bids",
+      boxFees: "Bank fees",
+      boxValue: "Box value",
+      lossShares: "Loss shares",
+      buffBonus: "Buff payouts",
+      finalCallPenalty: "Final call penalty",
+      investmentFund: "Investment fund",
+    },
+    moneyIn: "Money in",
+    moneyOut: "Money out",
+    nothingMoved: "Nothing",
+    net: "Gain / loss this game",
+    roi: "Return on spending",
+    breakdownToggle: (name: string) => `Money breakdown for ${name}`,
+    breakdownHint: "Click a player to see where their money went.",
+    counts: (p: { clues: number; buffs: number }) =>
+      `${p.clues} clue${p.clues === 1 ? "" : "s"}, ${p.buffs} buff${p.buffs === 1 ? "" : "s"}`,
+    record: (p: { games: number; wins: number }) =>
+      `In this room: ${p.games} game${p.games === 1 ? "" : "s"}, ${p.wins} win${p.wins === 1 ? "" : "s"}`,
+    roomRanking: "Room ranking",
+    roomRankingHint: "Money carries over between games: everyone who has played here, richest first.",
+    games: "Games",
+    wins: "Wins",
+    totalProfit: "Total gain / loss",
+    bestGame: "Best game",
+    worstGame: "Worst game",
+    money: "Money",
+    satOut: "sat out",
     investmentFund: (p: { total: ReactNode; percent: string; payout: ReactNode; names: string[] }): ReactNode => (
       <>
         Investment fund: {p.total} was paid for clues and buffs. Its {p.percent} share, {p.payout}, goes to{" "}
@@ -500,6 +531,8 @@ export const en = {
     clearSearch: "Clear search",
     noMatches: (q: string) => `No items match "${q}".`,
     multiplierHint: (x: string) => `Items in this category are worth ×${x} their rarity value`,
+    raritiesHint: (list: string) => `Only comes in these rarities: ${list}`,
+    fixedPriceHint: "Fixed price: always worth exactly this, whatever its rarity (no category multiplier)",
   },
   estimate: {
     title: "Your estimate of the box value",

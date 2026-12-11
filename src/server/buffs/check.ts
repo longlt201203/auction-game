@@ -4,7 +4,12 @@
 // average; the others are listed with "in play".
 import buffsFile from "@/config/buffs.json";
 import { createRng, generateBox } from "@/server/boxes/generate";
-import { DEFAULT_BOX_SIZE, DEFAULT_RARITY_RATES_BP, DEFAULT_RARITY_VALUE_RANGES } from "@/shared/game-constants";
+import {
+  DEFAULT_BOX_SIZE,
+  DEFAULT_RARITY_RATES_BP,
+  DEFAULT_RARITY_VALUE_RANGES,
+  ITEM_RARITIES,
+} from "@/shared/game-constants";
 import type { ItemDefinition } from "@/shared/items";
 import { isItemBuff } from "@/shared/buffs";
 import { applyBuffs } from "./apply";
@@ -33,7 +38,7 @@ const categories = (
   ] as const
 ).map(([name, valueMultiplierBp]) => ({ id: name, name, iconUrl: null, valueMultiplierBp }));
 const catalog: ItemDefinition[] = categories.flatMap((category) =>
-  [1, 2, 3].map((n) => ({ id: `${category.id}-${n}`, name: `${category.name} item ${n}`, categoryId: category.id, imageUrl: null, category })),
+  [1, 2, 3].map((n) => ({ id: `${category.id}-${n}`, name: `${category.name} item ${n}`, categoryId: category.id, imageUrl: null, category, enabled: true, categoryEnabled: true, rarities: [...ITEM_RARITIES], fixedPrice: null })),
 );
 
 const problems: string[] = [];

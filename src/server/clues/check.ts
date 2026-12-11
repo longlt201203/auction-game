@@ -9,12 +9,14 @@ import {
   CLUE_DRAW_COUNTS,
   DEFAULT_RARITY_RATES_BP,
   DEFAULT_RARITY_VALUE_RANGES,
+  ITEM_RARITIES,
+  type ItemRarity,
 } from "@/shared/game-constants";
 import type { ItemDefinition } from "@/shared/items";
 import { ClueConfigError, parseClueFile } from "./definitions";
 import { drawGameClues } from "./draw";
 import { buildClue, ClueTemplateError, type ClueContext } from "./evaluate";
-import { estimateBoxValue } from "@/shared/estimate";
+import { estimateBoxValue, widenValueRanges } from "@/shared/estimate";
 import { simulateEstimatePrior } from "@/server/boxes/prior";
 import type { ClueContent } from "@/shared/clues";
 
@@ -54,14 +56,35 @@ const categories = (
   ] as const
 ).map(([name, valueMultiplierBp]) => ({ id: name, name, iconUrl: null, valueMultiplierBp }));
 const estimateCatalog = categories.map((c) => ({ name: c.name, multiplierBp: c.valueMultiplierBp }));
-const catalog: ItemDefinition[] = categories.flatMap((category) =>
-  [1, 2, 3].map((n) => ({
-    id: `${category.id}-${n}`,
-    name: `${category.name} item ${n}`,
-    categoryId: category.id,
-    imageUrl: null,
-    category,
-  })),
+const standIn = (
+  category: (typeof categories)[number],
+  n: number,
+  rarities: ItemRarity[] = [...ITEM_RARITIES],
+  fixedPrice: number | null = null,
+): ItemDefinition => ({
+  id: `${category.id}-${n}`,
+  name: `${category.name} item ${n}`,
+  categoryId: category.id,
+  imageUrl: null,
+  category,
+  enabled: true,
+  categoryEnabled: true,
+  rarities,
+  fixedPrice,
+});
+const byName = (name: string) => categories.find((c) => c.name === name)!;
+const catalog: ItemDefinition[] = [
+  ...categories.flatMap((category) => [1, 2, 3].map((n) => standIn(category, n))),
+  // Admin item settings the estimate must still be right about: fixed prices outside their rarities' ranges
+  // (far below a Z, far above a C) and an item limited to the top rarities.
+  standIn(byName("Food"), 4, ["S", "Z"], 15),
+  standIn(byName("Jewelry"), 4, ["C"], 9_000),
+  standIn(byName("Electronics"), 4, ["A", "S"]),
+];
+// What players get: the rarity ranges widened for the fixed prices (modelValueRanges).
+const estimateRanges = widenValueRanges(
+  DEFAULT_RARITY_VALUE_RANGES,
+  catalog.map((i) => ({ rarities: i.rarities, fixedPrice: i.fixedPrice, multiplierBp: i.category.valueMultiplierBp })),
 );
 
 // Typical-box ranges from other seeds than the boxes tested below.
@@ -109,7 +132,7 @@ for (let seed = 1; seed <= BOXES; seed++) {
     const subsets = [all, ...[3, 6, 12].map((n) => [...all].sort(() => pickRng() - 0.5).slice(0, n))];
     for (const clues of subsets) {
       const known = clues.map((c) => ({ kind: c.kind, variant: c.variant ?? "default", values: c.values }));
-      const e = estimateBoxValue(known, DEFAULT_RARITY_VALUE_RANGES, estimateCatalog, box.width * box.height, prior);
+      const e = estimateBoxValue(known, estimateRanges, estimateCatalog, box.width * box.height, prior);
       estimates.checked++;
       const label = clues === all ? "every clue" : `${clues.length} clues`;
       const add = (m: Map<string, number>, v: number) => m.set(label, (m.get(label) ?? 0) + v);

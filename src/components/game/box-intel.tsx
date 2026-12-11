@@ -18,7 +18,7 @@ import { ITEM_TOOLTIP_DELAY_MS, ItemTooltipBody, usePinnableTooltip } from "@/co
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ValueEstimate } from "./value-estimate";
 import { SplitOverlay, type BoxSplitView } from "@/components/boxes/split-overlay";
-import { estimateItemValue, type BoxEstimate, type Range } from "@/shared/estimate";
+import { estimateItemValue, modelValueRanges, type BoxEstimate, type Range } from "@/shared/estimate";
 
 export interface ClueFocus {
   focusedClueId: string | null;
@@ -264,6 +264,17 @@ function KnownBoxGrid({
     }
     return found;
   }, [valueModel]);
+  // Fixed prices are public too: an item known by name (one catalog item with that name) is worth exactly that.
+  const fixedPriceByItemName = useMemo(() => {
+    const found = new Map<string, number | null>();
+    for (const category of valueModel?.catalog ?? []) {
+      for (const item of category.items) {
+        found.set(item.name, found.has(item.name) ? null : (item.fixedPrice ?? null));
+      }
+    }
+    return found;
+  }, [valueModel]);
+  const valueRanges = useMemo(() => (valueModel ? modelValueRanges(valueModel) : null), [valueModel]);
   const focusedId = focus.focusedClueId;
   const anyFocused = focusedId !== null && drawn.some((d) => d.clues.some((c) => c.clueId === focusedId));
   const { t, text } = useI18n();
@@ -307,8 +318,9 @@ function KnownBoxGrid({
             title={from.map((c) => `#${numbers.get(c.clueId)} ${text(c.title)}: ${text(c.text)}`).join("\n")}
             handlers={focusHandlers(first.clueId, focus)}
             valueEstimate={
-              mark.type === "item" && mark.value === undefined && valueModel
-                ? estimateItemValue(mark, valueModel.valueRanges, categories)
+              mark.type === "item" && mark.value === undefined && valueRanges
+                ? fixedValue(mark.name === undefined ? null : (fixedPriceByItemName.get(mark.name) ?? null)) ??
+                  estimateItemValue(mark, valueRanges, categories)
                 : undefined
             }
             className={cn(focused && "z-30 ring-3 ring-foreground", dimmed && "opacity-40")}
@@ -478,4 +490,9 @@ function MarkView({
       );
     }
   }
+}
+
+/** An exact range for a fixed price; null without one. */
+function fixedValue(price: number | null): Range | null {
+  return price === null ? null : { min: price, max: price };
 }

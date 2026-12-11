@@ -37,6 +37,14 @@ export type CategorySummary = CategoryInput & { id: string };
 
 /** A category as listed by the categories API. */
 export type ItemCategory = CategorySummary & {
+  /** Off: box generation skips the category and all its items (set with PATCH, not in CategoryInput). */
+  enabled: boolean;
   /** Number of catalog items in this category. */
   itemCount: number;
+  /** Of those, the enabled ones. */
+  enabledItemCount: number;
 };
+
+/** PATCH /api/categories/:id and /api/items/:id: turn a category or item on or off. */
+export const enabledInputSchema = z.object({ enabled: z.boolean("Enabled must be true or false") });
+export type EnabledInput = z.infer<typeof enabledInputSchema>;

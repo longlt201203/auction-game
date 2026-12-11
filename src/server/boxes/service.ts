@@ -2,7 +2,7 @@
 import { getDb } from "@/server/db";
 import { boxItems, mysteryBoxes } from "@/server/db/schema";
 import { HttpError } from "@/server/errors";
-import { listItems } from "@/server/items";
+import { listPlayableItems } from "@/server/items";
 import { getBoxSize } from "@/server/box-size";
 import { getRarityRates } from "@/server/rarity-rates";
 import { getRarityValueRanges } from "@/server/rarity-value-ranges";
@@ -44,7 +44,13 @@ export function catalogForPlayers(catalog: ItemDefinition[]): CatalogCategory[] 
     const { id, name, iconUrl, valueMultiplierBp } = item.category;
     let entry = byId.get(id);
     if (!entry) byId.set(id, (entry = { id, name, iconUrl, valueMultiplierBp, items: [] }));
-    entry.items.push({ id: item.id, name: item.name, imageUrl: item.imageUrl });
+    entry.items.push({
+      id: item.id,
+      name: item.name,
+      imageUrl: item.imageUrl,
+      rarities: item.rarities,
+      fixedPrice: item.fixedPrice,
+    });
   }
   return [...byId.values()].sort(
     (a, b) => b.valueMultiplierBp - a.valueMultiplierBp || a.name.localeCompare(b.name),
@@ -56,7 +62,7 @@ const PREVIEW_PLAYERS = ["Player 1", "Player 2", "Player 3", "Player 4"];
 
 /** Admin preview, not saved: a box plus a sample clue draw and every clue evaluated against it. */
 export function previewBox(seed?: number): BoxPreview {
-  const catalog = listItems();
+  const catalog = listPlayableItems();
   const box = generate(catalog, seed);
   const definitions = getClueDefinitions();
   const ctx = clueContext(box, catalog);
@@ -79,7 +85,7 @@ export function createBoxForGame(
   gameId: string,
   seed?: number,
 ): { box: GeneratedBox; clueContext: ClueContext; valueModel: BoxValueModel } {
-  const catalog = listItems();
+  const catalog = listPlayableItems();
   const valueRanges = getRarityValueRanges();
   const rates = getRarityRates();
   const size = getBoxSize();

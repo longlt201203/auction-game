@@ -49,6 +49,9 @@ import {
   type GamePhase,
 } from "@/shared/game-constants";
 import type {
+  MoneyFlow,
+  RoomRanking,
+  RoomRecord,
   Standing,
   AuctionStep,
   BidEvent,
@@ -101,6 +104,10 @@ interface RoomPlayer {
   reserve: number;
   spentOnClues: number;
   spentOnBuffs: number;
+  /** Where their money went in the current (or last) game; adds up to balance - startBalance. */
+  flow: MoneyFlow;
+  /** Their record over the games they played in this room. */
+  record: RoomRecord;
   known: KnownClue[];
   /** Buffs bought in the current game, in purchase order. Secret until the reveal. */
   buffs: OwnedBuffState[];
@@ -187,6 +194,7 @@ type Stage =
       investmentFund: InvestmentFund;
       /** Frozen when the game ends, so players leaving afterwards don't change the results. */
       standings: Standing[];
+      roomRanking: RoomRanking[];
       buffs: RevealedBuff[];
     }
   | { type: "abandoned" };
@@ -274,6 +282,8 @@ export class GameRoom {
         reserve: 0,
         spentOnClues: 0,
         spentOnBuffs: 0,
+        flow: emptyFlow(),
+        record: { games: 0, wins: 0, profit: 0, best: 0, worst: 0 },
         known: [],
         buffs: [],
       };
@@ -517,6 +527,7 @@ export class GameRoom {
       p.reserve = Math.max(0, p.balance - GAME_STAKE_CAP);
       p.spentOnClues = 0;
       p.spentOnBuffs = 0;
+      p.flow = emptyFlow();
       p.known = [];
       p.buffs = [];
     }
@@ -685,7 +696,12 @@ export class GameRoom {
     });
     if (winner) {
       winner.balance -= a.price + fee;
+      if (a.kind === "box") {
+        winner.flow.boxBids -= a.price;
+        winner.flow.boxFees -= fee;
+      }
       if (a.kind === "clue" && a.clue) {
+        winner.flow.clues -= a.price;
         winner.spentOnClues += a.price;
         this.fund += a.price;
         this.learn(winner, a.clue.id, a.clue.content, "auction", a.price);
@@ -720,6 +736,7 @@ export class GameRoom {
       this.penaltyPaid = { callerId: caller.id, amount };
       if (amount > 0) db.applyMoney(caller.gamePlayerId!, -amount, "final_call_penalty");
       caller.balance -= amount;
+      caller.flow.finalCallPenalty -= amount;
       finalCall = { ...this.finalCall, amount };
     }
     const boxSales = this.settleBoxSales();
@@ -729,22 +746,13 @@ export class GameRoom {
     db.finishGame(this.gameId);
     // The money set aside for this game is free again.
     for (const p of this.seated()) p.reserve = 0;
-    const standings = this.seated()
-      .map((p) => ({
-        playerId: p.id,
-        name: p.name,
-        balance: p.balance,
-        startBalance: p.startBalance,
-        spentOnClues: p.spentOnClues,
-        spentOnBuffs: p.spentOnBuffs,
-        clueCount: p.known.length,
-      }))
-      .sort((a, b) => b.balance - a.balance);
+    const { standings, roomRanking } = this.recordStandings();
     this.stage = {
       type: "finished",
       boxSales,
       finalCall,
       standings,
+      roomRanking,
       buffs,
       investmentFund,
     };
@@ -752,6 +760,51 @@ export class GameRoom {
     this.updateAbandonTimer();
     // Dropped if nobody starts another game for a while.
     this.disposeTimer = setTimeout(() => this.dispose(), FINISHED_ROOM_TTL_MS);
+  }
+
+  /**
+   * The results' standings (with each player's money flow) and the room ranking. Also adds the game to the
+   * players' room records: called once per game, by finishGame.
+   */
+  private recordStandings(): { standings: Standing[]; roomRanking: RoomRanking[] } {
+    const seated = this.seated();
+    const top = Math.max(...seated.map((p) => p.balance));
+    for (const p of seated) {
+      const gain = p.balance - p.startBalance;
+      const r = p.record;
+      r.best = r.games === 0 ? gain : Math.max(r.best, gain);
+      r.worst = r.games === 0 ? gain : Math.min(r.worst, gain);
+      r.games++;
+      r.profit += gain;
+      if (p.balance === top) r.wins++;
+    }
+    const standings = rankByBalance(seated).map(({ p, rank }) => {
+      const gain = p.balance - p.startBalance;
+      const out = -Object.values(p.flow).reduce((sum, x) => sum + Math.min(0, x), 0);
+      return {
+        playerId: p.id,
+        name: p.name,
+        rank,
+        balance: p.balance,
+        startBalance: p.startBalance,
+        clueCount: p.known.length,
+        buffCount: p.buffs.length,
+        flow: { ...p.flow },
+        roiBp: out > 0 ? Math.round((gain * 10_000) / out) : null,
+        record: { ...p.record },
+      };
+    });
+    const roomRanking = rankByBalance([...this.players.values()].filter((p) => p.record.games > 0)).map(
+      ({ p, rank }) => ({
+        playerId: p.id,
+        name: p.name,
+        rank,
+        balance: p.balance,
+        record: { ...p.record },
+        playedLast: p.playing,
+      }),
+    );
+    return { standings, roomRanking };
   }
 
   /**
@@ -775,7 +828,13 @@ export class GameRoom {
         lossShares: shareEach > 0 ? others.map((p) => ({ gamePlayerId: p.gamePlayerId!, amount: shareEach })) : [],
       });
       winner.balance += value;
-      if (shareEach > 0) for (const p of others) p.balance += shareEach;
+      winner.flow.boxValue += value;
+      if (shareEach > 0) {
+        for (const p of others) {
+          p.balance += shareEach;
+          p.flow.lossShares += shareEach;
+        }
+      }
       return {
         part: sale.part,
         winnerId: winner.id,
@@ -826,6 +885,7 @@ export class GameRoom {
           if (gain <= 0) continue;
           const owner = this.players.get(sale.winnerId)!;
           owner.balance += gain;
+          owner.flow.buffBonus += gain;
           sale.buffBonus += gain;
           bonus += gain;
           payouts.push({ gamePlayerId: owner.gamePlayerId!, buffPurchaseId: b.buffId, amount: gain });
@@ -842,6 +902,7 @@ export class GameRoom {
         const result = this.settleRuleBuff(p, b, sold);
         if (result.bonus > 0 && !result.saved) {
           p.balance += result.bonus;
+          p.flow.buffBonus += result.bonus;
           payouts.push({ gamePlayerId: p.gamePlayerId!, buffPurchaseId: b.buffId, amount: result.bonus });
         }
         results.set(b.buffId, result);
@@ -884,6 +945,7 @@ export class GameRoom {
     for (const p of poorest) {
       db.applyMoney(p.gamePlayerId!, each, "investment_fund");
       p.balance += each;
+      p.flow.investmentFund += each;
     }
     return { total, payout: each * poorest.length, each, recipientIds: poorest.map((p) => p.id) };
   }
@@ -1054,6 +1116,7 @@ export class GameRoom {
     offer.bought = true;
     offer.pricePaid = pay;
     p.balance -= pay;
+    p.flow.clues -= pay;
     p.spentOnClues += pay;
     this.fund += pay;
     this.learn(p, clueId, offer.content, "purchase", pay);
@@ -1131,6 +1194,7 @@ export class GameRoom {
     offer.bought = true;
     offer.pricePaid = pay;
     p.balance -= pay;
+    p.flow.buffs -= pay;
     p.spentOnBuffs += pay;
     this.fund += pay;
     // Added before afterPurchase, so an extra purchase buff can be used in the phase it was bought in. It can't
@@ -1333,6 +1397,7 @@ export class GameRoom {
           box: this.box!,
           boxSales: s.boxSales,
           standings,
+          roomRanking: s.roomRanking,
           winnerIds: standings.filter((x) => x.balance === top).map((x) => x.playerId),
           finalCall: s.finalCall,
           investmentFund: s.investmentFund,
@@ -1382,4 +1447,24 @@ export class GameRoom {
       valueModel: this.valueModel,
     };
   }
+}
+
+function emptyFlow(): MoneyFlow {
+  return {
+    clues: 0,
+    buffs: 0,
+    boxBids: 0,
+    boxFees: 0,
+    boxValue: 0,
+    lossShares: 0,
+    buffBonus: 0,
+    finalCallPenalty: 0,
+    investmentFund: 0,
+  };
+}
+
+/** Richest first, with competition ranks: players with the same money share a rank (1, 1, 3). */
+function rankByBalance(players: RoomPlayer[]): { p: RoomPlayer; rank: number }[] {
+  const sorted = [...players].sort((a, b) => b.balance - a.balance);
+  return sorted.map((p) => ({ p, rank: sorted.findIndex((x) => x.balance === p.balance) + 1 }));
 }

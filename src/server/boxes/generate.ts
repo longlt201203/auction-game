@@ -3,10 +3,13 @@
 // Catalog items are identity only (name, category, picture). Each placement generates its own attributes:
 //   1. Pick a target fill in [minFill, maxFill] of the grid and whether the box holds cash.
 //   2. Repeatedly draw a placement:
-//      - rarity: weighted by the rarity rates;
-//      - category: uniform among categories that have catalog items; item: uniform within that category;
+//      - rarity: weighted by the rarity rates, among rarities at least one catalog item allows (an item's
+//        `rarities`); a rarity no item allows is never drawn, and the others share its weight;
+//      - category: uniform among categories that have an item allowing that rarity; item: uniform among those
+//        items in that category;
 //      - size: width and height each uniform in [ITEM_SIZE_MIN, ITEM_SIZE_MAX];
-//      - value: uniform integer in the rarity's value range, times the category's value multiplier.
+//      - value: the item's fixed price when it has one (no multiplier); otherwise a uniform integer in the
+//        rarity's value range, times the category's value multiplier.
 //   3. Put it at a uniformly random free position. A size that fits nowhere counts as a failure;
 //      stop at the target fill or after too many consecutive failures.
 //   4. Cash, if any: ratio uniform in [1%, 40%] of the total item value.
@@ -72,14 +75,24 @@ export function generateBox({
   const rng = createRng(seed);
   const { width: BOX_WIDTH, height: BOX_HEIGHT } = size;
 
-  if (catalog.length === 0) throw new BoxGenerationError("The item catalog is empty");
-  const byCategory = new Map<string, ItemDefinition[]>();
-  for (const item of catalog) byCategory.set(item.categoryId, [...(byCategory.get(item.categoryId) ?? []), item]);
-  // Sorted ids (and catalog order within a category) keep draws deterministic for a seed.
-  const categories = [...byCategory.keys()].sort();
+  if (catalog.length === 0) throw new BoxGenerationError("No enabled items: the catalog is empty, or every item or category is disabled");
+  // Per rarity, the items allowed to have it, by category. Sorted ids (and catalog order within a category) keep
+  // draws deterministic for a seed.
+  const pools = new Map<ItemRarity, { categories: string[]; byCategory: Map<string, ItemDefinition[]> }>();
+  for (const rarity of ITEM_RARITIES) {
+    const byCategory = new Map<string, ItemDefinition[]>();
+    for (const item of catalog) {
+      if (!item.rarities.includes(rarity)) continue;
+      byCategory.set(item.categoryId, [...(byCategory.get(item.categoryId) ?? []), item]);
+    }
+    if (byCategory.size > 0) pools.set(rarity, { categories: [...byCategory.keys()].sort(), byCategory });
+  }
 
-  const rarities = ITEM_RARITIES.filter((r) => rates[r] > 0);
-  if (rarities.length === 0) throw new BoxGenerationError("Every rarity rate is 0%");
+  if (ITEM_RARITIES.every((r) => rates[r] <= 0)) throw new BoxGenerationError("Every rarity rate is 0%");
+  const rarities = ITEM_RARITIES.filter((r) => rates[r] > 0 && pools.has(r));
+  if (rarities.length === 0) {
+    throw new BoxGenerationError("No enabled item allows any rarity whose rate is above 0%");
+  }
   const totalWeight = rarities.reduce((sum, r) => sum + rates[r], 0);
 
   const drawRarity = (): ItemRarity => {
@@ -114,11 +127,14 @@ export function generateBox({
   while (usedCells < targetCells && failures < BOX_GENERATION.maxConsecutiveFailures) {
     // Draw every attribute before placing so the RNG sequence doesn't depend on grid state.
     const rarity = drawRarity();
-    const def = pick(rng, byCategory.get(pick(rng, categories))!);
+    const pool = pools.get(rarity)!;
+    const def = pick(rng, pool.byCategory.get(pick(rng, pool.categories))!);
     const width = randInt(rng, ITEM_SIZE_MIN, ITEM_SIZE_MAX);
     const height = randInt(rng, ITEM_SIZE_MIN, ITEM_SIZE_MAX);
     const range = valueRanges[rarity];
-    const value = applyCategoryMultiplier(randInt(rng, range.min, range.max), def.category.valueMultiplierBp);
+    // Drawn even for a fixed price, so the RNG sequence doesn't depend on which item was picked.
+    const drawn = applyCategoryMultiplier(randInt(rng, range.min, range.max), def.category.valueMultiplierBp);
+    const value = def.fixedPrice ?? drawn;
 
     const positions: [number, number][] = [];
     for (let y = 0; y + height <= BOX_HEIGHT; y++) {

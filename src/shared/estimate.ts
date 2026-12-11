@@ -22,7 +22,7 @@ import {
   applyCategoryMultiplier,
   type ItemRarity,
 } from "./game-constants";
-import type { KnownClue } from "./game";
+import type { BoxValueModel, KnownClue } from "./game";
 import type { RarityValueRanges } from "./rarity-value-ranges";
 
 export interface Range {
@@ -62,6 +62,48 @@ export interface CategoryFactor {
   name: string;
   /** 10000 = ×1. */
   multiplierBp: number;
+}
+
+/** A catalog item, as far as the value ranges go: the rarities it may get and its fixed price. */
+export interface ItemValueFactor {
+  rarities: readonly ItemRarity[];
+  fixedPrice: number | null;
+  /** Its category's multiplier; 10000 = ×1. */
+  multiplierBp: number;
+}
+
+/**
+ * The value ranges the estimate works with: the rarity ranges, widened so that every fixed-price item (which is
+ * worth its price whatever its rarity, without the multiplier) still fits "base value × its category's
+ * multiplier" for each rarity it may get. With base = price ÷ multiplier, floor and ceil keep round(base ×
+ * multiplier) on the right side of the price, so every bound the estimate draws from these stays guaranteed.
+ */
+export function widenValueRanges(valueRanges: RarityValueRanges, items: readonly ItemValueFactor[]): RarityValueRanges {
+  const ranges = Object.fromEntries(ITEM_RARITIES.map((r) => [r, { ...valueRanges[r] }])) as RarityValueRanges;
+  for (const item of items) {
+    if (item.fixedPrice === null) continue;
+    const base = (item.fixedPrice * 10_000) / item.multiplierBp;
+    for (const r of item.rarities) {
+      ranges[r].min = Math.min(ranges[r].min, Math.floor(base));
+      ranges[r].max = Math.max(ranges[r].max, Math.ceil(base));
+    }
+  }
+  return ranges;
+}
+
+/** widenValueRanges for a game's value model (its catalog snapshot). */
+export function modelValueRanges(model: Pick<BoxValueModel, "valueRanges" | "catalog">): RarityValueRanges {
+  return widenValueRanges(
+    model.valueRanges,
+    model.catalog.flatMap((c) =>
+      c.items.map((item) => ({
+        // Games started before these existed have neither: every rarity, no fixed price.
+        rarities: item.rarities ?? ITEM_RARITIES,
+        fixedPrice: item.fixedPrice ?? null,
+        multiplierBp: c.valueMultiplierBp,
+      })),
+    ),
+  );
 }
 
 /** What the clues say about one category's items. */

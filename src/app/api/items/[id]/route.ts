@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { handle, parseBody } from "@/server/http";
-import { deleteItem, getItem, updateItem } from "@/server/items";
+import { deleteItem, getItem, setItemEnabled, updateItem } from "@/server/items";
+import { enabledInputSchema } from "@/shared/categories";
 import { itemInputSchema } from "@/shared/items";
 
 /** GET /api/items/:id */
@@ -17,6 +18,16 @@ export async function PUT(request: Request, ctx: RouteContext<"/api/items/[id]">
     const input = await parseBody(request, itemInputSchema);
     if (input instanceof Response) return input;
     return Response.json(await updateItem(id, input));
+  });
+}
+
+/** PATCH /api/items/:id: turn the item on or off. Body: EnabledInput. */
+export async function PATCH(request: Request, ctx: RouteContext<"/api/items/[id]">) {
+  const { id } = await ctx.params;
+  return handle(async () => {
+    const input = await parseBody(request, enabledInputSchema);
+    if (input instanceof Response) return input;
+    return Response.json(setItemEnabled(id, input.enabled));
   });
 }
 

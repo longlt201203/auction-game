@@ -22,12 +22,20 @@ const categories = db
     name: itemCategories.name,
     iconUrl: itemCategories.iconUrl,
     valueMultiplierBp: itemCategories.valueMultiplierBp,
+    enabled: itemCategories.enabled,
   })
   .from(itemCategories)
   .orderBy(asc(sql`lower(${itemCategories.name})`))
   .all();
 const items = db
-  .select({ name: itemDefinitions.name, category: itemCategories.name, imageUrl: itemDefinitions.imageUrl })
+  .select({
+    name: itemDefinitions.name,
+    category: itemCategories.name,
+    imageUrl: itemDefinitions.imageUrl,
+    enabled: itemDefinitions.enabled,
+    rarities: itemDefinitions.rarities,
+    fixedPrice: itemDefinitions.fixedPrice,
+  })
   .from(itemDefinitions)
   .innerJoin(itemCategories, eq(itemCategories.id, itemDefinitions.categoryId))
   .orderBy(asc(sql`lower(${itemCategories.name})`), asc(sql`lower(${itemDefinitions.name})`))
@@ -67,12 +75,15 @@ async function exportImage(url: string | null): Promise<string | null> {
 const seed: SeedFile = seedFileSchema.parse({
   version: 1,
   categories: await Promise.all(categories.map(async (c) => ({ ...c, iconUrl: await exportImage(c.iconUrl) }))),
-  items: await Promise.all(items.map(async (i) => ({ ...i, imageUrl: await exportImage(i.imageUrl) }))),
+  items: await Promise.all(
+    // A stored null means every rarity; the seed lists them.
+    items.map(async (i) => ({ ...i, rarities: i.rarities ?? [...ITEM_RARITIES], imageUrl: await exportImage(i.imageUrl) })),
+  ),
   rarityRates: rates,
   rarityValueRanges: ranges,
   boxSize,
 });
-await writeFile(SEED_FILE, `${JSON.stringify(seed, null, 2)}\n`);
+await writeFile(SEED_FILE, `${JSON.stringify(seed)}\n`);
 
 // Images from an earlier export that nothing uses any more.
 let removed = 0;
@@ -85,9 +96,9 @@ for (const file of await readdir(SEED_UPLOADS_DIR)) {
 
 console.log(
   `Exported ${seed.categories.length} categories, ${seed.items.length} items, ` +
-    `rarity rates: ${rates ? "saved" : "defaults"}, value ranges: ${ranges ? "saved" : "defaults"}, ` +
-    `${kept.size} image(s) from ${DATABASE_PATH} to ${SEED_FILE}` +
-    (removed ? ` (removed ${removed} unused image(s))` : ""),
+  `rarity rates: ${rates ? "saved" : "defaults"}, value ranges: ${ranges ? "saved" : "defaults"}, ` +
+  `${kept.size} image(s) from ${DATABASE_PATH} to ${SEED_FILE}` +
+  (removed ? ` (removed ${removed} unused image(s))` : ""),
 );
 if (missing.length) {
   console.warn(`Missing upload file(s), exported without a picture:\n  ${missing.join("\n  ")}`);

@@ -6,6 +6,7 @@
 // seed/uploads/   the uploaded images they use (external image URLs are kept as URLs)
 import { z } from "zod";
 import { categoryInputSchema, imageUrlSchema } from "../../shared/categories";
+import { itemInputSchema } from "../../shared/items";
 import { boxSizeSchema } from "../../shared/box-size";
 import { rarityRatesSchema } from "../../shared/rarity-rates";
 import { rarityValueRangesSchema } from "../../shared/rarity-value-ranges";
@@ -16,13 +17,18 @@ export const SEED_UPLOADS_DIR = `${SEED_DIR}/uploads`;
 
 export const seedFileSchema = z.object({
   version: z.literal(1),
-  categories: z.array(categoryInputSchema),
+  /** `enabled` missing (seeds from before it existed): enabled. */
+  categories: z.array(categoryInputSchema.extend({ enabled: z.boolean().default(true) })),
   items: z.array(
     z.object({
       name: z.string().trim().min(1).max(80),
       /** The category's name. */
       category: z.string().min(1),
       imageUrl: imageUrlSchema,
+      enabled: z.boolean().default(true),
+      /** Missing: every rarity, no fixed price. */
+      rarities: itemInputSchema.shape.rarities,
+      fixedPrice: itemInputSchema.shape.fixedPrice,
     }),
   ),
   /** null: none saved, box generation uses the defaults. */

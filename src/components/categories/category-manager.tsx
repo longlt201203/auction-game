@@ -14,11 +14,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CategoryFormDialog } from "@/components/categories/category-form-dialog";
 import { CategoryIcon } from "@/components/items/item-image";
 import { categoriesApi } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import type { ItemCategory } from "@/shared/categories";
 
 export function CategoryManager() {
@@ -28,6 +30,8 @@ export function CategoryManager() {
   const [editing, setEditing] = useState<ItemCategory | null>(null);
   const [deleting, setDeleting] = useState<ItemCategory | null>(null);
   const [deletePending, setDeletePending] = useState(false);
+  /** Categories whose enabled switch is saving. */
+  const [toggling, setToggling] = useState<ReadonlySet<string>>(new Set());
 
   /** Fetches the categories; returns a cancel function so stale responses are ignored. */
   const load = useCallback(() => {
@@ -54,6 +58,26 @@ export function CategoryManager() {
     setFormOpen(true);
   }
 
+  /** Turns a category on or off; the switch shows the new state while it saves and goes back if saving fails. */
+  async function setEnabled(category: ItemCategory, enabled: boolean) {
+    const patch = (on: boolean) =>
+      setCategories((prev) => prev?.map((c) => (c.id === category.id ? { ...c, enabled: on } : c)) ?? prev);
+    patch(enabled);
+    setToggling((prev) => new Set(prev).add(category.id));
+    try {
+      await categoriesApi.setEnabled(category.id, enabled);
+    } catch (err) {
+      patch(!enabled);
+      toast.error(err instanceof Error ? err.message : "Could not update the category");
+    } finally {
+      setToggling((prev) => {
+        const next = new Set(prev);
+        next.delete(category.id);
+        return next;
+      });
+    }
+  }
+
   async function confirmDelete() {
     if (!deleting) return;
     setDeletePending(true);
@@ -75,7 +99,7 @@ export function CategoryManager() {
         <CardTitle>Categories</CardTitle>
         <CardDescription>
           {categories
-            ? `${categories.length} categor${categories.length === 1 ? "y" : "ies"}. Box generation picks a category with equal odds among those that have items.`
+            ? `${categories.length} categor${categories.length === 1 ? "y" : "ies"}. Box generation picks a category with equal odds among the enabled ones that have enabled items; a disabled category's items are never drawn.`
             : (loadError ?? "Loading…")}
         </CardDescription>
         <CardAction>
@@ -91,6 +115,7 @@ export function CategoryManager() {
               <TableHead>Name</TableHead>
               <TableHead className="text-right">Value ×</TableHead>
               <TableHead className="text-right">Items</TableHead>
+              <TableHead className="w-24">Enabled</TableHead>
               <TableHead className="w-24 text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -99,13 +124,13 @@ export function CategoryManager() {
           <TableBody>
             {!categories || categories.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
                   {categories === null ? (loadError ?? "Loading…") : "No categories yet. Create the first one."}
                 </TableCell>
               </TableRow>
             ) : (
               categories.map((category) => (
-                <TableRow key={category.id}>
+                <TableRow key={category.id} className={cn(!category.enabled && "text-muted-foreground")}>
                   <TableCell className="font-medium">
                     <span className="flex items-center gap-3">
                       <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
@@ -119,7 +144,22 @@ export function CategoryManager() {
                     </span>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">×{category.valueMultiplierBp / 10_000}</TableCell>
-                  <TableCell className="text-right tabular-nums">{category.itemCount}</TableCell>
+                  <TableCell
+                    className="text-right tabular-nums"
+                    title={`${category.enabledItemCount} of ${category.itemCount} enabled`}
+                  >
+                    {category.enabledItemCount === category.itemCount
+                      ? category.itemCount
+                      : `${category.enabledItemCount} / ${category.itemCount}`}
+                  </TableCell>
+                  <TableCell>
+                    <Switch
+                      checked={category.enabled}
+                      disabled={toggling.has(category.id)}
+                      onCheckedChange={(on) => setEnabled(category, on)}
+                      aria-label={`${category.enabled ? "Disable" : "Enable"} ${category.name}`}
+                    />
+                  </TableCell>
                   <TableCell className="text-right">
                     <Button
                       variant="ghost"

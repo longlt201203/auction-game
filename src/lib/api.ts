@@ -1,6 +1,6 @@
 // Browser-side fetch helpers for the HTTP API (src/app/api/**).
 import type { ApiError } from "@/shared/api";
-import type { CategoryInput, ItemCategory } from "@/shared/categories";
+import type { CategoryInput, EnabledInput, ItemCategory } from "@/shared/categories";
 import type { BoxPreview } from "@/shared/boxes";
 import type { BoxSize } from "@/shared/box-size";
 import type { RarityRates } from "@/shared/rarity-rates";
@@ -43,6 +43,11 @@ export const categoriesApi = {
     request<ItemCategory>("/api/categories", { method: "POST", body: JSON.stringify(input) }),
   update: (id: string, input: CategoryInput) =>
     request<ItemCategory>(`/api/categories/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(input) }),
+  setEnabled: (id: string, enabled: boolean) =>
+    request<ItemCategory>(`/api/categories/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled } satisfies EnabledInput),
+    }),
   remove: (id: string) => request<void>(`/api/categories/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
 
@@ -51,6 +56,11 @@ export const itemsApi = {
   create: (input: ItemInput) => request<ItemDefinition>("/api/items", { method: "POST", body: JSON.stringify(input) }),
   update: (id: string, input: ItemInput) =>
     request<ItemDefinition>(`/api/items/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(input) }),
+  setEnabled: (id: string, enabled: boolean) =>
+    request<ItemDefinition>(`/api/items/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled } satisfies EnabledInput),
+    }),
   remove: (id: string) => request<void>(`/api/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
 

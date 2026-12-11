@@ -7,7 +7,7 @@ import type { ClueKind, ClueMark, ClueValues } from "./clues";
 import type { Localized } from "./i18n";
 import type { EstimatePrior } from "./estimate";
 import type { BoxSize } from "./box-size";
-import type { BoxPart } from "./game-constants";
+import type { BoxPart, ItemRarity } from "./game-constants";
 import type { RarityValueRanges } from "./rarity-value-ranges";
 
 export interface PlayerSummary {
@@ -108,15 +108,82 @@ export interface AuctionView {
   result: { winnerId: string | null; amount: number } | null;
 }
 
+/**
+ * Where a player's money went in one game, as signed amounts (money in positive, money out negative). The parts
+ * add up to the game's gain / loss: `balance - startBalance`.
+ */
+export interface MoneyFlow {
+  /** Paid for clues: personal purchases and clue auctions. */
+  clues: number;
+  /** Paid for buffs. */
+  buffs: number;
+  /** Winning bids on the box or its halves. */
+  boxBids: number;
+  /** The bank's fee on those bids (BOX_FEE_BP). */
+  boxFees: number;
+  /** What the won box parts were worth (without buffs). */
+  boxValue: number;
+  /** Shares of other players' box losses (BOX_LOSS_SHARE_BP). */
+  lossShares: number;
+  /** Buff payouts: item buffs' added value and rule buffs' bonuses. */
+  buffBonus: number;
+  /** The final call penalty (section 7.6). */
+  finalCallPenalty: number;
+  /** The investment fund's payout (section 7.10). */
+  investmentFund: number;
+}
+
+export const MONEY_FLOW_KEYS = [
+  "clues",
+  "buffs",
+  "boxBids",
+  "boxFees",
+  "boxValue",
+  "lossShares",
+  "buffBonus",
+  "finalCallPenalty",
+  "investmentFund",
+] as const satisfies readonly (keyof MoneyFlow)[];
+
+/** A player's record over every game they played in this room (money carries over between them). */
+export interface RoomRecord {
+  games: number;
+  /** Games they won or tied for the win. */
+  wins: number;
+  /** Their gains / losses added up. */
+  profit: number;
+  /** Their best and worst game's gain / loss. */
+  best: number;
+  worst: number;
+}
+
 export interface Standing {
   playerId: string;
   name: string;
+  /** 1 for the richest; players with the same money share a rank. */
+  rank: number;
   balance: number;
   /** Money at the start of this game (money carries over between games in a room). */
   startBalance: number;
-  spentOnClues: number;
-  spentOnBuffs: number;
   clueCount: number;
+  buffCount: number;
+  flow: MoneyFlow;
+  /** Return on what they spent this game: gain / loss ÷ money out, in basis points; null when they spent nothing. */
+  roiBp: number | null;
+  /** Their room record, this game included. */
+  record: RoomRecord;
+}
+
+/** One line of the room ranking: every player who has played a game in the room, richest first. */
+export interface RoomRanking {
+  playerId: string;
+  name: string;
+  /** 1 for the richest; players with the same money share a rank. */
+  rank: number;
+  balance: number;
+  record: RoomRecord;
+  /** Played the game that just ended (others sat it out). */
+  playedLast: boolean;
 }
 
 /** One box auction's outcome: the whole box, or one half (section 7.9). Settled at the reveal. */
@@ -177,6 +244,8 @@ export type StageView =
       boxSales: BoxSale[];
       /** Sorted by final balance, richest first. */
       standings: Standing[];
+      /** Every player of the room who has played a game here, richest first (money carries over). */
+      roomRanking: RoomRanking[];
       winnerIds: string[];
       /** The final call and the penalty its caller paid at the reveal (included in their final money). */
       finalCall: (FinalCall & { amount: number }) | null;
@@ -241,5 +310,13 @@ export interface CatalogCategory {
   iconUrl: string | null;
   /** 10000 = ×1. */
   valueMultiplierBp: number;
-  items: { id: string; name: string; imageUrl: string | null }[];
+  items: {
+    id: string;
+    name: string;
+    imageUrl: string | null;
+    /** The rarities it can have (public, like the multiplier). Optional: missing in games started before. */
+    rarities?: ItemRarity[];
+    /** Its fixed value, or null when drawn from the rarity's range. Optional like `rarities`. */
+    fixedPrice?: number | null;
+  }[];
 }

@@ -11,6 +11,7 @@ const columns = {
   name: itemCategories.name,
   iconUrl: itemCategories.iconUrl,
   valueMultiplierBp: itemCategories.valueMultiplierBp,
+  enabled: itemCategories.enabled,
 };
 
 type Db = ReturnType<typeof getDb>;
@@ -35,10 +36,23 @@ function itemCount(tx: Tx | Db, id: string): number {
   return tx.select({ n: count() }).from(itemDefinitions).where(eq(itemDefinitions.categoryId, id)).get()?.n ?? 0;
 }
 
+function itemCounts(tx: Tx | Db, id: string): { itemCount: number; enabledItemCount: number } {
+  const row = tx
+    .select({ n: count(), on: sql<number>`coalesce(sum(${itemDefinitions.enabled}), 0)` })
+    .from(itemDefinitions)
+    .where(eq(itemDefinitions.categoryId, id))
+    .get();
+  return { itemCount: row?.n ?? 0, enabledItemCount: row?.on ?? 0 };
+}
+
 /** All categories sorted by name, with how many catalog items each has. */
 export function listCategories(): ItemCategory[] {
   return getDb()
-    .select({ ...columns, itemCount: count(itemDefinitions.id) })
+    .select({
+      ...columns,
+      itemCount: count(itemDefinitions.id),
+      enabledItemCount: sql<number>`coalesce(sum(${itemDefinitions.enabled}), 0)`,
+    })
     .from(itemCategories)
     .leftJoin(itemDefinitions, eq(itemDefinitions.categoryId, itemCategories.id))
     .groupBy(itemCategories.id)
@@ -50,14 +64,14 @@ export function getCategory(id: string): ItemCategory {
   const db = getDb();
   const row = db.select(columns).from(itemCategories).where(eq(itemCategories.id, id)).get();
   if (!row) throw new HttpError("Category not found", 404);
-  return { ...row, itemCount: itemCount(db, id) };
+  return { ...row, ...itemCounts(db, id) };
 }
 
 export function createCategory(input: CategoryInput): ItemCategory {
   return getDb().transaction((tx) => {
     assertNameFree(tx, input.name);
     const row = tx.insert(itemCategories).values(input).returning(columns).get();
-    return { ...row, itemCount: 0 };
+    return { ...row, itemCount: 0, enabledItemCount: 0 };
   });
 }
 
@@ -67,11 +81,23 @@ export async function updateCategory(id: string, input: CategoryInput): Promise<
     if (!previous) throw new HttpError("Category not found", 404);
     assertNameFree(tx, input.name, id);
     const row = tx.update(itemCategories).set(input).where(eq(itemCategories.id, id)).returning(columns).get()!;
-    return { previous, row: { ...row, itemCount: itemCount(tx, id) } };
+    return { previous, row: { ...row, ...itemCounts(tx, id) } };
   });
   // Clean up the old uploaded icon when it was replaced or removed.
   if (previous.iconUrl !== row.iconUrl) await deleteUploadedImage(previous.iconUrl);
   return row;
+}
+
+/** Turns the category on or off; its items keep their own setting. */
+export function setCategoryEnabled(id: string, enabled: boolean): ItemCategory {
+  const updated = getDb()
+    .update(itemCategories)
+    .set({ enabled })
+    .where(eq(itemCategories.id, id))
+    .returning({ id: itemCategories.id })
+    .get();
+  if (!updated) throw new HttpError("Category not found", 404);
+  return getCategory(id);
 }
 
 /** 409 while any catalog item still uses the category. */

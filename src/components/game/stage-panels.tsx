@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { animate } from "animejs";
 import { burstConfetti, enter, pop, settle, useAnime, useAnimateOnChange } from "@/lib/motion";
@@ -33,6 +33,7 @@ import type { GameActions } from "./game-room";
 import { BoxStatsCard } from "./box-stats";
 import { BuffsCard, useBuffReveal } from "./buff-reveal";
 import { Money } from "./money";
+import { RoomRankingCard, StandingsTable } from "./results-standings";
 import { useBoxEstimate, ValueEstimate } from "./value-estimate";
 import { useRevealSounds } from "./use-game-sounds";
 
@@ -838,52 +839,24 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">#</TableHead>
-                <TableHead>{t.results.player}</TableHead>
-                <TableHead className="text-right">{t.results.spentOnClues}</TableHead>
-                <TableHead className="text-right">{t.results.clues}</TableHead>
-                <TableHead className="text-right">{t.results.finalMoney}</TableHead>
-                <TableHead className="text-right">{t.results.gainLoss}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {stage.standings.map((s, i) => (
-                <TableRow key={s.playerId} data-state={s.playerId === view.you.id ? "selected" : undefined}>
-                  <TableCell className="tabular-nums">{i + 1}</TableCell>
-                  <TableCell className="font-medium">
-                    {s.name}
-                    {stage.boxSales
-                      .filter((sale) => sale.winnerId === s.playerId)
-                      .map((sale) => (
-                        <Badge key={sale.part} className="ml-2 bg-primary/15 text-primary">
-                          {t.results.partBadge(sale.part)}
-                        </Badge>
-                      ))}
-                    {stage.investmentFund.recipientIds.includes(s.playerId) && (
-                      <Badge className="ml-2 bg-emerald-500/15 text-emerald-300">
-                        {t.results.fundBadge}
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {s.spentOnClues + s.spentOnBuffs > 0 ? (
-                      <Money amount={s.spentOnClues + s.spentOnBuffs} tone="loss" signed />
-                    ) : (
-                      <Money amount={0} tone="auto" />
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{s.clueCount}</TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">{n(s.balance)}</TableCell>
-                  <TableCell className="text-right">
-                    <Money amount={s.balance - s.startBalance} tone="auto" signed />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <StandingsTable
+            view={view}
+            stage={stage}
+            badges={(playerId) => (
+              <>
+                {stage.boxSales
+                  .filter((sale) => sale.winnerId === playerId)
+                  .map((sale) => (
+                    <Badge key={sale.part} className="ml-2 bg-primary/15 text-primary">
+                      {t.results.partBadge(sale.part)}
+                    </Badge>
+                  ))}
+                {stage.investmentFund.recipientIds.includes(playerId) && (
+                  <Badge className="ml-2 bg-emerald-500/15 text-emerald-300">{t.results.fundBadge}</Badge>
+                )}
+              </>
+            )}
+          />
           {stage.finalCall && (
             <p className="mt-3 text-sm text-muted-foreground">
               {t.results.finalCallPenalty({
@@ -903,6 +876,8 @@ function FinishedPanel({ view, stage, actions }: PanelProps<"finished">) {
           </Link>
         </CardFooter>
       </Card>
+
+      <RoomRankingCard view={view} stage={stage} />
 
       <NextGameCard view={view} actions={actions} />
     </MotionIn>
