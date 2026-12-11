@@ -350,10 +350,7 @@ function PlayerInfoCard({
       {/* Only you see your buffs while the game runs; the results show everyone's. */}
       {inGame && view.myBuffs.length > 0 && (
         <CardContent className="flex flex-col gap-1.5 border-b pb-3">
-          <div className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="font-medium text-violet-300">{t.buffs.mine}</span>
-            <span className="text-muted-foreground">{t.buffs.mineHint}</span>
-          </div>
+          <div className="text-xs font-medium text-violet-300">{t.buffs.mine}</div>
           <ul className="flex flex-col gap-1">
             {view.myBuffs.map((b) => (
               <MotionIn as="li" variant="pop" key={b.buffId} className="flex items-start gap-1.5 text-sm">

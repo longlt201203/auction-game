@@ -65,7 +65,7 @@ import type {
   KnownClue,
   StageView,
 } from "@/shared/game";
-import { BOTS, botProfile, chooseBossAction, isBot } from "./boss";
+import { BOTS, bossCallsFinal, botProfile, chooseBossAction, isBot, type BotPrivate } from "./boss";
 import * as db from "./persistence";
 import { gameErrorMessage, type GameErrorCode, type GameErrorParams } from "@/i18n/errors";
 
@@ -403,11 +403,24 @@ export class GameRoom {
           this.botTimers.delete(bot.id);
           if (this.stage !== stage || this.connected().length === 0 || !bot.playing) return;
           const offers = stage.type === "personal_purchase" ? stage.offers.get(bot.id) ?? [] : [];
-          const kinds = new Map(offers.map((offer) => [offer.clueId, offer.content.kind]));
+          const buffOffers = stage.type === "personal_purchase" ? stage.buffOffers.get(bot.id) ?? [] : [];
+          // Only the bot's own offers and buffs.
+          const own: BotPrivate = {
+            clueKinds: new Map(offers.map((offer) => [offer.clueId, offer.content.kind])),
+            buffOffers: new Map(buffOffers.map((offer) => [offer.offerId, offer.content])),
+            ownedBuffs: bot.buffs.map((b) => b.content.kind),
+          };
+          const boldness = botProfile(bot.id)?.boldness;
           try {
-            const action = chooseBossAction(this.viewFor(bot.id)!, kinds, botProfile(bot.id)?.boldness);
+            if (bossCallsFinal(this.viewFor(bot.id)!, own, boldness)) this.callFinal(bot.id);
+          } catch (err) {
+            console.error(`[game ${this.code} ${bot.id}]`, err);
+          }
+          try {
+            const action = chooseBossAction(this.viewFor(bot.id)!, own, boldness);
             switch (action?.type) {
               case "buy": this.buyClue(bot.id, action.clueId); break;
+              case "buy-buff": this.buyBuff(bot.id, action.buffId); break;
               case "done": this.done(bot.id); break;
               case "sealed": this.sealedBid(bot.id, action.amount); break;
               case "raise": this.raise(bot.id, action.amount); break;

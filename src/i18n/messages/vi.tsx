@@ -95,9 +95,7 @@ export const vi: Messages = {
     abandoned: "Trò chơi bị bỏ",
   },
   buffs: {
-    mine: "Buff của bạn",
-    mineHint: "Giữ bí mật đến khi mở hộp",
-  },
+    mine: "Buff của bạn",  },
   players: {
     title: (n) => `Người chơi (${n})`,
     connected: "Đang kết nối",
@@ -155,8 +153,6 @@ export const vi: Messages = {
     clueLabel: "Đang đấu giá",
     boxDescription: "Người thắng nhận tổng giá trị của hộp.",
     boxPartTitle: (part, index, count) => `Vòng chung kết: ${PART_LOWER[part]} (${index}/${count})`,
-    boxPartDescription: (part) =>
-      `Thắng ${PART_LOWER[part]} và một nửa tiền mặt. Vật phẩm bị cắt mất giá. Trả tiền khi mở hộp.`,
     estimateWholeBox: "Cho cả hộp.",
     earlierSale: (p): ReactNode => (
       <>
@@ -507,6 +503,12 @@ export const vi: Messages = {
     noMatches: (q) => `Không có kết quả cho "${q}".`,
     alsoIn: (names) => `Cũng thuộc: ${names}`,
   },
+  revealedCollections: {
+    title: "Bộ sưu tập từ những gì bạn biết",
+    none: "Chưa có vật phẩm nào manh mối của bạn nêu tên thuộc một bộ sưu tập.",
+    progress: (found, min) => `${found}/${min}`,
+    pays: (percent) => `thưởng +${percent}`,
+    needMore: (n) => `cần thêm ${n}`,  },
   estimate: {
     title: "Ước tính giá trị hộp của bạn",
     exact: "Giá trị chính xác.",

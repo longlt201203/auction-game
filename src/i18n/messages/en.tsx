@@ -146,9 +146,7 @@ export const en = {
     abandoned: "Game abandoned",
   },
   buffs: {
-    mine: "Your buffs",
-    mineHint: "Secret until the box is opened",
-  },
+    mine: "Your buffs",  },
   players: {
     title: (n: number) => `Players (${n})`,
     connected: "Connected",
@@ -206,8 +204,6 @@ export const en = {
     clueLabel: "Up for auction",
     boxDescription: "The winner gets the box's total value.",
     boxPartTitle: (part: BoxPart, index: number, count: number) => `Final auction: ${PART_LOWER[part]} (${index}/${count})`,
-    boxPartDescription: (part: BoxPart) =>
-      `Win the ${PART_LOWER[part]} and half the cash. Cut items are worth less. Paid when the box opens.`,
     estimateWholeBox: "For the whole box.",
     earlierSale: (p: { part: BoxPart; name: ReactNode; amount: ReactNode }): ReactNode => (
       <>
@@ -563,6 +559,12 @@ export const en = {
     noMatches: (q: string) => `Nothing matches "${q}".`,
     alsoIn: (names: string) => `Also in: ${names}`,
   },
+  revealedCollections: {
+    title: "Collections in what you know",
+    none: "None of the items your clues name is in a collection yet.",
+    progress: (found: number, min: number) => `${found}/${min}`,
+    pays: (percent: string) => `pays +${percent}`,
+    needMore: (n: number) => `${n} more to pay`,  },
   estimate: {
     title: "Your estimate of the box value",
     exact: "Exact value.",

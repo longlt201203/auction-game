@@ -171,7 +171,7 @@ export const itemCollections = sqliteTable(
     imageUrl: text("image_url"),
     /**
      * Collection bonus rate per different item of the collection in a sold part, basis points (100 = 1%).
-     * Bounds (MIN/MAX_COLLECTION_BONUS_PER_ITEM_BP) checked by the API only: a CHECK would rebuild the table.
+     * Minimum (MIN_COLLECTION_BONUS_PER_ITEM_BP) checked by the API only: a CHECK would rebuild the table.
      */
     bonusPerItemBp: integer("bonus_per_item_bp").notNull().default(DEFAULT_COLLECTION_BONUS_PER_ITEM_BP),
     /** The bonus applies only when a sold part holds at least this many different items of it (1 to MAX, by the API). */

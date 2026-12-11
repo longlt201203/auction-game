@@ -17,6 +17,7 @@ import { useI18n } from "@/i18n";
 import { ITEM_TOOLTIP_DELAY_MS, ItemTooltipBody, usePinnableTooltip } from "@/components/boxes/item-tooltip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ValueEstimate } from "./value-estimate";
+import { RevealedCollections } from "./revealed-collections";
 import { SplitOverlay, type BoxSplitView } from "@/components/boxes/split-overlay";
 import { estimateItemValue, modelValueRanges, type BoxEstimate, type Range } from "@/shared/estimate";
 
@@ -130,6 +131,7 @@ export function BoxIntelCard({
             })
           )}
         </div>
+        <RevealedCollections clues={clues} valueModel={valueModel} />
       </CardContent>
     </Card>
   );

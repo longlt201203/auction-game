@@ -460,9 +460,7 @@ function AuctionPanel({ view, stage, actions }: PanelProps<"auction">) {
             </p>
           </div>
         ) : (
-          <CardDescription>
-            {lot.part === "whole" ? t.auction.boxDescription : t.auction.boxPartDescription(lot.part)}
-          </CardDescription>
+          lot.part === "whole" && <CardDescription>{t.auction.boxDescription}</CardDescription>
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

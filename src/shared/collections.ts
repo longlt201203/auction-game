@@ -5,7 +5,6 @@ import { imageUrlSchema } from "./categories";
 import {
   DEFAULT_COLLECTION_BONUS_PER_ITEM_BP,
   DEFAULT_COLLECTION_MIN_ITEMS,
-  MAX_COLLECTION_BONUS_PER_ITEM_BP,
   MAX_COLLECTION_MIN_ITEMS,
   MIN_COLLECTION_BONUS_PER_ITEM_BP,
 } from "./game-constants";
@@ -29,7 +28,6 @@ export const collectionInputSchema = z.object({
     .number("Enter a bonus")
     .int()
     .min(MIN_COLLECTION_BONUS_PER_ITEM_BP, `At least ${MIN_COLLECTION_BONUS_PER_ITEM_BP / 100}%`)
-    .max(MAX_COLLECTION_BONUS_PER_ITEM_BP, `At most ${MAX_COLLECTION_BONUS_PER_ITEM_BP / 100}%`)
     .default(DEFAULT_COLLECTION_BONUS_PER_ITEM_BP),
   /** Different items of the collection a sold part must hold for the bonus to apply. */
   minItems: z
