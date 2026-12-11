@@ -19,8 +19,9 @@ import type { ItemRarity } from "@/shared/game-constants";
 function effectElements(layer: HTMLElement) {
   const created: HTMLElement[] = [];
   return {
-    make(style: Partial<CSSStyleDeclaration>, text?: string) {
+    make(style: Partial<CSSStyleDeclaration>, text?: string, className?: string) {
       const el = document.createElement("div");
+      if (className) el.className = className;
       Object.assign(el.style, { position: "absolute", pointerEvents: "none" }, style);
       if (text) el.textContent = text;
       layer.appendChild(el);
@@ -126,16 +127,20 @@ export function playItemReveal({
   const cy = box.top + box.height / 2;
   const reach = Math.max(box.width, box.height) / 2 + (big ? 50 : 24);
   for (let i = 0; i < fx.particles; i++) {
-    const size = utils.random(3, big ? 7 : 5);
-    const spark = fxEls.make({
-      left: `${cx - size / 2}px`,
-      top: `${cy - size / 2}px`,
-      width: `${size}px`,
-      height: `${size}px`,
-      borderRadius: "9999px",
-      background: i % 4 === 0 ? "#fff" : `rgb(${rgb})`,
-      boxShadow: `0 0 8px 2px rgba(${rgb}, 0.9)`,
-    });
+    // Z sparks are the theme's particle (`.z-spark` in themes.css sets their shape, size and color).
+    const themed = rarity === "Z";
+    const size = themed ? 8 : utils.random(3, big ? 7 : 5);
+    const spark = themed
+      ? fxEls.make({ left: `${cx - size / 2}px`, top: `${cy - size / 2}px` }, undefined, "z-spark")
+      : fxEls.make({
+          left: `${cx - size / 2}px`,
+          top: `${cy - size / 2}px`,
+          width: `${size}px`,
+          height: `${size}px`,
+          borderRadius: "9999px",
+          background: i % 4 === 0 ? "#fff" : `rgb(${rgb})`,
+          boxShadow: `0 0 8px 2px rgba(${rgb}, 0.9)`,
+        });
     const angle = (i / fx.particles) * Math.PI * 2 + utils.random(-0.3, 0.3, 2);
     const dist = reach * utils.random(0.6, 1.3, 2);
     spark.animate(

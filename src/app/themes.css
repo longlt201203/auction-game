@@ -202,6 +202,178 @@
 }
 
 /* ======================================================================================================= */
+/* Z rarity: the one rarity that takes the theme's look. The other rarities keep their fixed colours; Z    */
+/* items are drawn in the theme's own colours, with its texture on the tile and its particle shape          */
+/* (RARITY_TILE_STYLES / RARITY_BADGE_STYLES use .rarity-z, RarityAura and the box opening use .z-spark and */
+/* --z-rgb). Like the palettes, these match any element, so the theme picker previews them too.            */
+/*   --z-rgb: "r, g, b" of the glow, flash and sparks (used as rgba(var(--z-rgb), a));                      */
+/*   --z-from / --z-to: the tile's gradient; --z-border, --z-fg: its rim and text.                          */
+/* ======================================================================================================= */
+
+/* Midnight: royal indigo with a gold rim, a sunburst, and gold star sparkles. */
+:root,
+[data-theme="midnight"] {
+  --z-rgb: 255, 214, 110;
+  --z-from: oklch(0.36 0.1 285);
+  --z-to: oklch(0.2 0.06 275);
+  --z-border: oklch(0.86 0.15 85);
+  --z-fg: oklch(0.95 0.06 90);
+  --z-texture: var(--texture-sunburst);
+  --z-texture-size: 200% 100%;
+  --z-texture-position: top center;
+}
+/* Winter: clear blue ice with a white rim, frost, and snowflakes. */
+[data-theme="winter"] {
+  --z-rgb: 205, 240, 255;
+  --z-from: oklch(0.62 0.1 225);
+  --z-to: oklch(0.34 0.09 245);
+  --z-border: oklch(0.97 0.03 220);
+  --z-fg: oklch(0.99 0.01 220);
+  --z-texture: var(--texture-frost);
+  --z-texture-size: 180px 180px;
+  --z-texture-position: 0 0;
+}
+/* Casino: the jackpot, a red chip with a gold rim, the card-back lattice, and diamond sparks. */
+[data-theme="casino"] {
+  --z-rgb: 255, 80, 90;
+  --z-from: oklch(0.5 0.2 22);
+  --z-to: oklch(0.3 0.13 20);
+  --z-border: oklch(0.85 0.15 85);
+  --z-fg: oklch(0.97 0.04 85);
+  --z-texture: var(--texture-cardback);
+  --z-texture-size: 12px 12px;
+  --z-texture-position: center;
+}
+/* Velvet: rose velvet with a rose-gold rim, tufted, and petals. */
+[data-theme="velvet"] {
+  --z-rgb: 255, 160, 175;
+  --z-from: oklch(0.48 0.15 8);
+  --z-to: oklch(0.27 0.09 5);
+  --z-border: oklch(0.84 0.1 45);
+  --z-fg: oklch(0.96 0.03 30);
+  --z-texture: var(--texture-tufted);
+  --z-texture-size: 18px 18px;
+  --z-texture-position: center;
+}
+/* Abyss: bioluminescent, glowing cyan in deep water, caustic light, and bubbles. */
+[data-theme="abyss"] {
+  --z-rgb: 90, 240, 255;
+  --z-from: oklch(0.45 0.1 205);
+  --z-to: oklch(0.2 0.06 245);
+  --z-border: oklch(0.88 0.13 195);
+  --z-fg: oklch(0.97 0.04 195);
+  --z-texture: var(--texture-caustics);
+  --z-texture-size: 100% 100%;
+  --z-texture-position: top;
+}
+/* Ember: molten, glowing cracks, and flames. */
+[data-theme="ember"] {
+  --z-rgb: 255, 130, 45;
+  --z-from: oklch(0.55 0.2 38);
+  --z-to: oklch(0.24 0.06 30);
+  --z-border: oklch(0.86 0.16 70);
+  --z-fg: oklch(0.97 0.05 80);
+  --z-texture: var(--texture-cracks);
+  --z-texture-size: 100% 100%;
+  --z-texture-position: bottom;
+}
+/* Moonlight: a night sky with a silver rim, stars, and crescent moons. */
+[data-theme="moon"] {
+  --z-rgb: 220, 210, 255;
+  --z-from: oklch(0.38 0.1 285);
+  --z-to: oklch(0.2 0.07 305);
+  --z-border: oklch(0.93 0.04 260);
+  --z-fg: oklch(0.98 0.02 260);
+  --z-texture: var(--texture-stars);
+  --z-texture-size: 70px 70px;
+  --z-texture-position: 0 0;
+}
+
+/* Z tiles and badges. Unlayered, so these win over the tile's utilities. */
+.rarity-z {
+  background-color: var(--z-to);
+  background-image: var(--z-texture), linear-gradient(135deg, var(--z-from), var(--z-to));
+  background-size: var(--z-texture-size), auto;
+  background-position: var(--z-texture-position), 0 0;
+  border-color: var(--z-border);
+  color: var(--z-fg);
+}
+.rarity-z-badge {
+  background-color: var(--z-to);
+  background-image: linear-gradient(135deg, var(--z-from), var(--z-to));
+  color: var(--z-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--z-border) 60%, transparent);
+}
+
+/* Z sparks (RarityAura and the box opening): the theme's particle, in --z-rgb. Shapes are clip-paths, masks
+   and radii, drawn once; only their parents' transform and opacity animate. */
+.z-spark {
+  background: rgb(var(--z-rgb));
+  border-radius: 9999px;
+  box-shadow: 0 0 6px 1px rgba(var(--z-rgb), 0.9);
+}
+/* A four-point star. */
+:root:is([data-theme="midnight"], :not([data-theme])) .z-spark {
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+  box-shadow: none;
+  background: radial-gradient(circle, white, rgb(var(--z-rgb)) 60%);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+/* A six-point snowflake. */
+:root[data-theme="winter"] .z-spark {
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+  box-shadow: none;
+  background: white;
+  clip-path: polygon(50% 0, 60% 33%, 93% 25%, 68% 50%, 93% 75%, 60% 67%, 50% 100%, 40% 67%, 7% 75%, 32% 50%, 7% 25%, 40% 33%);
+}
+/* A diamond. */
+:root[data-theme="casino"] .z-spark {
+  width: 6px;
+  height: 8px;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(180deg, white, rgb(var(--z-rgb)) 55%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* A petal. */
+:root[data-theme="velvet"] .z-spark {
+  width: 7px;
+  height: 7px;
+  border-radius: 0 70% 0 70%;
+  box-shadow: 0 0 4px rgba(var(--z-rgb), 0.7);
+  background: linear-gradient(135deg, white, rgb(var(--z-rgb)) 60%);
+}
+/* A bubble: a lit ring with a highlight. */
+:root[data-theme="abyss"] .z-spark {
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 5px rgba(var(--z-rgb), 0.7);
+  background:
+    radial-gradient(circle at 32% 32%, white 0 14%, transparent 22%),
+    radial-gradient(circle, rgba(var(--z-rgb), 0.15) 50%, rgb(var(--z-rgb)) 66%, transparent 74%);
+}
+/* A flame, pointing up. */
+:root[data-theme="ember"] .z-spark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50% 0 50% 50%;
+  rotate: -45deg;
+  background: radial-gradient(circle at 40% 60%, oklch(0.97 0.1 95), rgb(var(--z-rgb)) 70%);
+}
+/* A crescent moon. */
+:root[data-theme="moon"] .z-spark {
+  width: 8px;
+  height: 8px;
+  box-shadow: none;
+  background: rgb(var(--z-rgb));
+  mask-image: radial-gradient(circle at 72% 30%, transparent 44%, black 47%);
+}
+
+/* ======================================================================================================= */
 /* Overlays (ThemeEffects)                                                                                  */
 /* ======================================================================================================= */
 

@@ -112,14 +112,17 @@ export const RarityAura = memo(function RarityAura({
             }
           >
             <span
-              className="rarity-spark absolute size-1 rounded-full opacity-0"
+              className={cn(
+                "rarity-spark absolute opacity-0",
+                // Z sparks take the theme's particle shape and color (themes.css).
+                rarity === "Z" ? "z-spark" : "size-1 rounded-full",
+              )}
               style={
                 {
                   ...timing,
                   left: `${rnd(i * 4 + 7, 5, 95)}%`,
                   top: `${top}%`,
-                  background: `rgb(${fx.rgb})`,
-                  boxShadow: `0 0 6px 1px rgba(${fx.rgb}, 0.9)`,
+                  ...(rarity !== "Z" && { background: `rgb(${fx.rgb})`, boxShadow: `0 0 6px 1px rgba(${fx.rgb}, 0.9)` }),
                 } as CSSProperties
               }
             />
